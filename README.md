@@ -1,0 +1,2 @@
+# canoe-browser
+Offline Browser
