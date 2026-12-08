@@ -2,6 +2,10 @@
 
 A minimal native Android proof-of-concept for plaintext VCF-framed UDP on a shared Wi-Fi LAN.
 
+## Canoe web browser
+
+The app also includes an initial browser screen backed by Android System WebView. Open the app and tap **OPEN CANOE WEB BROWSER**, then enter a website or search term. It supports ordinary HTTP/HTTPS navigation, back, forward, reload, and a simple home page. It uses the phone's normal internet connection; it does not route web traffic through VCF/UDP, and it is not yet a full custom browser engine. File/content URLs and non-HTTP(S) schemes are blocked. Downloads, extensions, tabs, and a full offline web archive are not implemented.
+
 ## What it does
 
 - Opens a UDP listener on port 39013 (configurable).
