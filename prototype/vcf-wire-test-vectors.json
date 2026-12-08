@@ -1,5 +1,5 @@
 {
-  "profile": "VCF-13-DRAFT-0.1",
+  "profile": "VCF-13-DRAFT-0.2",
   "status": "proposed",
   "header": {
     "size": 13,
@@ -37,6 +37,22 @@
       "message_kind": 20,
       "subject_hash_hex": "0123456789abcdef",
       "payload_hex": "010500016162636402080010000000000000000308002000000000000000"
+    },
+    {
+      "name": "capabilities-vcf1",
+      "hex": "010200000000000000000000155643463101000700000000021f00",
+      "length": 27,
+      "message_kind": 21,
+      "subject_hash_hex": "0000000000000000",
+      "payload_hex": "5643463101000700000000021f00"
+    },
+    {
+      "name": "status-not-available-reversed-route",
+      "hex": "02010000efcdab89674523011601",
+      "length": 14,
+      "message_kind": 22,
+      "subject_hash_hex": "0123456789abcdef",
+      "payload_hex": "01"
     }
   ]
 }

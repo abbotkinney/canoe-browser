@@ -62,14 +62,52 @@ Canoe's transport-neutral point/reference protocol proposal is recorded in [docs
 
 For the first lightweight Linux browser smoke test, see the [architecture and Luakit decision](ARCHITECTURE.md#browser-base-decision).
 
-
 ## Local VCF simulator
 
 A dependency-free local prototype for the point-first exchange is available at [`prototype/vcf-simulator.html`](prototype/vcf-simulator.html). See [`prototype/README.md`](prototype/README.md) for run instructions and limitations. It demonstrates ANNOUNCE → empty-payload INQUIRE (subject hash in header) → LOCATE → TRANSFER, plus explicit forward/reverse traversal. It is not a networked or finalized wire implementation.
 
-
 ## VCF wire profile draft
 
-The proposed 13-byte profile, including exact header offsets, little-endian subject-hash encoding, message-kind proposals, TLV locator format, and canonical vectors, is documented in [`docs/VCF_13_BYTE_WIRE_PROFILE_DRAFT_0.1.md`](docs/VCF_13_BYTE_WIRE_PROFILE_DRAFT_0.1.md).
+The current proposed 13-byte profile is [Draft 0.2](docs/VCF_13_BYTE_WIRE_PROFILE_DRAFT_0.2.md), which adds peer capability advertisements and explicit NOT_AVAILABLE / AMBIGUOUS / UNSUPPORTED status replies. Draft 0.1 is retained as the earlier baseline.
 
-A small dependency-free JavaScript codec is in [`prototype/vcf-wire.js`](prototype/vcf-wire.js). Open [`prototype/vcf-wire-tests.html`](prototype/vcf-wire-tests.html) in a browser to run the local test cases. These are draft-profile experiments, not a ratified standard or a deployed network implementation.
+A small dependency-free JavaScript codec is in [`prototype/vcf-wire.js`](prototype/vcf-wire.js). Open [`prototype/vcf-wire-tests.html`](prototype/vcf-wire-tests.html) for codec checks and [`prototype/vcf-peer-tests.html`](prototype/vcf-peer-tests.html) for a deterministic two-peer simulation. The peer simulation is local only; it does not contact machines or transports. These are draft-profile experiments, not a ratified standard or a deployed network implementation.
+
+## VCF V1 transport decision: OPEN, plaintext, minimal
+
+| V1 transport setting | Decision |
+|---|---|
+| Canonical profile | OPEN plaintext |
+| Fixed header | 13 bytes |
+| Payload | Directly follows header |
+| Encryption/key setup | Not part of V1 |
+| Sender identity proof | Not provided by VCF |
+| Optional link checksum | Allowed for accidental corruption detection only |
+
+**The canonical V1 transport baseline is the existing 13-byte VCF header followed by the application payload in plaintext.** Ordinary V1 communication does not require encryption, cryptographic identity enrollment, key exchange, signatures, or an encrypted envelope. This is an intentional open-network design choice: simple communication and low-overhead transport take priority.
+
+- Keep the 13-byte header, byte offsets, subject-hash semantics, and proposed message-kind assignments unchanged.
+- Do not add the VCP1/HPKE envelope to ordinary V1 packets.
+- Do not perform per-message cryptographic setup or require users/devices to provision keys to participate.
+- A transport may use a CRC/checksum when appropriate to detect accidental corruption. This does not authenticate the sender or prevent deliberate tampering.
+- Treat payloads and routing metadata as observable on shared or untrusted transports. The UI must describe this plainly; OPEN is not confidential or authenticated.
+- Apply bounded parsing, packet-size limits, rate limiting, duplicate suppression, expiry, and transport-specific abuse controls as appropriate. These do not require global identity enrollment.
+- No automatic encryption fallback, hidden identity system, or assumption that a source address proves who sent a packet.
+
+PRIVATE/HPKE and protected SOS are **deferred research proposals, not V1 transport features or requirements**. Their documents and test fixtures are retained for historical design reference only. They must not block, complicate, or add bytes to the V1 OPEN packet path. Any future protected lane requires a separate explicit product decision and review.
+
+This decision does not mean privacy is suspicious or that every application must send everything publicly. It means Canoe's basic transport does not impose encryption as the price of participation. Applications remain responsible for clearly identifying sensitive content and obtaining user consent before sending it over an observable network.
+
+
+## Packet size and transport budget
+
+Use the local [VCF Packet Inspector](prototype/packet-inspector.html) to decode a frame's 13-byte header and calculate payload efficiency and theoretical raw serialization time for a selected link rate and maximum frame size. The [V1 packet budget and measurement plan](docs/VCF_V1_PACKET_BUDGET_AND_MEASUREMENT.md) defines the formulas and the measurements required before making real throughput claims. The calculator is not a live transport benchmark.
+
+
+## Transport benchmark log analyzer
+
+The local [Transport Benchmark Analyzer](prototype/transport-benchmark.html) reads CSV event logs from actual TX/RX experiments and calculates delivery ratio, payload goodput, retries, duplicates, missing frames, and latency percentiles. It is an offline analyzer, not a live network monitor. Its CSV schema and metric assumptions are documented in [VCF V1 Packet Budget and Measurement Plan](docs/VCF_V1_PACKET_BUDGET_AND_MEASUREMENT.md).
+
+
+## Two-machine UDP transport test
+
+A standard-library Python 3 benchmark adapter is available at [prototype/udp-vcf-bench.py](prototype/udp-vcf-bench.py). It sends OPEN VCF-header datagrams over UDP, returns acknowledgements, and writes sender/receiver CSV logs. See [the runbook](docs/VCF_V1_PACKET_BUDGET_AND_MEASUREMENT.md#two-machine-open-udp-benchmark) for commands, firewall scope, and measurement caveats. First run `python3 prototype/udp-vcf-bench.py self-test` for a local loopback check. This does not substitute for an actual two-machine run.

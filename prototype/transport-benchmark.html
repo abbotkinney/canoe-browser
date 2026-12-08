@@ -1,0 +1,106 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Canoe Transport Benchmark Analyzer</title>
+<style>
+:root{color-scheme:light dark;font:16px/1.5 system-ui,sans-serif}body{max-width:1000px;margin:auto;padding:20px}textarea{box-sizing:border-box;width:100%;min-height:230px;font:13px/1.45 ui-monospace,monospace;padding:10px;border:1px solid #8888;border-radius:8px;background:Canvas;color:CanvasText}button{font:inherit;padding:9px 14px;border:1px solid #8888;border-radius:8px;background:ButtonFace;color:ButtonText;margin:8px 8px 8px 0}.panel{border:1px solid #8886;border-radius:12px;padding:16px;margin:16px 0}.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:12px}.metric{font-size:1.5rem;font-weight:700}.tile{padding:12px;border:1px solid #8885;border-radius:10px}.muted{color:GrayText}.error{color:#c44;font-weight:700}.ok{color:#187b48;font-weight:700}table{border-collapse:collapse;width:100%}td,th{text-align:left;padding:8px;border-bottom:1px solid #8885}.scroll{overflow-x:auto}.notice{padding:10px 12px;border-left:4px solid #888;background:color-mix(in srgb,CanvasText 5%,Canvas)}
+</style></head><body>
+<h1>Canoe Transport Benchmark Analyzer</h1>
+<p class="muted">Offline CSV analyzer for repeatable OPEN VCF transport experiments. It does not transmit packets or invent missing observations.</p>
+<div class="notice"><strong>Log format:</strong> one event per row. Record TX at the sender and RX at the receiver using the same sequence number and a shared millisecond clock or synchronized clocks. For one-way latency, clock offset must be calibrated.</div>
+<section class="panel">
+<h2>Paste transport event log</h2>
+<p class="muted">Required columns: <code>event,seq,timestamp_ms,frame_bytes,payload_bytes</code>. event is TX, RX, or ACK. Optional column: hop. Repeated TX rows represent retries; repeated RX rows for one sequence count as duplicates.</p>
+<textarea id="csv" spellcheck="false">event,seq,timestamp_ms,frame_bytes,payload_bytes,hop
+TX,1,0,40,27,0
+RX,1,80,40,27,1
+TX,2,10,40,27,0
+TX,2,50,40,27,0
+RX,2,130,40,27,1
+TX,3,20,40,27,0
+TX,4,30,40,27,0
+RX,4,220,40,27,1
+RX,4,225,40,27,1
+TX,5,40,40,27,0
+RX,5,310,40,27,1</textarea>
+<button id="analyze">Analyze log</button><button id="clear">Clear</button>
+<div id="result" aria-live="polite"></div>
+</section>
+<section class="panel">
+<h2>Metric definitions</h2>
+<ul>
+<li><strong>Delivery ratio:</strong> unique sequence numbers with at least one RX divided by unique sequence numbers with a TX.</li>
+<li><strong>Goodput:</strong> unique delivered application payload bits divided by observed log duration.</li>
+<li><strong>Latency:</strong> first RX timestamp minus first TX timestamp for each delivered sequence; requires comparable clocks.</li>
+<li><strong>Retries:</strong> TX rows after the first TX for the same sequence.</li>
+<li><strong>Duplicates:</strong> RX rows after the first RX for the same sequence.</li>
+</ul>
+<p class="muted">This first analyzer treats each sequence as one end-to-end frame. It does not infer per-hop forwarding, PHY airtime, radio contention, or energy consumption. Do not mix devices with unsynchronized clocks when calculating one-way latency.</p>
+</section>
+<script>
+(function(){
+"use strict";
+const $=id=>document.getElementById(id);
+function csvRows(text){
+ const rows=[];let row=[],field="",quoted=false;
+ for(let i=0;i<text.length;i++){const c=text[i];
+  if(quoted){if(c==='"'&&text[i+1]==='"'){field+='"';i++;}else if(c==='"')quoted=false;else field+=c;}
+  else if(c==='"')quoted=true;
+  else if(c===","){row.push(field);field="";}
+  else if(c==="\n"){row.push(field);if(row.some(x=>x.trim()!==""))rows.push(row);row=[];field="";}
+  else if(c!=="\r")field+=c;
+ }
+ if(quoted)throw Error("CSV ends inside a quoted field.");
+ row.push(field);if(row.some(x=>x.trim()!==""))rows.push(row);return rows;
+}
+function percentile(values,p){const s=values.slice().sort((a,b)=>a-b);return s.length?s[Math.max(0,Math.ceil(p*s.length)-1)]:null;}
+function fmt(n,d=2){return Number(n).toFixed(d);}
+function analyze(){
+ const host=$("result");
+ try{
+  const rows=csvRows($("csv").value);if(rows.length<2)throw Error("Add a header and at least one event row.");
+  const headers=rows[0].map(x=>x.trim());const required=["event","seq","timestamp_ms","frame_bytes","payload_bytes"];
+  const idx={};headers.forEach((h,i)=>idx[h]=i);for(const h of required)if(idx[h]===undefined)throw Error("Missing required CSV column: "+h);
+  const events=[];
+  for(let n=1;n<rows.length;n++){
+   const r=rows[n];if(r.length!==headers.length)throw Error("Row "+(n+1)+" has "+r.length+" columns; expected "+headers.length+".");
+   const event=r[idx.event].trim().toUpperCase(),seq=r[idx.seq].trim();
+   const timestamp=Number(r[idx.timestamp_ms]),frame=Number(r[idx.frame_bytes]),payload=Number(r[idx.payload_bytes]);
+   if(!["TX","RX","ACK"].includes(event))throw Error("Row "+(n+1)+": event must be TX, RX, or ACK.");
+   if(!seq)throw Error("Row "+(n+1)+": sequence number is empty.");
+   if(!Number.isFinite(timestamp)||!Number.isFinite(frame)||!Number.isFinite(payload)||frame<0||payload<0||payload>frame||timestamp<0)throw Error("Row "+(n+1)+": timestamp/byte counts invalid.");
+   events.push({event,seq,timestamp,frame,payload});
+  }
+  const tx=new Map(),rx=new Map(),ack=new Map();let txBytes=0,rxFrameBytes=0,retries=0,duplicateRx=0,duplicateAcks=0;
+  for(const e of events){
+   const map=e.event==="TX"?tx:e.event==="ACK"?ack:rx;
+   if(e.event==="TX")txBytes+=e.frame;
+   if(e.event==="RX")rxFrameBytes+=e.frame;
+   if(!map.has(e.seq))map.set(e.seq,e);
+   else if(e.event==="TX")retries++;
+   else if(e.event==="ACK")duplicateAcks++;
+   else duplicateRx++;
+  }
+  const delivered=[...tx.keys()].filter(k=>rx.has(k)||ack.has(k));
+  const observation=k=>ack.get(k)||rx.get(k);
+  const latency=delivered.map(k=>observation(k).timestamp-tx.get(k).timestamp);
+  const payloadBytes=delivered.reduce((n,k)=>n+Math.min(tx.get(k).payload,observation(k).payload),0);
+  const times=events.map(e=>e.timestamp),durationMs=Math.max(...times)-Math.min(...times);
+  const goodput=durationMs>0?payloadBytes*8/(durationMs/1000):null;
+  const missing=[...tx.keys()].filter(k=>!rx.has(k)&&!ack.has(k));
+  const unpairedRx=[...new Set([...rx.keys(),...ack.keys()])].filter(k=>!tx.has(k));
+  const hops=headers.includes("hop")?events.filter(e=>e.event==="RX").map((e,i)=>Number(rows.slice(1).filter(r=>r[idx.event].trim().toUpperCase()==="RX")[i][idx.hop])).filter(Number.isFinite):[];
+  const latencyLabel=ack.size?"ACK round-trip":"RX one-way*";
+  const cards=[
+   ["Unique frames sent",tx.size],["Unique frames delivered",delivered.length],["Delivery ratio",tx.size?fmt(100*delivered.length/tx.size)+"%":"n/a"],
+   ["Payload goodput",goodput===null?"n/a":fmt(goodput)+" bit/s"],["Unique payload delivered",payloadBytes+" bytes"],["Transmitted frame bytes",txBytes+" bytes"],
+   ["Retries",retries],["Duplicate RX",duplicateRx],["Duplicate ACKs",duplicateAcks],["Missing sequences",missing.length],["Unmatched receive sequences",unpairedRx.length],
+   ["Median "+latencyLabel,latency.length?fmt(percentile(latency,.5))+" ms":"n/a"],["p95 "+latencyLabel,latency.length?fmt(percentile(latency,.95))+" ms":"n/a"]
+  ];
+  host.innerHTML='<div class="grid">'+cards.map(c=>'<div class="tile"><div class="muted">'+c[0]+'</div><div class="metric">'+c[1]+'</div></div>').join("")+'</div><h3>Sequence summary</h3><div class="scroll"><table><thead><tr><th>Sequence</th><th>First TX (ms)</th><th>First RX (ms)</th><th>First ACK (ms)</th><th>Measured delay (ms)</th><th>Status</th></tr></thead><tbody>'+[...tx.keys()].sort((a,b)=>String(a).localeCompare(String(b),undefined,{numeric:true})).map(k=>{const a=tx.get(k),b=rx.get(k),z=ack.get(k),o=observation(k);return '<tr><td>'+k+'</td><td>'+fmt(a.timestamp,0)+'</td><td>'+(b?fmt(b.timestamp,0):"—")+'</td><td>'+(z?fmt(z.timestamp,0):"—")+'</td><td>'+(o?fmt(o.timestamp-a.timestamp):"—")+'</td><td>'+(o?"delivered":"missing")+'</td></tr>';}).join("")+'</tbody></table></div><p class="muted">Observed event span: '+fmt(durationMs)+' ms. Receiver-log frame bytes: '+rxFrameBytes+'. '+(ack.size?"ACK timing is sender-side round-trip time.":"*RX one-way timing requires synchronized clocks.")+' '+(hops.length?"RX hop values recorded: "+hops.length+".":"No hop observations provided.")+'</p>';
+ }catch(e){host.innerHTML='<p class="error">'+String(e.message).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]))+'</p>';}
+}
+$("analyze").addEventListener("click",analyze);$("clear").addEventListener("click",()=>{$("csv").value="";$("result").innerHTML="";});analyze();
+})();
+</script></body></html>

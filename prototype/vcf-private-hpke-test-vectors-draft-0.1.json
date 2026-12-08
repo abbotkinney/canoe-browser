@@ -1,0 +1,97 @@
+{
+  "profile": "VCF-PRIVATE-HPKE-AUTH-1",
+  "status": "draft-test-fixture",
+  "warning": "All private keys below are public TEST-ONLY fixtures. Never use them in a deployment.",
+  "crypto_vector": {
+    "vector_id": "VCF-PRIVATE-HPKE-AUTH-001",
+    "suite": {
+      "mode": "auth",
+      "mode_id": "0x02",
+      "kem": "DHKEM(X25519, HKDF-SHA256)",
+      "kem_id": "0x0020",
+      "kdf": "HKDF-SHA256",
+      "kdf_id": "0x0001",
+      "aead": "ChaCha20-Poly1305",
+      "aead_id": "0x0003"
+    },
+    "header_hex": "01020000efcdab896745230104",
+    "plaintext_utf8": "Canoe PRIVATE test message",
+    "info_hex": "5643462d505249564154452d310020000100032397429a87d7d9ba0bbcf46f399ec01782dab32a9aedffb4925a762f879f6fdd",
+    "envelope_prefix_hex": "5643503101010020000100032397429a87d7d9ba0bbcf46f399ec01782dab32a9aedffb4925a762f879f6fdd00112233445566778899aabbccddeeff000000006b1861c0000000006b3feec0cdefd8783a91b446640e2e1f95599db35e484a0071bd2182b3b60d0812c10c700000002a",
+    "aad_hex": "01020000efcdab8967452301045643503101010020000100032397429a87d7d9ba0bbcf46f399ec01782dab32a9aedffb4925a762f879f6fdd00112233445566778899aabbccddeeff000000006b1861c0000000006b3feec0cdefd8783a91b446640e2e1f95599db35e484a0071bd2182b3b60d0812c10c700000002a",
+    "sender_private_key_test_only_hex": "4242424242424242424242424242424242424242424242424242424242424242",
+    "sender_public_key_hex": "132c442be010fbd57e72603328aa76e71fccc1503aae219327d14d9c9993f472",
+    "recipient_private_key_test_only_hex": "4141414141414141414141414141414141414141414141414141414141414141",
+    "recipient_public_key_hex": "7a1a4e709bf085ac494aba0469b9b1eda0ab1f78b16aabb79ffeda90623e8522",
+    "ephemeral_private_key_test_only_hex": "4343434343434343434343434343434343434343434343434343434343434343",
+    "enc_hex": "cdefd8783a91b446640e2e1f95599db35e484a0071bd2182b3b60d0812c10c70",
+    "sender_key_id_hex": "82dab32a9aedffb4925a762f879f6fdd",
+    "recipient_key_id_hex": "2397429a87d7d9ba0bbcf46f399ec017",
+    "message_id_hex": "00112233445566778899aabbccddeeff",
+    "issued_at_unix_s": 1796760000,
+    "expires_at_unix_s": 1799352000,
+    "hpke_key_hex_test_only": "df45f6bba012edd3b0a4c7cfe7735069c90a74dad18ea96d205054f8c22da634",
+    "hpke_base_nonce_hex_test_only": "64a52f0d0c569ad063f4fd69",
+    "ciphertext_hex": "f8bc03d58c5a1d27ec1b399a014ce9017390d2ca664085d9ff22c28c6d8c1499078657410a8894dd1052",
+    "ciphertext_length": 42,
+    "expected": "Auth receiver derives matching context and opens the exact plaintext. Any change to AAD or ciphertext must fail authentication."
+  },
+  "policy_vectors": [
+    {
+      "id": "REPLAY-001",
+      "input": "Previously accepted (sender_key_id, message_id) arrives again before expiry.",
+      "expected": "REJECT_DUPLICATE; do not deliver twice."
+    },
+    {
+      "id": "REPLAY-002",
+      "input": "Replay ledger unavailable or cannot commit atomically.",
+      "expected": "FAIL_CLOSED; do not release plaintext."
+    },
+    {
+      "id": "TIME-001",
+      "input": "expires_at <= current time minus allowed clock skew.",
+      "expected": "REJECT_EXPIRED."
+    },
+    {
+      "id": "TIME-002",
+      "input": "expires_at <= issued_at or lifetime exceeds 30 days.",
+      "expected": "REJECT_INVALID_LIFETIME."
+    },
+    {
+      "id": "AUTH-001",
+      "input": "Sender key ID is unknown, revoked, or does not match trusted full public key.",
+      "expected": "REJECT_UNTRUSTED_SENDER."
+    },
+    {
+      "id": "AUTH-002",
+      "input": "Recipient key ID does not resolve to the verified intended recipient key.",
+      "expected": "SENDER_MUST_NOT_ENCRYPT."
+    },
+    {
+      "id": "TAMPER-001",
+      "input": "One bit changed in the VCF 13-byte header after sealing.",
+      "expected": "HPKE_OPEN_FAILS; no plaintext."
+    },
+    {
+      "id": "TAMPER-002",
+      "input": "One bit changed in envelope metadata or ciphertext.",
+      "expected": "HPKE_OPEN_FAILS or strict parser rejects; no plaintext."
+    },
+    {
+      "id": "DOWNGRADE-001",
+      "input": "PRIVATE-required peer receives plaintext or a missing VCP1 envelope.",
+      "expected": "REJECT_DOWNGRADE; never reinterpret as OPEN."
+    },
+    {
+      "id": "DOWNGRADE-002",
+      "input": "HPKE authentication fails while PRIVATE is required.",
+      "expected": "REJECT; never render decrypted/partial data and never auto-resend OPEN."
+    },
+    {
+      "id": "DOWNGRADE-003",
+      "input": "No authenticated context says PRIVATE was expected and a packet arrives without VCP1.",
+      "expected": "Cannot prove stripping; do not claim downgrade resistance for this unsolicited packet."
+    }
+  ],
+  "generation_note": "Deterministic vector generated with RFC 9180 Auth-mode key schedule and X25519/ChaCha20-Poly1305 primitives; receiver-side DH and decryption were independently recomputed in the generation check. Before ratification, reproduce with a second independent HPKE implementation and the RFC 9180 Appendix A Auth-mode vectors."
+}
