@@ -1,0 +1,75 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Canoe VCF Packet Inspector</title>
+<style>
+:root{color-scheme:light dark;font:16px/1.5 system-ui,sans-serif}body{max-width:980px;margin:0 auto;padding:20px}h1{margin-bottom:.25rem}p{color:GrayText}.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:16px}.panel{border:1px solid #8886;border-radius:12px;padding:16px;margin:16px 0}label{display:block;font-weight:600;margin:10px 0 4px}textarea,input{box-sizing:border-box;width:100%;font:inherit;padding:9px;border:1px solid #8888;border-radius:8px;background:Canvas;color:CanvasText}textarea{min-height:100px;font-family:ui-monospace,monospace}button{font:inherit;padding:9px 14px;border:1px solid #8888;border-radius:8px;background:ButtonFace;color:ButtonText;margin:8px 8px 0 0}table{border-collapse:collapse;width:100%;font-size:.94rem}th,td{text-align:left;padding:8px;border-bottom:1px solid #8885}th{font-weight:700}.muted{color:GrayText}.error{color:#c44;font-weight:700}.ok{color:#187b48;font-weight:700}.metric{font-size:1.35rem;font-weight:700}.mono{font-family:ui-monospace,monospace;overflow-wrap:anywhere}.scroll{overflow-x:auto}.notice{border-left:4px solid #888;padding:8px 12px;background:color-mix(in srgb,CanvasText 5%,Canvas)}@media(prefers-reduced-motion:no-preference){button{transition:filter .12s}button:hover{filter:brightness(1.15)}}
+</style>
+</head>
+<body>
+<h1>Canoe VCF Packet Inspector</h1>
+<p>Local-only utility for inspecting the 13-byte VCF header and estimating raw link cost. It does not connect to a network.</p>
+<div class="notice"><strong>V1 baseline:</strong> 13-byte header + application payload in plaintext. This tool measures bytes; it does not add a security envelope.</div>
+<section class="panel">
+<h2>1. Inspect a frame</h2>
+<label for="hex">Frame bytes (hex)</label>
+<textarea id="hex" spellcheck="false">01 02 07 01 EF CD AB 89 67 45 23 01 13</textarea>
+<button id="inspect">Inspect frame</button><button id="sample">Load sample INQUIRE</button>
+<div id="frameResult" aria-live="polite"></div>
+</section>
+<section class="panel">
+<h2>2. Transport budget</h2>
+<div class="grid">
+<div><label for="maxFrame">Maximum total frame size (bytes)</label><input id="maxFrame" type="number" min="13" max="65535" value="255"></div>
+<div><label for="bitrate">Raw link bit rate (bits/second)</label><input id="bitrate" type="number" min="1" max="1000000000" value="9600"></div>
+<div><label for="payloads">Payload sizes to compare (bytes, comma-separated)</label><input id="payloads" value="10,20,50,100,200"></div>
+</div>
+<button id="calculate">Calculate budget</button>
+<div id="budgetResult" aria-live="polite"></div>
+<p class="muted">Serialization estimates use frame bytes × 8 ÷ entered bit rate. They exclude PHY preambles, coding, airtime rules, contention, acknowledgements, retransmissions, and relay delays. Use measured transport data before treating them as real-world throughput.</p>
+</section>
+<script>
+(function(){
+"use strict";
+const $=id=>document.getElementById(id);
+const kinds={4:"BLOB",6:"BLOB_CHUNK",18:"VCF_ANNOUNCE",19:"VCF_INQUIRE",20:"VCF_LOCATE",21:"VCF_CAPABILITIES",22:"VCF_STATUS"};
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+function parseHex(s){
+ const clean=s.replace(/0x/gi,"").replace(/[s,:_-]/g,"");
+ if(!clean)throw Error("Enter a frame as hexadecimal bytes.");
+ if(!/^[0-9a-f]+$/i.test(clean))throw Error("Only hexadecimal characters and byte separators are allowed.");
+ if(clean.length%2)throw Error("Hex input must contain complete bytes (an even number of hex digits).");
+ const out=new Uint8Array(clean.length/2);for(let i=0;i<out.length;i++)out[i]=parseInt(clean.slice(i*2,i*2+2),16);return out;
+}
+function hex(b){return Array.from(b,x=>x.toString(16).padStart(2,"0").toUpperCase()).join(" ");}
+function inspect(){
+ const host=$("frameResult");
+ try{
+  const b=parseHex($("hex").value);if(b.length<13)throw Error("Frame is "+b.length+" bytes; a VCF frame needs at least 13.");
+  const v=new DataView(b.buffer,b.byteOffset,b.byteLength);
+  const hash=v.getBigUint64(4,true).toString(16).toUpperCase().padStart(16,"0");
+  const kind=b[12],payload=b.slice(13);
+  const rows=[["Total frame",b.length+" bytes"],["Header", "13 bytes"],["Payload",payload.length+" bytes"],["Source",b[0]],["Destination",b[1]],["Spreading-factor label",b[2]],["Bandwidth label",b[3]],["Subject hash (LE on wire)","0x"+hash],["Message kind","0x"+kind.toString(16).padStart(2,"0").toUpperCase()+" — "+(kinds[kind]||"Unknown / transport-defined")],["Payload hex",payload.length?hex(payload):"(empty)"]];
+  host.innerHTML='<p class="ok">Valid frame length</p><div class="scroll"><table><tbody>'+rows.map(r=>'<tr><th>'+esc(r[0])+'</th><td class="mono">'+esc(r[1])+'</td></tr>').join("")+'</tbody></table></div>';
+ }catch(e){host.innerHTML='<p class="error">'+esc(e.message)+'</p>';}
+}
+function calculate(){
+ const host=$("budgetResult"),max=Number($("maxFrame").value),rate=Number($("bitrate").value);
+ try{
+  if(!Number.isInteger(max)||max<13||max>65535)throw Error("Maximum frame size must be an integer from 13 to 65,535 bytes.");
+  if(!Number.isFinite(rate)||rate<=0)throw Error("Bit rate must be greater than zero.");
+  const sizes=$("payloads").value.split(",").map(x=>x.trim()).filter(Boolean).map(Number);
+  if(!sizes.length||sizes.some(x=>!Number.isInteger(x)||x<0||x>65535))throw Error("Enter comma-separated whole-number payload sizes (0–65,535).");
+  const maxPayload=max-13;
+  const rows=sizes.map(p=>{const frame=p+13,ok=frame<=max,eff=100*p/frame,ms=frame*8/rate*1000;return {p,frame,ok,eff,ms,pps:1000/ms};});
+  host.innerHTML='<p>Maximum payload at this frame limit: <span class="metric">'+maxPayload+' bytes</span> <span class="muted">('+max+' total − 13-byte header)</span></p><div class="scroll"><table><thead><tr><th>Payload</th><th>Total frame</th><th>Header share</th><th>Payload efficiency</th><th>Raw serialization</th><th>Frames/sec*</th><th>Fits?</th></tr></thead><tbody>'+rows.map(r=>'<tr><td>'+r.p+' B</td><td>'+r.frame+' B</td><td>'+(100*13/r.frame).toFixed(1)+'%</td><td>'+r.eff.toFixed(1)+'%</td><td>'+r.ms.toFixed(2)+' ms</td><td>'+r.pps.toFixed(2)+'</td><td class="'+(r.ok?"ok":"error")+'">'+(r.ok?"Yes":"No")+'</td></tr>').join("")+'</tbody></table></div><p class="muted">*Theoretical raw serialization ceiling for one frame at a time, before all link/protocol overhead and delays.</p>';
+ }catch(e){host.innerHTML='<p class="error">'+esc(e.message)+'</p>';}
+}
+$("inspect").addEventListener("click",inspect);$("sample").addEventListener("click",()=>{$("hex").value="01 02 07 01 EF CD AB 89 67 45 23 01 13";inspect();});
+$("calculate").addEventListener("click",calculate);inspect();calculate();
+})();
+</script>
+</body>
+</html>
