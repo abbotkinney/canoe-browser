@@ -1,150 +1,75 @@
-# VCF Security Profiles Draft 0.1
+# VCF Security and Exposure Model — V1 Decision
 
-**Status:** design proposal for review; not ratified and not a claim of implemented cryptography.
-**Scope:** Canoe Browser's Venetian Common Frame (VCF) proposal only. This document does not change the 13-byte fixed header or assign new message-kind values.
+**Status:** V1 architecture decision for Canoe Browser. The V1 transport is OPEN and unencrypted. This document supersedes earlier proposals that described PRIVATE and SOS as active VCF profiles.
+**Scope:** Canoe Browser's Venetian Common Frame (VCF) proposal only. No change to the 13-byte fixed header or proposed message-kind values.
 
-## 1. Design principle
+## 1. Canonical V1 decision
 
-**Open by default. Optional privacy. Reachability first.**
+**OPEN plaintext transport is the only V1 baseline.** Ordinary V1 packets use the existing 13-byte VCF header followed directly by the application payload. There is no V1 encryption envelope, key exchange, mandatory cryptographic identity, signature, or cryptographic negotiation.
 
-VCF is intended to let compatible participants discover, locate, exchange, and route information across heterogeneous transports. Ordinary communication should not require identity enrollment, key exchange, or encryption setup merely to participate.
+This is a deliberate resource and usability decision for simple communication and heterogeneous low-bandwidth transports. It avoids per-message cryptographic overhead, key provisioning, trust-directory dependencies, and implementation complexity in the basic transport path.
 
-This is an explicit usability and interoperability choice, not a claim that open traffic is private or safe from observation. On a shared radio, LAN, Wi-Fi, workplace network, relay, or other observable transport, participants and infrastructure may be able to inspect traffic and metadata. Implementations MUST tell users when a message is sent in the OPEN profile.
+OPEN means observable, not trustworthy:
+- Payloads and routing metadata may be read by nearby participants, relays, transport operators, or other observers.
+- A source/destination byte is a routing label or claim, not proof of human or device identity.
+- CRCs/checksums can detect accidental corruption; they do not authenticate a sender or prevent deliberate modification.
+- The subject hash is a compact lookup key, not a cryptographic digest, secret, or authentication token.
+- Implementations must not describe OPEN messages as confidential, authenticated, or tamper-proof.
 
-Security properties are independent dimensions:
+Canoe should make exposure understandable without shaming privacy choices. A person may have legitimate reasons to keep some information private. The product decision is that encryption is not imposed on ordinary V1 transport participation; it is not a judgment about people who choose privacy.
 
-- **Visibility:** who can observe payload and routing metadata.
-- **Confidentiality:** whether payload contents are encrypted for intended recipients.
-- **Integrity:** whether unauthorized modification can be detected cryptographically.
-- **Authenticity:** whether the sender can be cryptographically verified.
-- **Authorization:** whether a recipient or action is permitted.
-- **Availability:** whether a message can actually reach a peer. Encryption does not guarantee delivery.
+## 2. V1 packet and operational requirements
 
-A profile MUST state which properties it provides. The word "secure" MUST NOT be used as a blanket description for OPEN traffic.
+- Preserve the fixed 13-byte header and all current field offsets and message-kind proposals.
+- Carry ordinary payload bytes directly after byte 12.
+- Do not prepend the VCP1 envelope or any mandatory cryptographic metadata.
+- Do not require user/device key generation, identity enrollment, certificates, or a trusted key directory.
+- Optional transport checksums are allowed where the medium benefits from accidental-error detection.
+- Parsers must validate frame length, payload bounds, supported message kinds, and field encodings before processing.
+- Implementations should apply rate limits, bounded queues, packet-size limits, expiry, duplicate suppression, and abuse controls appropriate to the transport.
+- Logs and telemetry should avoid collecting message content unnecessarily; open transport does not justify indiscriminate collection.
+- User interfaces must explain that messages and routing metadata may be observable on shared or untrusted networks.
 
-## 2. Profiles
+These controls improve robustness and operational behavior; they do not turn OPEN traffic into authenticated or confidential traffic.
 
-### 2.1 OPEN — default
+## 3. Deferred research: PRIVATE and SOS
 
-OPEN is the default for ordinary announcements, inquiries, locators, public messages, and content explicitly sent as open.
+Earlier drafts explored an optional PRIVATE lane using HPKE and a protected SOS message class. Those ideas are **not part of V1**, are not implemented, and are not prerequisites for the open transport.
 
-- No payload encryption is required.
-- No user identity enrollment or cryptographic key exchange is required merely to join or communicate.
-- Payloads and routing metadata MUST be treated as observable by participants and potentially by transport operators or nearby observers.
-- Receivers MAY apply local abuse controls, rate limits, content restrictions, and transport authorization without turning those controls into a global identity requirement.
-- Transport-level framing checks, length checks, CRCs, or checksums MAY be used where appropriate. These detect accidental corruption; they do not prove sender identity or resist a malicious modifier.
-- Applications MUST NOT imply cryptographic confidentiality, authenticated origin, or tamper-proof delivery for OPEN messages.
+The following files are retained as non-normative research artifacts:
+- [VCF PRIVATE HPKE Profile Draft 0.1](VCF_PRIVATE_HPKE_PROFILE_DRAFT_0.1.md)
+- [PRIVATE HPKE deterministic test vectors](../prototype/vcf-private-hpke-test-vectors-draft-0.1.json)
 
-OPEN is intentionally lightweight and should remain interoperable with peers that do not implement optional cryptographic profiles.
+They must not be interpreted as a V1 feature commitment, an implemented capability, or a requirement for peers. The HPKE envelope must not be inserted into ordinary V1 payloads. A future protected communication feature would require a separate product decision, interoperable implementation, threat model, user-consent model, and independent security review. The retained HPKE proposal has known limitations, including no forward secrecy against later compromise of the recipient's long-term key.
 
-### 2.2 PRIVATE — opt-in protected communication
+SOS is likewise deferred. V1 does not claim protected emergency delivery, priority delivery, authenticated emergency origin, or guaranteed reachability. A future emergency feature must be specified and tested separately; it must not silently transform ordinary V1 packets or promise delivery the network cannot provide.
 
-PRIVATE is an explicit user- or application-selected lane for communications whose participants require confidentiality and authenticated integrity.
+## 4. What openness does and does not promise
 
-A conforming PRIVATE implementation MUST:
-
-1. Establish keys and peer authentication using a reviewed, documented protocol or a trusted out-of-band mechanism. It MUST NOT invent a key exchange or cryptographic primitive.
-2. Encrypt the protected payload end-to-end between the intended endpoints. Relays and ordinary transport intermediaries MUST NOT need plaintext access.
-3. Authenticate the protected payload so modification is detected.
-4. Bind the protected envelope to its protocol version, profile identifier, relevant message context, and subject/exchange context to prevent cross-protocol or cross-message substitution.
-5. Use unique nonces/sequence values as required by the selected authenticated-encryption suite; nonce reuse under a key MUST be prevented.
-6. Define key rotation, expiration, revocation, device loss, and recovery behavior.
-7. Expose peer/key verification state and failures to the user. "Encrypted" MUST NOT be presented as "verified identity" unless identity verification actually occurred.
-
-PRIVATE is opt-in. A sender MUST NOT silently downgrade a PRIVATE conversation or message to OPEN because negotiation, key retrieval, or encryption fails. The sender may ask the user to explicitly resend as OPEN, clearly warning that the content and metadata will be observable. A receiver MUST NOT reinterpret a failed or undecryptable PRIVATE envelope as ordinary OPEN content.
-
-Routing fields and other outer-frame metadata may remain visible so that the network can route traffic. PRIVATE therefore protects payload contents, not necessarily who is communicating, when, how often, message size, destination, or subject hash. Implementations SHOULD minimize unnecessary metadata and document what remains exposed.
-
-### 2.3 SOS — protected emergency message class
-
-SOS is a distinct message class for emergency communications, not a general-purpose shortcut around user consent or access control.
-
-SOS MUST use a protected profile providing:
-- payload confidentiality for designated recipients;
-- authenticated integrity and authenticated origin under the deployment's stated trust model;
-- anti-replay protection, including freshness/sequence or equivalent bounded replay state;
-- explicit key provisioning, rotation, expiry, and revocation policy;
-- minimal practical disclosure of sensitive payload and routing metadata.
-
-If the required protection cannot be established, an implementation MUST NOT silently send the SOS payload in OPEN. It MUST report the protection failure and offer only clearly labeled, user-authorized alternatives. A deployment may define a separately consented, minimal unencrypted distress beacon, but it is a different message type/profile and MUST be visibly distinguished from protected SOS; it is not a downgrade.
-
-SOS priority is an application/transport policy, not a cryptographic property. A deployment SHOULD define bounded queue priority, retry/expiry, acknowledgement semantics, and fallback transports. No implementation may promise delivery merely because a message is marked SOS. The UI MUST distinguish queued, transmitted, acknowledged, expired, and failed states where those states are known.
-
-This draft defines SOS security requirements but does not define a new VCF message-kind number, emergency routing authority, or an integration with any separate "Independence Bridge" project.
-
-## 3. Security profile registry and envelope metadata
-
-Security selection MUST be represented as a profile/capability choice, not by changing the fixed 13-byte VCF header. Ordinary OPEN frames SHOULD NOT carry cryptographic fields or pay per-frame cryptographic overhead.
-
-A future security-profile registry SHOULD define stable identifiers and versioned suite records. A protected message envelope or transport adapter may carry the following fields when required by the selected profile:
-
-| Field | Purpose |
+| Property | V1 behavior |
 |---|---|
-| `security_profile` | Stable profile identifier: OPEN, PRIVATE, SOS, or a registered future profile |
-| `security_version` | Version of the envelope/profile encoding |
-| `encryption_algorithm` | Registered authenticated-encryption suite identifier; not free-form algorithm negotiation |
-| `key_id` | Opaque reference to the recipient key or key set; not secret material |
-| `identity_method` | How the peer/key binding was established (or explicitly "none" for OPEN) |
-| `integrity_method` | Authenticated-integrity mechanism supplied by the suite |
-| `nonce` | Per-message nonce/sequence material required by the suite |
-| `signature` | Optional signature bytes only where the selected profile requires a separate signature |
+| Payload confidentiality | None; payload is plaintext |
+| Routing metadata confidentiality | None; routing fields are observable |
+| Sender authentication | None at VCF layer |
+| Cryptographic integrity | None at VCF layer |
+| Accidental corruption detection | Optional transport CRC/checksum |
+| Authorization | Deployment/application policy, not implied by a packet |
+| Availability/delivery | Best effort according to transport; no guarantee |
+| Participation | No mandatory cryptographic identity or key setup |
 
-For authenticated-encryption suites, the authentication tag is part of the protected envelope and MUST be verified before plaintext is released. The profile registry MUST specify exact field encodings, lengths, canonicalization, associated data, and failure behavior before interoperable implementation.
+An application that handles sensitive material must make its own risk and consent decisions. It must not assume that a transport checksum, obscure locator, or source byte provides privacy or authenticity.
 
-Do not place raw private keys, passwords, recovery phrases, or long-lived bearer secrets in VCF frames, locators, capability advertisements, logs, or telemetry.
+## 5. Ratification and future changes
 
-## 4. Negotiation and downgrade rules
+The V1 baseline is intentionally narrow: small, inspectable, plaintext packets with clear exposure semantics. Reconsidering an optional protected lane is a future scope decision, not a reason to complicate the base packet format now.
 
-- OPEN requires no security negotiation and remains the compatibility baseline.
-- PRIVATE and SOS require explicit peer support and a mutually supported, policy-allowed profile/suite before protected payload transmission.
-- Negotiation MUST be authenticated by the selected trust/bootstrap mechanism; an unauthenticated capability advertisement alone is not proof of peer identity or protection against downgrade.
-- The negotiated result MUST be bound to the peer session/context and protected against modification or replay.
-- If no acceptable common profile exists, PRIVATE fails closed; SOS fails closed for protected SOS. The implementation MUST NOT silently fall back to OPEN.
-- A user may explicitly choose to start a separate OPEN message/conversation after a clear warning. That action MUST NOT change the existing PRIVATE/SOS context.
-- OPEN peers remain able to exchange ordinary OPEN traffic even if they do not understand PRIVATE or SOS.
+Before any future protected lane is adopted, it must have:
+1. an explicit user/product requirement and clearly bounded use case;
+2. a reviewed threat model and clear distinction between confidentiality, authenticity, integrity, and identity;
+3. a standard, interoperable cryptographic protocol and independently verified test vectors;
+4. explicit key verification, rotation, revocation, recovery, and device-loss behavior;
+5. replay, downgrade, expiry, fragmentation, and failure tests;
+6. a clear UI and consent model, with no silent downgrade;
+7. independent review before production claims.
 
-The VCF_CAPABILITIES frame described in the wire profile is not, by itself, cryptographic negotiation. A future capability extension may advertise profile identifiers and limits, but it MUST NOT imply that keys are established or that the peer is authenticated.
-
-## 5. User experience and operational behavior
-
-The user interface SHOULD make the selected lane legible without requiring users to understand cryptographic terminology:
-
-- **OPEN:** visibly labeled open/public; warn that content and metadata may be observable.
-- **PRIVATE:** visibly labeled private; show whether the peer/key is verified, unverified, expired, or unavailable.
-- **SOS:** visibly labeled emergency/protected; show protection status and delivery state separately.
-
-Do not use a padlock icon as proof of verified identity unless verification is complete. Explain metadata exposure in plain language. A user should be able to choose the simple OPEN path without being blocked by cryptographic setup, while never being misled about its exposure.
-
-Implementations SHOULD avoid retaining plaintext PRIVATE/SOS payloads in logs, crash reports, analytics, or diagnostic exports. Telemetry SHOULD record state and error categories rather than message content or secrets.
-
-## 6. Relationship to the 13-byte wire profile
-
-This draft is additive and does not alter:
-- the 13-byte header size or field offsets;
-- the subject-hash semantics;
-- ANNOUNCE / empty-payload INQUIRE / LOCATE behavior;
-- proposed message-kind values 0x12–0x16;
-- existing transport-specific content-transfer schemas.
-
-The subject hash remains an opaque lookup key, not a cryptographic digest, authentication token, or encryption key. Content integrity for protected transfers MUST use the selected cryptographic profile's authenticated envelope and/or a separately specified cryptographic content digest.
-
-A transport may add its own framing checksum for accidental errors. Such a checksum is not a replacement for authenticated integrity.
-
-## 7. Open issues before ratification
-
-1. Define and review a concrete interoperable PRIVATE suite and key-establishment profile using established cryptographic standards.
-2. Define identity verification UX and the distinction between an encrypted session and a verified human/device identity.
-3. Define exact envelope encoding, associated-data canonicalization, nonce construction, replay windows, and tag handling.
-4. Define key rotation, revocation, device loss, recovery, and multi-device membership behavior.
-5. Define the SOS recipient/trust model, priority, acknowledgements, expiry, queue behavior, and any minimal distress-beacon exception.
-6. Define metadata minimization for each transport and explain unavoidable routing exposure.
-7. Define capability advertisement for security profiles without treating unauthenticated capability data as trusted negotiation.
-8. Add interoperable test vectors, negative tests, downgrade tests, replay tests, and independent cryptographic review before production use.
-
-**Implementation status:** documentation proposal only. This draft does not implement encryption, key management, signatures, SOS delivery, or a live secure channel. Do not claim these capabilities are operational until independently implemented and tested.
-
-
-
-## Concrete PRIVATE profile
-
-The first concrete cryptographic profile is specified separately in [VCF PRIVATE HPKE Profile Draft 0.1](VCF_PRIVATE_HPKE_PROFILE_DRAFT_0.1.md). It selects RFC 9180 HPKE Auth mode with DHKEM(X25519, HKDF-SHA256), HKDF-SHA256, and ChaCha20-Poly1305. It defines key binding, the VCP1 envelope, header/metadata associated-data binding, message IDs, expiry, replay rejection, and downgrade policy. The corresponding deterministic fixture and policy cases are in [vcf-private-hpke-test-vectors-draft-0.1.json](../prototype/vcf-private-hpke-test-vectors-draft-0.1.json). This profile is still a proposal and does not provide forward secrecy against later compromise of the recipient's long-term key.
+**Implementation status:** V1 OPEN/plaintext is an architecture decision, not evidence of a deployed network. The current repository's codec and peer simulations remain local prototypes; no live multi-machine transport is claimed.
