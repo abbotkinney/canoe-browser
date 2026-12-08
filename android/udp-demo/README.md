@@ -20,13 +20,13 @@ No encryption, TLS, DTLS, key exchange, WebRTC, cloud signaling, STUN or TURN is
 
 1. Build and install this app on two Android phones.
 2. Connect both phones to the same Wi-Fi network.
-3. On each phone, tap START BACKGROUND NODE and allow notifications if Android asks.
+3. On each phone, tap START BACKGROUND NODE. Keep Canoe notifications enabled so the foreground-service status is visible.
 4. Wait for each phone to appear in SAVED / NEARBY PEERS. Tap the receiver peer on the sender.
 5. On the receiver, confirm the ongoing Canoe notification is present.
 6. On the sender, tap SEND 100 TEST PACKETS and check the logs/CSV.
 7. For the offline proof, leave both phones on the same Wi-Fi but disconnect the router's WAN/internet uplink. Repeat with RUN 5-MINUTE TEST.
 
-The foreground service is user-started and keeps the local listener/discovery active after the Activity closes. Android may still stop processes under extreme resource pressure, after force-stop, or due to manufacturer battery policies; this is not a guarantee of permanent background execution. Reopen the app and start the node again if Android stops it.
+The foreground service is user-started and keeps the local listener/discovery active after the Activity closes. On Android 13+, if notification permission is denied, the service may be less visible in the notification drawer, although Android still tracks foreground services in its active-apps/task-manager UI. Android may still stop processes under extreme resource pressure, after force-stop, or due to manufacturer battery policies; this is not a guarantee of permanent background execution. Reopen the app and start the node again if Android stops it.
 
 ## Build
 
