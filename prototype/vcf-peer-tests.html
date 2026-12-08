@@ -7,7 +7,7 @@
  const out=document.getElementById("results"), lines=[]; let passed=0,failed=0;
  function check(name,fn){try{fn();lines.push("PASS  "+name);passed++;}catch(e){lines.push("FAIL  "+name+" — "+e.message);failed++;}}
  function equal(a,b){if(a!==b)throw new Error("expected "+b+", got "+a);}
- const A=0x101, B=0x202, H=0x1234n;
+ const A=0x21, B=0x22, H=0x1234n;
  const a=new VCFPeer.Peer({id:A,remoteId:B,records:[{subjectHash:H,locatorType:1,locatorBytes:new TextEncoder().encode("venice://point/123"),forwardSubjectHash:0x55n,reverseSubjectHash:0x44n}]});
  const b=new VCFPeer.Peer({id:B,remoteId:A});
  check("both peers exchange capabilities before VCF is enabled",()=>{
