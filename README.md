@@ -50,7 +50,7 @@ The resolver must remain a component with a narrow interface. Browser navigation
 
 ## Current repository status
 
-This repository currently contains the project charter and architecture boundary. It does **not yet contain a working browser engine, page renderer, network stack, offline cache, or resolver integration**. Those are implementation milestones, not completed features.
+This repository currently contains the project charter, architecture boundary, a minimal Android WebView browser shell, and a separate native UDP LAN proof app. The Android browser shell can open ordinary HTTP/HTTPS pages using Android System WebView and the phone's normal internet connection. It is an initial browser shell, not a replacement browser engine or a complete offline browser. The VCF UDP transport is a separate local-network feature; it does not carry ordinary web traffic. See [Android app instructions](android/udp-demo/README.md).
 
 The resolver remains in its own repository: [Oscar-resolve](https://github.com/abbotkinney/oscar-resolve).
 
