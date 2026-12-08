@@ -1,7 +1,10 @@
 package org.canoe.udp
 
 import android.app.Activity
+import android.content.BroadcastReceiver
+import android.content.Context
 import android.content.Intent
+import android.content.IntentFilter
 import android.os.Bundle
 import android.text.InputType
 import android.view.ViewGroup
@@ -20,12 +23,16 @@ class MainActivity : Activity() {
     private lateinit var hostInput: EditText
     private lateinit var portInput: EditText
     private lateinit var peerList: LinearLayout
-    private lateinit var discovery: LanDiscovery
+
+    private val peersReceiver = object : BroadcastReceiver() {
+        override fun onReceive(context: Context?, intent: Intent?) {
+            renderPeers(PeerDirectory.load(this@MainActivity))
+        }
+    }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         transport = UdpTransport(filesDir) { line -> runOnUiThread { log(line) } }
-        discovery = LanDiscovery(onPeersChanged = { peers -> runOnUiThread { renderPeers(peers) } }) { line -> runOnUiThread { log(line) } }
         val root = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             setPadding(24, 28, 24, 16)
@@ -46,14 +53,16 @@ class MainActivity : Activity() {
             setText(UdpTransport.DEFAULT_PORT.toString())
         }
         root.addView(portInput, matchWidth())
-        addButton(root, "FIND NEARBY CANOE NODES") { discovery.start() }
-        addButton(root, "STOP PEER DISCOVERY") { discovery.stop() }
-        peerList = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
-        root.addView(TextView(this).apply { text = "NEARBY PEERS"; textSize = 14f })
-        root.addView(peerList, matchWidth())
-        addButton(root, "START LISTENER (this phone)") {
-            transport.startListener(portInput.text.toString().toIntOrNull() ?: UdpTransport.DEFAULT_PORT)
+        addButton(root, "START BACKGROUND NODE (listener + discovery)") { startNode() }
+        addButton(root, "FIND NEARBY CANOE NODES") { startNode() }
+        addButton(root, "STOP PEER DISCOVERY") {
+            startService(Intent(this, CanoeTransportService::class.java).setAction(CanoeTransportService.ACTION_STOP_DISCOVERY))
+            log("Peer discovery stop requested; UDP listener remains active.")
         }
+        peerList = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+        root.addView(TextView(this).apply { text = "SAVED / NEARBY PEERS"; textSize = 14f })
+        root.addView(peerList, matchWidth())
+        addButton(root, "START LISTENER (background)") { startNode() }
         addButton(root, "SEND 100 TEST PACKETS") {
             transport.sendBurst(hostInput.text.toString().trim(),
                 portInput.text.toString().toIntOrNull() ?: UdpTransport.DEFAULT_PORT, 100, 100)
@@ -62,26 +71,43 @@ class MainActivity : Activity() {
             transport.sendBurst(hostInput.text.toString().trim(),
                 portInput.text.toString().toIntOrNull() ?: UdpTransport.DEFAULT_PORT, 300, 1000)
         }
-        addButton(root, "STOP LISTENER") { transport.stop() }
+        addButton(root, "STOP BACKGROUND NODE") {
+            startService(Intent(this, CanoeTransportService::class.java).setAction(CanoeTransportService.ACTION_STOP))
+            log("Background node stop requested.")
+        }
         addButton(root, "SHARE CSV RESULTS") { shareCsvResults() }
         val scroll = ScrollView(this)
         logView = TextView(this).apply { textSize = 12f; setTextIsSelectable(true) }
         scroll.addView(logView)
         root.addView(scroll, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f))
         setContentView(root)
-        log("Ready. Keep this screen open during the first test.")
+        renderPeers(PeerDirectory.load(this))
+        log("Ready. Start the background node; Android will show an ongoing notification.")
         log("CSV: ${filesDir.absolutePath}/canoe-udp-events.csv")
     }
 
-    private fun renderPeers(peers: List<LanDiscovery.Peer>) {
+    private fun startNode() {
+        val port = portInput.text.toString().toIntOrNull() ?: UdpTransport.DEFAULT_PORT
+        if (port !in 1..65535) { log("Invalid UDP port."); return }
+        val intent = Intent(this, CanoeTransportService::class.java)
+            .setAction(CanoeTransportService.ACTION_START)
+            .putExtra(CanoeTransportService.EXTRA_PORT, port)
+        startForegroundService(intent)
+        log("Background node start requested on UDP $port.")
+    }
+
+    private fun renderPeers(peers: List<PeerDirectory.Entry>) {
         peerList.removeAllViews()
         if (peers.isEmpty()) {
-            peerList.addView(TextView(this).apply { text = "No peers found yet. Both devices must be on the same LAN." })
+            peerList.addView(TextView(this).apply {
+                text = "No saved peers yet. Both devices must share a broadcast-capable LAN."
+            })
             return
         }
         peers.forEach { peer ->
+            val seen = SimpleDateFormat("MM-dd HH:mm", Locale.US).format(Date(peer.lastSeenMs))
             val button = Button(this).apply {
-                text = "${peer.name}  •  ${peer.address}:${peer.dataPort}"
+                text = "${peer.name}  •  ${peer.address}:${peer.dataPort}  •  seen $seen"
                 setOnClickListener {
                     hostInput.setText(peer.address)
                     portInput.setText(peer.dataPort.toString())
@@ -90,6 +116,18 @@ class MainActivity : Activity() {
             }
             peerList.addView(button, matchWidth())
         }
+    }
+
+    override fun onStart() {
+        super.onStart()
+        val filter = IntentFilter(CanoeTransportService.ACTION_PEERS_UPDATED)
+        registerReceiver(peersReceiver, filter, Context.RECEIVER_NOT_EXPORTED)
+        renderPeers(PeerDirectory.load(this))
+    }
+
+    override fun onStop() {
+        try { unregisterReceiver(peersReceiver) } catch (_: IllegalArgumentException) { }
+        super.onStop()
     }
 
     private fun shareCsvResults() {
@@ -120,5 +158,5 @@ class MainActivity : Activity() {
         logView.append("$time  $message\n")
     }
 
-    override fun onDestroy() { discovery.stop(); transport.close(); super.onDestroy() }
+    override fun onDestroy() { transport.close(); super.onDestroy() }
 }
