@@ -1,6 +1,7 @@
 package org.canoe.udp
 
 import android.app.Activity
+import android.content.Intent
 import android.os.Bundle
 import android.text.InputType
 import android.view.ViewGroup
@@ -54,6 +55,7 @@ class MainActivity : Activity() {
                 portInput.text.toString().toIntOrNull() ?: UdpTransport.DEFAULT_PORT, 300, 1000)
         }
         addButton(root, "STOP LISTENER") { transport.stop() }
+        addButton(root, "SHARE CSV RESULTS") { shareCsvResults() }
         val scroll = ScrollView(this)
         logView = TextView(this).apply { textSize = 12f; setTextIsSelectable(true) }
         scroll.addView(logView)
@@ -61,6 +63,21 @@ class MainActivity : Activity() {
         setContentView(root)
         log("Ready. Keep this screen open during the first test.")
         log("CSV: ${filesDir.absolutePath}/canoe-udp-events.csv")
+    }
+
+    private fun shareCsvResults() {
+        val csv = java.io.File(filesDir, "canoe-udp-events.csv")
+        if (!csv.exists() || csv.length() == 0L) {
+            log("No CSV results to share yet.")
+            return
+        }
+        val share = Intent(Intent.ACTION_SEND).apply {
+            type = "text/csv"
+            putExtra(Intent.EXTRA_SUBJECT, "Canoe UDP test results")
+            putExtra(Intent.EXTRA_TEXT, csv.readText())
+        }
+        startActivity(Intent.createChooser(share, "Share Canoe test CSV"))
+        log("CSV share sheet opened.")
     }
 
     private fun addButton(parent: LinearLayout, label: String, action: () -> Unit) {
