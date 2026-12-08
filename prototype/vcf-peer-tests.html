@@ -58,7 +58,6 @@
    const request=VCFWire.inquireFrame({source:B,destination:A,spreadingFactor:0,bandwidth:0,subjectHash:H});
    let threw=false;try{cold.receive(request);}catch(_){threw=true;}if(!threw)throw new Error("pre-negotiation request accepted");
  });
- lines.push("",passed+" passed · "+failed+" failed");out.textContent=lines.join("
-");out.className=failed?"bad":"ok";
+ lines.push("",passed+" passed · "+failed+" failed");out.textContent=lines.join("\n");out.className=failed?"bad":"ok";
 })();
 </script></body></html>
