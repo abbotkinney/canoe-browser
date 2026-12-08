@@ -1,0 +1,52 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>VCF Two-Peer Tests</title>
+<style>body{font:15px system-ui;max-width:860px;margin:30px auto;padding:0 16px;background:#101820;color:#edf4f6}pre{white-space:pre-wrap;background:#192631;padding:14px;border-radius:10px}.ok{color:#75d6c2}.bad{color:#ff9b91}</style></head>
+<body><h1>VCF two-peer local simulation</h1><p>Runs entirely in this browser tab. No network or remote hosts are contacted.</p><pre id="results">Running…</pre>
+<script src="vcf-wire.js"></script><script src="vcf-peer.js"></script><script>
+(() => {
+ const out=document.getElementById("results"), lines=[]; let passed=0,failed=0;
+ function check(name,fn){try{fn();lines.push("PASS  "+name);passed++;}catch(e){lines.push("FAIL  "+name+" — "+e.message);failed++;}}
+ function equal(a,b){if(a!==b)throw new Error("expected "+b+", got "+a);}
+ const A=0x101, B=0x202, H=0x1234n;
+ const a=new VCFPeer.Peer({id:A,remoteId:B,records:[{subjectHash:H,locatorType:1,locatorBytes:new TextEncoder().encode("venice://point/123"),forwardSubjectHash:0x55n,reverseSubjectHash:0x44n}]});
+ const b=new VCFPeer.Peer({id:B,remoteId:A});
+ check("both peers exchange capabilities before VCF is enabled",()=>{
+   const ca=a.advertise(), cb=b.advertise(); a.receive(cb); b.receive(ca);
+   equal(a.isNegotiated(),true); equal(b.isNegotiated(),true);
+ });
+ check("empty INQUIRE receives LOCATE with same subject and reversed route",()=>{
+   const request=VCFWire.inquireFrame({source:B,destination:A,spreadingFactor:0,bandwidth:0,subjectHash:H});
+   equal(VCFWire.decodeFrame(request).payload.length,0);
+   const response=a.receive(request);
+   const result=b.acceptReply(response,VCFWire.decodeFrame(request));
+   equal(result.status,0); equal(new TextDecoder().decode(result.locator.locatorBytes),"venice://point/123");
+   equal(result.locator.forwardSubjectHash,0x55n); equal(result.locator.reverseSubjectHash,0x44n);
+ });
+ check("unknown subject returns explicit NOT_AVAILABLE",()=>{
+   const request=VCFWire.inquireFrame({source:B,destination:A,spreadingFactor:0,bandwidth:0,subjectHash:0x9999n});
+   const response=a.receive(request), result=b.acceptReply(response,VCFWire.decodeFrame(request));
+   equal(result.status,VCFPeer.STATUS.NOT_AVAILABLE);
+ });
+ check("colliding local subject keys return AMBIGUOUS, never arbitrary locator",()=>{
+   const collision=new VCFPeer.Peer({id:A,remoteId:B,records:[
+     {subjectHash:H,locatorType:1,locatorBytes:new Uint8Array([1])},
+     {subjectHash:H,locatorType:1,locatorBytes:new Uint8Array([2])}
+   ]});
+   collision.advertise(); collision.receive(b.advertise());
+   const request=VCFWire.inquireFrame({source:B,destination:A,spreadingFactor:0,bandwidth:0,subjectHash:H});
+   const result=b.acceptReply(collision.receive(request),VCFWire.decodeFrame(request));
+   equal(result.status,VCFPeer.STATUS.AMBIGUOUS);
+ });
+ check("reply with wrong route or subject is rejected",()=>{
+   const request={source:B,destination:A,subjectHash:H};
+   const wrong=VCFWire.statusFrame({source:A,destination:B,spreadingFactor:0,bandwidth:0,subjectHash:0x7777n},VCFPeer.STATUS.NOT_AVAILABLE);
+   let threw=false;try{b.acceptReply(wrong,request);}catch(_){threw=true;}if(!threw)throw new Error("mismatched reply accepted");
+ });
+ check("peer refuses VCF request before capability exchange",()=>{
+   const cold=new VCFPeer.Peer({id:A,remoteId:B});
+   const request=VCFWire.inquireFrame({source:B,destination:A,spreadingFactor:0,bandwidth:0,subjectHash:H});
+   let threw=false;try{cold.receive(request);}catch(_){threw=true;}if(!threw)throw new Error("pre-negotiation request accepted");
+ });
+ lines.push("",passed+" passed · "+failed+" failed");out.textContent=lines.join("\n");out.className=failed?"bad":"ok";
+})();
+</script></body></html>
