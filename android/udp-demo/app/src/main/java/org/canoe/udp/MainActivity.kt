@@ -19,10 +19,13 @@ class MainActivity : Activity() {
     private lateinit var logView: TextView
     private lateinit var hostInput: EditText
     private lateinit var portInput: EditText
+    private lateinit var peerList: LinearLayout
+    private lateinit var discovery: LanDiscovery
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         transport = UdpTransport(filesDir) { line -> runOnUiThread { log(line) } }
+        discovery = LanDiscovery(onPeersChanged = { peers -> runOnUiThread { renderPeers(peers) } }) { line -> runOnUiThread { log(line) } }
         val root = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             setPadding(24, 28, 24, 16)
@@ -43,6 +46,11 @@ class MainActivity : Activity() {
             setText(UdpTransport.DEFAULT_PORT.toString())
         }
         root.addView(portInput, matchWidth())
+        addButton(root, "FIND NEARBY CANOE NODES") { discovery.start() }
+        addButton(root, "STOP PEER DISCOVERY") { discovery.stop() }
+        peerList = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+        root.addView(TextView(this).apply { text = "NEARBY PEERS"; textSize = 14f })
+        root.addView(peerList, matchWidth())
         addButton(root, "START LISTENER (this phone)") {
             transport.startListener(portInput.text.toString().toIntOrNull() ?: UdpTransport.DEFAULT_PORT)
         }
@@ -63,6 +71,25 @@ class MainActivity : Activity() {
         setContentView(root)
         log("Ready. Keep this screen open during the first test.")
         log("CSV: ${filesDir.absolutePath}/canoe-udp-events.csv")
+    }
+
+    private fun renderPeers(peers: List<LanDiscovery.Peer>) {
+        peerList.removeAllViews()
+        if (peers.isEmpty()) {
+            peerList.addView(TextView(this).apply { text = "No peers found yet. Both devices must be on the same LAN." })
+            return
+        }
+        peers.forEach { peer ->
+            val button = Button(this).apply {
+                text = "${peer.name}  •  ${peer.address}:${peer.dataPort}"
+                setOnClickListener {
+                    hostInput.setText(peer.address)
+                    portInput.setText(peer.dataPort.toString())
+                    log("Selected ${peer.name} at ${peer.address}:${peer.dataPort}")
+                }
+            }
+            peerList.addView(button, matchWidth())
+        }
     }
 
     private fun shareCsvResults() {
@@ -93,5 +120,5 @@ class MainActivity : Activity() {
         logView.append("$time  $message\n")
     }
 
-    override fun onDestroy() { transport.close(); super.onDestroy() }
+    override fun onDestroy() { discovery.stop(); transport.close(); super.onDestroy() }
 }
