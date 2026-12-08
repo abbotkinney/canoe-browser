@@ -73,3 +73,8 @@ A dependency-free local prototype for the point-first exchange is available at [
 The current proposed 13-byte profile is [Draft 0.2](docs/VCF_13_BYTE_WIRE_PROFILE_DRAFT_0.2.md), which adds peer capability advertisements and explicit NOT_AVAILABLE / AMBIGUOUS / UNSUPPORTED status replies. Draft 0.1 is retained as the earlier baseline.
 
 A small dependency-free JavaScript codec is in [`prototype/vcf-wire.js`](prototype/vcf-wire.js). Open [`prototype/vcf-wire-tests.html`](prototype/vcf-wire-tests.html) for codec checks and [`prototype/vcf-peer-tests.html`](prototype/vcf-peer-tests.html) for a deterministic two-peer simulation. The peer simulation is local only; it does not contact machines or transports. These are draft-profile experiments, not a ratified standard or a deployed network implementation.
+
+
+## VCF security profiles
+
+The open-by-default security architecture is documented in [VCF Security Profiles Draft 0.1](docs/VCF_SECURITY_PROFILES_DRAFT_0.1.md): OPEN is the default for ordinary traffic, PRIVATE is opt-in, and SOS is a protected emergency class with no silent downgrade. This is a proposal only; Canoe does not yet implement encryption, key management, or SOS delivery. The design preserves the 13-byte VCF header and makes clear that routing metadata may remain visible even when payloads are encrypted.
