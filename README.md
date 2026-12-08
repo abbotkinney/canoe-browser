@@ -106,3 +106,8 @@ Use the local [VCF Packet Inspector](prototype/packet-inspector.html) to decode 
 ## Transport benchmark log analyzer
 
 The local [Transport Benchmark Analyzer](prototype/transport-benchmark.html) reads CSV event logs from actual TX/RX experiments and calculates delivery ratio, payload goodput, retries, duplicates, missing frames, and latency percentiles. It is an offline analyzer, not a live network monitor. Its CSV schema and metric assumptions are documented in [VCF V1 Packet Budget and Measurement Plan](docs/VCF_V1_PACKET_BUDGET_AND_MEASUREMENT.md).
+
+
+## Two-machine UDP transport test
+
+A standard-library Python 3 benchmark adapter is available at [prototype/udp-vcf-bench.py](prototype/udp-vcf-bench.py). It sends OPEN VCF-header datagrams over UDP, returns acknowledgements, and writes sender/receiver CSV logs. See [the runbook](docs/VCF_V1_PACKET_BUDGET_AND_MEASUREMENT.md#two-machine-open-udp-benchmark) for commands, firewall scope, and measurement caveats. First run `python3 prototype/udp-vcf-bench.py self-test` for a local loopback check. This does not substitute for an actual two-machine run.
