@@ -69,7 +69,7 @@ The locator itself is deliberately withheld from ANNOUNCE. A flags byte of 0x01 
 
 Payload length MUST be exactly zero. The requested subject is the 64-bit hash in the fixed header. This is the core compact request: no duplicate hash and no locator bytes are sent.
 
-For the first profile, at most one outstanding inquiry per (source, destination, subject_hash) tuple is permitted. A response is matched against that tuple. Retries are idempotent. If concurrent inquiries for the same tuple are needed, a future profile version must add an exchange identifier without changing the meaning of this empty-payload base request.
+For the first profile, at most one outstanding inquiry per (request source, request destination, subject_hash) tuple is permitted. The LOCATE response reverses the route bytes: its source MUST equal the inquiry destination and its destination MUST equal the inquiry source; the subject hash MUST be identical. The requester matches the response against that reversed route plus the hash. Retries are idempotent. If concurrent inquiries for the same tuple are needed, a future profile version must add an exchange identifier without changing the meaning of this empty-payload base request.
 
 ### 4.3 VCF_LOCATE — TLV sequence
 
