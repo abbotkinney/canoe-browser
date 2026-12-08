@@ -53,3 +53,10 @@ See [VCF V1 Packet Budget and Measurement Plan](../docs/VCF_V1_PACKET_BUDGET_AND
 
 
 Run the dependency-free packet-inspector smoke checks from the repository root with `node prototype/packet-inspector-tests.js`. They exercise the inline parser and budget calculator with a minimal DOM shim; they are not browser compatibility or transport tests.
+
+
+## Offline transport benchmark analyzer
+
+Open [transport-benchmark.html](transport-benchmark.html) to analyze CSV TX/RX logs from a real experiment. It calculates unique-frame delivery ratio, delivered-payload goodput, retries, duplicate receives, missing sequences, and latency percentiles. It does not transmit packets. See the measurement-plan document for the CSV schema and clock-synchronization requirements.
+
+Run its dependency-free smoke checks from the repository root with `node prototype/transport-benchmark-tests.js`.
