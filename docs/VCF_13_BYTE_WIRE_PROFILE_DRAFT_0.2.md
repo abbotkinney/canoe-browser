@@ -93,7 +93,7 @@ Rules:
 - LOCATOR MUST appear exactly once in a successful VCF_LOCATE response.
 - FORWARD_SUBJECT and REVERSE_SUBJECT are optional and may each appear at most once.
 - Unknown TLV types MUST be skipped by length; malformed lengths MUST reject the entire response.
-- An unavailable locator is not represented by an empty LOCATOR value. Return VCF_STATUS (0x16) instead; do not invent an address. See section 4.5.
+- An unavailable locator is not represented by an empty LOCATOR value. Return VCF_STATUS (0x16) instead; do not invent an address. See section 4.4.
 - A reverse reference is explicit. Receivers MUST NOT infer it by swapping source and destination.
 - Subject hashes inside FORWARD_SUBJECT and REVERSE_SUBJECT are 8-byte little-endian values and refer to other points, not locators.
 
@@ -143,7 +143,7 @@ Content is transferred after locator resolution, using a selected transport. In 
 
 ## 6. Canonical test vectors
 
-All values below are hexadecimal. The common header prefix is source=01, destination=02, spreading-factor label=07, bandwidth label=01, subject hash=0x0123456789ABCDEF encoded little-endian as EF CD AB 89 67 45 23 01.
+All values below are hexadecimal. The common header prefix for vectors A–C is source=01, destination=02, spreading-factor label=07, bandwidth label=01, subject hash=0x0123456789ABCDEF encoded little-endian as EF CD AB 89 67 45 23 01.
 
 ### Vector A — announce, locator requestable, forward and reverse available
 
@@ -177,8 +177,9 @@ Full frame:
 
 Expected: locator value "abcd"; forward subject hash 0x10; reverse subject hash 0x20.
 
+### Vector D — content frame association
 
-
+A content frame using existing BLOB kind has kind byte 04 and MUST retain subject hash bytes EF CD AB 89 67 45 23 01. The remaining payload is interpreted by the selected blob-transfer schema, not by the VCF control TLV parser.
 
 ### Vector E — capability advertisement
 
@@ -194,9 +195,7 @@ Response source=02, destination=01 (reversed from the request), neutral radio la
 
 02 01 00 00 EF CD AB 89 67 45 23 01 16 01
 
-Expected: 14 bytes total; status decodes to NOT_AVAILABLE and the subject hash is unchanged.### Vector D — content frame association
-
-A content frame using existing BLOB kind has kind byte 04 and MUST retain subject hash bytes EF CD AB 89 67 45 23 01. The remaining payload is interpreted by the selected blob-transfer schema, not by the VCF control TLV parser.
+Expected: 14 bytes total; status decodes to NOT_AVAILABLE and the subject hash is unchanged.
 
 ## 7. Open issues before ratification
 
