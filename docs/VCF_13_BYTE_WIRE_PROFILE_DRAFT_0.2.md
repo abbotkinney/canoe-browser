@@ -213,9 +213,9 @@ Expected: 14 bytes total; status decodes to NOT_AVAILABLE and the subject hash i
 3. Define an explicit NOT_AVAILABLE response and bounded timeout behavior.
 4. Define capability negotiation for peers that do not know VCF_ANNOUNCE/INQUIRE/LOCATE.
 5. Define the namespace and stable subject-key derivation policy; retain the same key across every message in an exchange.
-6. Define cryptographic content digest and optional signature profiles.
+6. Define optional content-digest metadata for transfer integrity separately from the 64-bit subject lookup key; this is not a V1 encryption or authentication requirement.
 7. Define transport-specific maximum payloads, fragmentation, retransmission, and expiry.
-8. Ratify security profiles, protected-envelope encoding, authenticated negotiation, key lifecycle, and SOS policy as specified in VCF_SECURITY_PROFILES_DRAFT_0.1.md.
+8. Any future PRIVATE/HPKE or SOS proposal is deferred outside V1 and requires a separate product decision; it is not a V1 wire-profile ratification dependency.
 
 **Core invariant:** the frame header carries the requested subject hash. INQUIRE has no payload. LOCATE carries the locator. TRANSFER carries the content. The same subject hash ties all four stages together.
 
