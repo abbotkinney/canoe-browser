@@ -43,3 +43,10 @@ The codec implements a draft only. The five VCF message-kind values are proposed
 - [vcf-peer.js](vcf-peer.js) implements the deterministic local peer model: capability exchange, request handling, status responses, and reversed-route reply matching.
 - [PEER-SIMULATION.md](PEER-SIMULATION.md) records the simulation boundary and the legacy-peer bootstrap limitation.
 - Neither test page opens a socket or contacts a remote machine. The capability advertisement cannot discover legacy support on its own; trusted bootstrap/configuration is still required.
+
+
+## V1 packet inspection and budget
+
+Open [packet-inspector.html](packet-inspector.html) locally to paste a hexadecimal VCF frame, inspect its 13-byte header and payload length, and calculate packet-size budgets. The calculator estimates raw serialization time from a user-entered bitrate; it does not model radio PHY overhead or measure a live link.
+
+See [VCF V1 Packet Budget and Measurement Plan](../docs/VCF_V1_PACKET_BUDGET_AND_MEASUREMENT.md) for formulas, examples, and a repeatable real-transport benchmark plan.
