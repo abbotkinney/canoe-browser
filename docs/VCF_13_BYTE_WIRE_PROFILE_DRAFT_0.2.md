@@ -100,7 +100,7 @@ Rules:
 Locator-type IDs are profile registry values and are intentionally not assigned in this draft. Implementations must not guess locator syntax from the bytes.
 
 
-### 4.5 VCF_CAPABILITIES and VCF_STATUS
+### 4.4 VCF_CAPABILITIES and VCF_STATUS
 
 **VCF_CAPABILITIES (0x15)** is a symmetric advertisement. Both peers send one advertisement and receive the other before either sends VCF_ANNOUNCE, VCF_INQUIRE, VCF_LOCATE, or VCF_STATUS. The capability frame uses subject_hash=0 because it applies to the peer session, not an individual subject. Its payload is exactly 14 bytes:
 
@@ -127,7 +127,7 @@ This exchange is not a secure identity proof, authorization grant, or cryptograp
 
 The status response MUST reverse the inquiry's source/destination bytes and retain the exact same subject hash, just like LOCATE. Its payload MUST be exactly one byte. Unknown status values and malformed lengths MUST be rejected. A status response is not a successful locator response and MUST NOT contain a LOCATOR TLV. NOT_AVAILABLE is distinct from timeout: it is an explicit answer from a peer; timeout means no valid answer was received within the transport profile's deadline.
 
-### 4.4 Content transfer
+### 4.5 Content transfer
 
 Content is transferred after locator resolution, using a selected transport. In the Chirp adapter, existing BLOB (0x04) and BLOB_CHUNK (0x06) are candidate carriers. Every transfer frame MUST retain the same subject hash in its header. Content integrity MUST be checked with a cryptographic digest supplied by a higher-level content manifest or transport profile; the 64-bit subject hash is not that digest.
 
