@@ -2,7 +2,7 @@ name: VCF prototype smoke tests
 
 on:
   pull_request:
-    branches: [main]
+    branches: [main, feature/vcf-capability-status-peer-sim]
   push:
     branches: [feature/vcf-capability-status-peer-sim]
 
@@ -29,3 +29,24 @@ jobs:
           python-version: '3.x'
       - name: Run UDP VCF loopback self-test
         run: python3 prototype/udp-vcf-bench.py self-test
+
+  android-udp-demo:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+      - name: Set up Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@v3
+        with:
+          packages: 'platform-tools platforms;android-35 build-tools;35.0.0'
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: "8.9"
+      - name: Run Android unit tests and assemble debug APK
+        run: gradle -p android/udp-demo :app:testDebugUnitTest :app:assembleDebug
