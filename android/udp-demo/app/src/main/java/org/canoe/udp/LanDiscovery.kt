@@ -101,7 +101,7 @@ class LanDiscovery(
                             if (beacon.nodeId != nodeId) {
                                 val peer = Peer(beacon.nodeId, beacon.name, packet.address.hostAddress ?: "", beacon.dataPort, now)
                                 peers[peer.nodeId] = Seen(peer, now)
-                                publish(now)
+                                publish(now, force = true)
                             }
                         } catch (_: java.net.SocketTimeoutException) {
                             publish(now)
@@ -121,10 +121,10 @@ class LanDiscovery(
         }
     }
 
-    private fun publish(now: Long) {
+    private fun publish(now: Long, force: Boolean = false) {
         val changed = peers.entries.removeIf { now - it.value.seenAt > EXPIRY_MS }
         val snapshot = peers.values.map { it.peer }.sortedBy { it.name.lowercase() }
-        if (changed || snapshot.isNotEmpty()) onPeersChanged(snapshot)
+        if (changed || force) onPeersChanged(snapshot)
     }
 
     fun stop() {
