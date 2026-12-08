@@ -60,3 +60,16 @@ Run the dependency-free packet-inspector smoke checks from the repository root w
 Open [transport-benchmark.html](transport-benchmark.html) to analyze CSV TX/RX logs from a real experiment. It calculates unique-frame delivery ratio, delivered-payload goodput, retries, duplicate receives, missing sequences, and latency percentiles. It does not transmit packets. See the measurement-plan document for the CSV schema and clock-synchronization requirements.
 
 Run its dependency-free smoke checks from the repository root with `node prototype/transport-benchmark-tests.js`.
+
+
+## Two-machine UDP benchmark
+
+Run the standard-library Python 3 tool from the repository root:
+
+```sh
+python3 prototype/udp-vcf-bench.py self-test
+python3 prototype/udp-vcf-bench.py serve --bind 0.0.0.0 --port 39013 --count 100 --csv receiver.csv
+python3 prototype/udp-vcf-bench.py send --target RECEIVER_LAN_IP --port 39013 --count 100 --payload-bytes 32 --interval-ms 10 --csv sender.csv
+```
+
+The receiver and sender commands run on separate machines. Replace `RECEIVER_LAN_IP` with the receiving machine's LAN address. This is an unauthenticated, plaintext test listener: use only an authorized test LAN, restrict the firewall, and do not expose it to the public internet. Kinds `0x7D` and `0x7E` are experimental harness-only values, not VCF registry assignments. Full runbook: [VCF V1 Packet Budget and Measurement Plan](../docs/VCF_V1_PACKET_BUDGET_AND_MEASUREMENT.md#two-machine-open-udp-benchmark).
