@@ -12,7 +12,7 @@
  const b=new VCFPeer.Peer({id:B,remoteId:A});
  check("both peers exchange capabilities before VCF is enabled",()=>{
    const ca=a.advertise(), cb=b.advertise(); a.receive(cb); b.receive(ca);
-   equal(a.isNegotiated(),true); equal(b.isNegotiated(),true);
+   equal(a.isNegotiated(),true); equal(b.isNegotiated(),true);\n   equal(a.negotiatedCapabilities().maxPayload,512);
  });
  check("empty INQUIRE receives LOCATE with same subject and reversed route",()=>{
    const request=VCFWire.inquireFrame({source:B,destination:A,spreadingFactor:0,bandwidth:0,subjectHash:H});
