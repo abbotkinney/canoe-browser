@@ -143,3 +143,8 @@ A transport may add its own framing checksum for accidental errors. Such a check
 
 **Implementation status:** documentation proposal only. This draft does not implement encryption, key management, signatures, SOS delivery, or a live secure channel. Do not claim these capabilities are operational until independently implemented and tested.
 
+
+
+## Concrete PRIVATE profile
+
+The first concrete cryptographic profile is specified separately in [VCF PRIVATE HPKE Profile Draft 0.1](VCF_PRIVATE_HPKE_PROFILE_DRAFT_0.1.md). It selects RFC 9180 HPKE Auth mode with DHKEM(X25519, HKDF-SHA256), HKDF-SHA256, and ChaCha20-Poly1305. It defines key binding, the VCP1 envelope, header/metadata associated-data binding, message IDs, expiry, replay rejection, and downgrade policy. The corresponding deterministic fixture and policy cases are in [vcf-private-hpke-test-vectors-draft-0.1.json](../prototype/vcf-private-hpke-test-vectors-draft-0.1.json). This profile is still a proposal and does not provide forward secrecy against later compromise of the recipient's long-term key.
