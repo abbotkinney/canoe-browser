@@ -23,3 +23,9 @@ jobs:
         run: node prototype/packet-inspector-tests.js
       - name: Run transport benchmark analyzer smoke tests
         run: node prototype/transport-benchmark-tests.js
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.x'
+      - name: Run UDP VCF loopback self-test
+        run: python3 prototype/udp-vcf-bench.py self-test
