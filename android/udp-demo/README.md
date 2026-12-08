@@ -14,6 +14,8 @@ The app also includes an initial browser screen backed by Android System WebView
 - Stores a stable local node ID and a seven-day peer sighting directory in app-private SharedPreferences.
 - Runs the listener and discovery beacon in a user-started Android foreground service with an ongoing notification, so the Activity can close while the node remains active.
 - Sends test DATA frames to a selected or manually entered peer LAN IP and returns test ACK frames.
+- Shows live peer presence, TX/RX packet and byte counters, ACK count, estimated missing ACKs/delivery ratio, and average sender-side ACK RTT.
+- Persists aggregate telemetry counters locally across app restarts.
 - Writes TX/RX/ACK CSV events to the app's private files directory and shares them through Android's share sheet.
 - Offers a 100-packet test and a 300-packet / five-minute test.
 - Uses the existing 13-byte VCF header.
@@ -37,6 +39,13 @@ The foreground service is user-started and keeps the local listener/discovery ac
 Open this directory in Android Studio with JDK 17 and Android SDK 35 installed. Android Studio can generate the Gradle wrapper if one is not present. Then build the app debug variant and install it on both phones.
 
 The repository does not currently include a Gradle wrapper. Earlier Android Gradle builds passed in GitHub Actions runs [48162535247](https://github.com/abbotkinney/canoe-browser/actions/runs/48162535247) and [48167098047](https://github.com/abbotkinney/canoe-browser/actions/runs/48167098047). LAN discovery revision run [48168371750](https://github.com/abbotkinney/canoe-browser/actions/runs/48168371750) failed while Maven Central returned HTTP 429 for dependency downloads; it did not produce an APK. Re-run CI before treating the latest code as build-verified. Physical-device validation is separate.
+
+## Telemetry interpretation
+
+- A peer is labelled ONLINE when its UDP presence beacon was seen within the last 15 seconds; otherwise it remains in the saved list as LAST SEEN.
+- TX/RX counts and bytes are measured from actual application datagrams in this app. ACK delivery is the cumulative ACK count divided by cumulative TX count; it is a simple benchmark indicator, not a production reliability score.
+- Average ACK RTT is measured at the sender using its monotonic clock. It is not a one-way delay measurement.
+- The peer-presence indicator is not proof that the peer's data port accepts packets. Use the DATA/ACK test for end-to-end UDP reachability.
 
 ## CSV
 
