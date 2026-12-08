@@ -18,6 +18,7 @@ class CanoeTransportService : Service() {
         const val ACTION_STOP = "org.canoe.udp.STOP_NODE"
         const val ACTION_STOP_DISCOVERY = "org.canoe.udp.STOP_DISCOVERY"
         const val ACTION_PEERS_UPDATED = "org.canoe.udp.PEERS_UPDATED"
+        const val ACTION_TELEMETRY_UPDATED = "org.canoe.udp.TELEMETRY_UPDATED"
         const val EXTRA_PORT = "data_port"
         private const val CHANNEL_ID = "canoe_lan_node"
         private const val NOTIFICATION_ID = 39013
@@ -57,7 +58,10 @@ class CanoeTransportService : Service() {
             transport = null
         }
         if (transport == null) {
-            transport = UdpTransport(filesDir) { line -> android.util.Log.i("CanoeUDP", line) }
+            transport = UdpTransport(filesDir, { line -> android.util.Log.i("CanoeUDP", line) }) { event, bytes, rtt ->
+                NetworkTelemetry.record(this, event, bytes, rtt)
+                sendBroadcast(Intent(ACTION_TELEMETRY_UPDATED).setPackage(packageName))
+            }
             transport?.startListener(port)
             activePort = port
         }
