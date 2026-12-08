@@ -218,3 +218,8 @@ Expected: 14 bytes total; status decodes to NOT_AVAILABLE and the subject hash i
 8. Ratify security profiles, protected-envelope encoding, authenticated negotiation, key lifecycle, and SOS policy as specified in VCF_SECURITY_PROFILES_DRAFT_0.1.md.
 
 **Core invariant:** the frame header carries the requested subject hash. INQUIRE has no payload. LOCATE carries the locator. TRANSFER carries the content. The same subject hash ties all four stages together.
+
+
+## Security profile references
+
+The open-by-default security architecture is described in [VCF Security Profiles Draft 0.1](VCF_SECURITY_PROFILES_DRAFT_0.1.md). The concrete optional PRIVATE envelope proposal is [VCF PRIVATE HPKE Profile Draft 0.1](VCF_PRIVATE_HPKE_PROFILE_DRAFT_0.1.md), with a deterministic profile-binding fixture and policy cases in [the test-vector JSON](../prototype/vcf-private-hpke-test-vectors-draft-0.1.json). Neither document changes the fixed header or allocates new message kinds. No cryptographic runtime implementation is claimed.
