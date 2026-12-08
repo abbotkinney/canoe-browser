@@ -19,6 +19,7 @@ class Element {
 const elements = {
   hex: new Element("01 02 07 01 EF CD AB 89 67 45 23 01 13"),
   frameResult: new Element(),
+  budgetResult: new Element(),
   maxFrame: new Element("255"),
   bitrate: new Element("9600"),
   payloads: new Element("10,20,50,100,200"),
