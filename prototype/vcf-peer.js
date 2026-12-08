@@ -38,7 +38,8 @@
       return null;
     }
     if (!this.isNegotiated()) throw new Error("VCF operation received before capability negotiation");
-    const negotiatedMax = Math.min(this.localCaps.maxPayload, this.remoteCaps.maxPayload);\n    if (frame.payload.length > negotiatedMax) throw new Error("payload exceeds negotiated peer limit");
+    const negotiatedMax = Math.min(this.localCaps.maxPayload, this.remoteCaps.maxPayload);
+    if (frame.payload.length > negotiatedMax) throw new Error("payload exceeds negotiated peer limit");
     if (frame.messageKind === W.KIND.VCF_INQUIRE) {
       if (frame.payload.length !== 0) throw new Error("INQUIRE payload must be empty");
       const matches = this.records.get(String(frame.subjectHash)) || [];
