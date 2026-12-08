@@ -50,3 +50,6 @@ The codec implements a draft only. The five VCF message-kind values are proposed
 Open [packet-inspector.html](packet-inspector.html) locally to paste a hexadecimal VCF frame, inspect its 13-byte header and payload length, and calculate packet-size budgets. The calculator estimates raw serialization time from a user-entered bitrate; it does not model radio PHY overhead or measure a live link.
 
 See [VCF V1 Packet Budget and Measurement Plan](../docs/VCF_V1_PACKET_BUDGET_AND_MEASUREMENT.md) for formulas, examples, and a repeatable real-transport benchmark plan.
+
+
+Run the dependency-free packet-inspector smoke checks from the repository root with `node prototype/packet-inspector-tests.js`. They exercise the inline parser and budget calculator with a minimal DOM shim; they are not browser compatibility or transport tests.
