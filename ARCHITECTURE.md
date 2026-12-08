@@ -84,3 +84,23 @@ Oscar-resolve currently handles local registered tables, rows, objects, and desc
 ## Open implementation decision
 
 The repository has not yet selected a native application runtime or an embedded browser engine. That decision should be made before implementing a production page renderer. The architecture intentionally does not pretend that a static HTML mockup is a browser engine.
+
+## Shared protocol architecture — Venetian Common Frame
+
+Canoe's shared protocol contract is documented in [docs/VENETIAN_COMMON_FRAME_SPEC_V0.1.md](docs/VENETIAN_COMMON_FRAME_SPEC_V0.1.md). It is an architecture proposal, not a claim of implemented interoperability.
+
+The core exchange is point-first: ANNOUNCE (locator may be empty) → INQUIRE → LOCATE → TRANSFER. Forward and reverse are explicit point-traversal semantics. A pointer is not content, identity, authorization, or a transport.
+
+The spec is maintained in this repository only. Chirp Bridge, Phonecian Oscar, Venice Bridge, and other projects remain separate; this document does not modify them or enroll them automatically. The current Chirp 13-byte header is treated as an observed legacy frame, not silently redefined as the final VCF wire format. Sequence, expiry, empty-locator encoding, and registry IDs require a later tested wire profile.
+
+## Browser base decision
+
+For the first Linux field prototype, use **Luakit as an installed upstream browser shell**, not as a copied or vendored codebase. It is a small WebKitGTK browser framework extensible in Lua and is packaged for Debian/Ubuntu. On a compatible graphical Linux machine with package repositories configured, the fastest smoke test is:
+
+```sh
+sudo apt update
+sudo apt install luakit
+luakit
+```
+
+This is a quick way to get an existing browser running; it is not a five-minute guarantee on every machine, and it does not create a Canoe build or Android app. Keep the upstream browser separate while we prototype Canoe's offline point catalogue and VCF adapter. Before distributing modified Luakit code, review and comply with its upstream license and WebKitGTK security/update requirements.
