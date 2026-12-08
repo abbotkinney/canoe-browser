@@ -10,7 +10,7 @@ import java.util.concurrent.Executors
 import java.util.concurrent.atomic.AtomicBoolean
 
 /** Activity-owned plaintext UDP transport for the first shared-LAN proof. */
-class UdpTransport(private val outputDir: File, private val report: (String) -> Unit) {
+class UdpTransport(private val outputDir: File, private val report: (String) -> Unit, private val onTelemetry: (String, Int, Double) -> Unit = { _, _, _ -> }) {
     companion object { const val DEFAULT_PORT = 39013; private const val MAX_DATAGRAM = 1200 }
     private val executor = Executors.newCachedThreadPool()
     private val running = AtomicBoolean(false)
@@ -43,6 +43,7 @@ class UdpTransport(private val outputDir: File, private val report: (String) -> 
                             }
                             val (seq, _) = VcfFrame.parseData(decoded.payload)
                             appendCsv("RX", seq, frame.size, decoded.payload.size - 16)
+                            onTelemetry("RX", frame.size, 0.0)
                             val ack = VcfFrame.encode(2, 1, VcfFrame.ACK_KIND, VcfFrame.ackPayload(seq, SystemClock.elapsedRealtimeNanos()))
                             socket.send(DatagramPacket(ack, ack.size, packet.address, packet.port))
                             report("RX seq=$seq from ${packet.address.hostAddress}; ACK sent")
@@ -74,6 +75,7 @@ class UdpTransport(private val outputDir: File, private val report: (String) -> 
                         sentAt[seq] = now
                         appendCsv("TX", seq, frame.size, body.size)
                         socket.send(DatagramPacket(frame, frame.size, address, port))
+                        onTelemetry("TX", frame.size, 0.0)
                         report("TX seq=$seq to $host:$port")
                         val deadline = SystemClock.elapsedRealtime() + intervalMs
                         while (SystemClock.elapsedRealtime() < deadline) {
@@ -87,6 +89,7 @@ class UdpTransport(private val outputDir: File, private val report: (String) -> 
                                     if (ackSeq in pending && acked.add(ackSeq)) {
                                         val rtt = (SystemClock.elapsedRealtimeNanos() - (sentAt[ackSeq] ?: now)) / 1_000_000.0
                                         appendCsv("ACK", ackSeq, frame.size, body.size)
+                                        onTelemetry("ACK", frame.size, rtt)
                                         report("ACK seq=$ackSeq RTT=${"%.2f".format(rtt)} ms")
                                     }
                                 }
@@ -102,7 +105,7 @@ class UdpTransport(private val outputDir: File, private val report: (String) -> 
                             val decoded = VcfFrame.decode(packet.data.copyOfRange(packet.offset, packet.offset + packet.length))
                             if (decoded.kind == VcfFrame.ACK_KIND) {
                                 val (seq, _) = VcfFrame.parseAck(decoded.payload)
-                                if (seq in pending && acked.add(seq)) appendCsv("ACK", seq, 0, 0)
+                                if (seq in pending && acked.add(seq)) { appendCsv("ACK", seq, 0, 0); onTelemetry("ACK", 0, 0.0) }
                             }
                         } catch (_: java.net.SocketTimeoutException) { break }
                     }
