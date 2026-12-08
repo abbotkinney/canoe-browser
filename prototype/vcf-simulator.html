@@ -1,0 +1,148 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Canoe · VCF Local Simulator</title>
+<style>
+:root{color-scheme:dark;--bg:#101820;--panel:#192631;--line:#344754;--ink:#edf4f6;--muted:#a9bac2;--accent:#75d6c2;--warn:#f2c879}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 system-ui,sans-serif}
+main{max-width:920px;margin:auto;padding:24px 16px 48px}h1{font-size:1.65rem;margin:0 0 4px}h2{font-size:1.05rem;margin:0 0 12px}.sub,.muted{color:var(--muted)}.sub{margin:0 0 20px}
+.panel{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:16px;margin:14px 0}
+.row{display:flex;gap:10px;flex-wrap:wrap;align-items:end}.field{flex:1 1 180px}label{display:block;color:var(--muted);font-size:.83rem;margin-bottom:5px}
+input,textarea,button{font:inherit;border-radius:9px;border:1px solid var(--line);padding:10px;background:#0f1920;color:var(--ink);width:100%}
+textarea{min-height:76px;resize:vertical}button{width:auto;cursor:pointer;background:#24443f;border-color:#3b7469}button.secondary{background:#23323d;border-color:var(--line)}button:disabled{opacity:.4;cursor:not--allowed}
+.actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}.pill{display:inline-block;border:1px solid var(--line);border-radius:99px;padding:2px 9px;color:var(--accent);font-size:.78rem}
+pre{white-space:pre-wrap;overflow-wrap:anywhere;background:#0c141a;padding:12px;border-radius:9px;color:#c9e5df;margin:8px 0 0}
+#log{max-height:340px;overflow:auto}.event{border-top:1px solid var(--line);padding:10px 0}.event:first-child{border:0}.event strong{color:var(--accent)}.notice{color:var(--warn);font-size:.88rem}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:12px}
+</style>
+</head>
+<body><main>
+<h1>Canoe · Venetian Common Frame</h1>
+<p class="sub">Local protocol simulator · no network, no radio, no remote machines</p>
+<section class="panel">
+<h2>1. Create a point</h2>
+<div class="row">
+<div class="field"><label for="hash">Subject hash (16 hex characters / 64-bit)</label><input id="hash" maxlength="16" value="0123456789abcdef" spellcheck="false"></div>
+<div class="field"><label for="name">Point label</label><input id="name" value="Sample document"></div>
+</div>
+<div class="row" style="margin-top:10px">
+<div class="field"><label for="locator">Locator (kept private until LOCATE)</label><input id="locator" value="local://canoe/sample-document"></div>
+<div class="field"><label for="content">Content to transfer</label><textarea id="content">Hello from the Canoe VCF simulator.</textarea></div>
+</div>
+<div class="row" style="margin-top:10px">
+<div class="field"><label for="forward">Forward point hash (optional)</label><input id="forward" maxlength="16" placeholder="16 hex characters"></div>
+<div class="field"><label for="reverse">Reverse point hash (optional)</label><input id="reverse" maxlength="16" placeholder="16 hex characters"></div>
+</div>
+<div class="actions"><button id="create">Create / update point</button><button class="secondary" id="reset">Reset simulator</button></div>
+<p class="muted" id="pointState">No point selected.</p>
+</section>
+<section class="panel">
+<h2>2. Run the point-first exchange</h2>
+<div class="grid">
+<div><span class="pill">ANNOUNCE</span><p class="muted">Publish point identity while withholding the locator.</p><button id="announce" disabled>Announce point</button></div>
+<div><span class="pill">INQUIRE</span><p class="muted">Request locator. The header carries H; payload is empty.</p><button id="inquire" disabled>Inquire by hash</button></div>
+<div><span class="pill">LOCATE</span><p class="muted">Return the locator in the payload, keyed by H.</p><button id="locate" disabled>Return locator</button></div>
+<div><span class="pill">TRANSFER</span><p class="muted">Deliver content separately, associated with H.</p><button id="transfer" disabled>Transfer content</button></div>
+</div>
+</section>
+<section class="panel">
+<h2>3. Traverse the point graph</h2>
+<p class="muted">Forward follows the next reference. Reverse follows the explicit reciprocal/previous reference. The simulator never invents a reverse route.</p>
+<div class="actions"><button id="goForward" class="secondary" disabled>Follow forward</button><button id="goReverse" class="secondary" disabled>Follow reverse</button></div>
+<p class="muted" id="traversal">No traversal yet.</p>
+</section>
+<section class="panel">
+<h2>Frame inspector</h2>
+<p class="muted">Conceptual frame view. H remains in the fixed header for each operation. This demo does not define or serialize the final wire bytes.</p>
+<pre id="frame">No frame emitted yet.</pre>
+</section>
+<section class="panel">
+<h2>Exchange log</h2>
+<div id="log" aria-live="polite"><p class="muted">Events will appear here.</p></div>
+</section>
+<p class="notice">Prototype limitation: hashes are entered as test identifiers. No hash algorithm, namespace, collision policy, authentication, expiry, transport, or cryptographic integrity profile is implemented here.</p>
+</main>
+<script>
+(() => {
+"use strict";
+const $ = id => document.getElementById(id);
+const points = new Map();
+let selected = null, announced = false, inquired = false, located = false, delivered = false;
+let lastFrame = null, sequence = 0;
+const validHash = h => /^[0-9a-fA-F]{16}$/.test(h);
+const log = (kind, message) => {
+  const item = document.createElement("div"); item.className = "event";
+  const title = document.createElement("strong"); title.textContent = kind + " · ";
+  const body = document.createElement("span"); body.textContent = message;
+  item.append(title, body); $("log").prepend(item);
+};
+const frame = (kind, hash, payload, note) => {
+  lastFrame = {source:"local-simulator",destination:"local-catalogue",subject_hash:hash,message_kind:kind,payload};
+  $("frame").textContent = JSON.stringify(lastFrame,null,2) + "\n\n" + note;
+  log(kind, "H=" + hash + " · " + note);
+};
+const setEnabled = () => {
+  const has = !!selected;
+  ["announce","inquire","locate","transfer","goForward","goReverse"].forEach(id => $(id).disabled = !has);
+  $("inquire").disabled = !has || !announced;
+  $("locate").disabled = !has || !inquired;
+  $("transfer").disabled = !has || !located;
+  $("goForward").disabled = !has || !selected.forward;
+  $("goReverse").disabled = !has || !selected.reverse;
+};
+const selectPoint = p => {
+  selected = p; announced = inquired = located = delivered = false;
+  $("pointState").textContent = "Selected: " + p.name + " · H=" + p.hash + " · locator currently withheld";
+  setEnabled();
+};
+$("create").addEventListener("click", () => {
+  const hash = $("hash").value.trim().toLowerCase();
+  if (!validHash(hash)) { alert("Enter exactly 16 hexadecimal characters for the 64-bit subject hash."); return; }
+  const p = {hash,name:$("name").value.trim() || "Unnamed point",locator:$("locator").value.trim(),content:$("content").value,forward:$("forward").value.trim().toLowerCase(),reverse:$("reverse").value.trim().toLowerCase()};
+  if ((p.forward && !validHash(p.forward)) || (p.reverse && !validHash(p.reverse))) { alert("Forward and reverse hashes must each be 16 hexadecimal characters."); return; }
+  points.set(hash,p); selectPoint(p); log("CATALOGUE","Created/updated local point " + p.name + ".");
+});
+$("announce").addEventListener("click", () => {
+  if (!selected) return; announced = true;
+  frame("ANNOUNCE",selected.hash,{locator_state:"WITHHELD"},"Point announced; locator not disclosed.");
+  setEnabled();
+});
+$("inquire").addEventListener("click", () => {
+  if (!selected || !announced) return; inquired = true;
+  frame("INQUIRE",selected.hash,{},"Empty payload. Requested subject is identified by the header hash.");
+  setEnabled();
+});
+$("locate").addEventListener("click", () => {
+  if (!selected || !inquired) return;
+  if (!selected.locator) { frame("LOCATE_NOT_AVAILABLE",selected.hash,{status:"NOT_AVAILABLE"},"No locator is registered for this point."); return; }
+  located = true;
+  frame("LOCATE",selected.hash,{locator_type:"opaque-demo-uri",locator:selected.locator},"Locator returned in payload; subject hash remains in header.");
+  setEnabled();
+});
+$("transfer").addEventListener("click", () => {
+  if (!selected || !located) return; delivered = true;
+  frame("TRANSFER",selected.hash,{content:selected.content},"Content delivered separately and associated with the same subject hash.");
+  setEnabled();
+});
+const follow = direction => {
+  if (!selected) return;
+  const target = direction === "FORWARD" ? selected.forward : selected.reverse;
+  if (!target) { $("traversal").textContent = direction + " reference unavailable."; log(direction,"No explicit reference; no route invented."); return; }
+  const next = points.get(target);
+  if (!next) { $("traversal").textContent = direction + " target " + target + " is not in this local catalogue."; log(direction,"Target hash " + target + " not found locally."); return; }
+  const from = selected.hash; selectPoint(next);
+  $("traversal").textContent = direction + " traversal: " + from + " → " + next.hash + " (" + next.name + ").";
+  frame(direction,next.hash,{from_subject_hash:from,to_subject_hash:next.hash},"Traversal follows an explicitly registered " + direction.toLowerCase() + " reference.");
+};
+$("goForward").addEventListener("click", () => follow("FORWARD"));
+$("goReverse").addEventListener("click", () => follow("REVERSE"));
+$("reset").addEventListener("click", () => {
+  points.clear(); selected=null; announced=inquired=located=delivered=false; lastFrame=null; sequence=0;
+  $("log").replaceChildren(); $("frame").textContent="No frame emitted yet."; $("pointState").textContent="No point selected."; $("traversal").textContent="No traversal yet."; setEnabled();
+});
+setEnabled();
+})();
+</script>
+</body></html>
