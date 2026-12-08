@@ -1,0 +1,86 @@
+# VCF V1 Packet Budget and Measurement Plan
+
+**Status:** engineering baseline for the OPEN/plaintext V1 transport. Estimates are arithmetic, not measured radio or network performance.
+
+## Fixed cost
+
+Every VCF frame begins with the existing **13-byte fixed header**:
+
+| Field | Bytes |
+|---|---:|
+| Source | 1 |
+| Destination | 1 |
+| Spreading-factor label | 1 |
+| Bandwidth label | 1 |
+| Subject hash | 8 |
+| Message kind | 1 |
+| **Total header** | **13** |
+
+V1 application payload begins immediately after byte 12. No encryption envelope or mandatory security metadata is part of this baseline.
+
+## Frame budget examples
+
+| Total frame limit | Maximum application payload |
+|---:|---:|
+| 32 bytes | 19 bytes |
+| 64 bytes | 51 bytes |
+| 128 bytes | 115 bytes |
+| 255 bytes | 242 bytes |
+| 256 bytes | 243 bytes |
+| 512 bytes | 499 bytes |
+| 1,024 bytes | 1,011 bytes |
+
+Formula: `maximum_payload = maximum_total_frame_size - 13`.
+
+| Application payload | Total VCF frame | Header share | Payload efficiency |
+|---:|---:|---:|---:|
+| 10 bytes | 23 bytes | 56.5% | 43.5% |
+| 20 bytes | 33 bytes | 39.4% | 60.6% |
+| 50 bytes | 63 bytes | 20.6% | 79.4% |
+| 100 bytes | 113 bytes | 11.5% | 88.5% |
+| 200 bytes | 213 bytes | 6.1% | 93.9% |
+
+Payload efficiency is application payload divided by total VCF frame bytes. It does not include lower-layer overhead.
+
+## Raw serialization estimate
+
+For a link with a stated raw bit rate:
+
+`serialization_seconds = (frame_bytes × 8) / raw_bit_rate_bits_per_second`
+
+Example at 9,600 bit/s:
+- 33-byte frame: 27.5 ms raw serialization.
+- 63-byte frame: 52.5 ms raw serialization.
+- 113-byte frame: 94.2 ms raw serialization.
+
+These are not radio airtime or application latency predictions. Actual transports add framing, preambles, coding, contention, acknowledgements, retransmissions, queueing, and possibly relay delays. Some radios also have payload caps and data-rate behavior that cannot be represented by a single bitrate.
+
+## Local packet inspector
+
+Open [packet-inspector.html](../prototype/packet-inspector.html) in a modern browser. It:
+- parses pasted VCF hex and validates the minimum 13-byte header;
+- displays each header field, subject hash, kind, and payload length;
+- calculates maximum payload from a user-entered total-frame limit;
+- compares payload efficiency and raw serialization estimates for selected payload sizes;
+- runs entirely locally and does not open a socket or transmit data.
+
+## Measurement plan before real throughput claims
+
+1. **Transport envelope:** document actual maximum frame size, framing bytes, MTU, and payload limits for each adapter.
+2. **Baseline packet:** send fixed-size OPEN frames at several payload sizes; record sender/receiver byte counts and timestamps.
+3. **Delivery:** measure received, missing, duplicate, malformed, and out-of-order frames.
+4. **Latency:** record enqueue, transmit, receive, and application-delivery timestamps separately.
+5. **Congestion:** repeat at increasing offered loads; measure queue depth, drops, and useful delivered bytes.
+6. **Forwarding:** measure per-hop bytes, hop count, retries, and end-to-end delivery.
+7. **Power:** where relevant, measure device current/energy per delivered application byte.
+
+Report at minimum:
+- raw bytes transmitted;
+- VCF bytes received;
+- useful application payload bytes delivered;
+- goodput = useful delivered payload bits / elapsed seconds;
+- delivery ratio = unique valid frames received / unique frames sent;
+- median and p95 latency;
+- retries, duplicates, malformed frames, and queue drops.
+
+Keep the theoretical calculator and measured results clearly separated. No transport is considered benchmarked until tests run over that actual transport with repeatable logs.
