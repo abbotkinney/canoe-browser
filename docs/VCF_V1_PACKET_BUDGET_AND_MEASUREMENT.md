@@ -111,3 +111,34 @@ Run the dependency-free smoke checks from the repository root:
 - `node prototype/transport-benchmark-tests.js`
 
 These tests are committed for repeatability. They have not been executed in this work session.
+
+
+## Two-machine OPEN UDP benchmark
+
+The experimental [UDP VCF benchmark](../prototype/udp-vcf-bench.py) is a standard-library-only Python 3 test adapter. It sends real UDP datagrams containing the 13-byte VCF header and a small benchmark payload. It uses harness-only experimental message kinds `0x7D` (data) and `0x7E` (ACK); these are **not** VCF registry assignments and must not be treated as production message kinds.
+
+Run the local loopback self-test first:
+
+```sh
+python3 prototype/udp-vcf-bench.py self-test
+```
+
+On machine B (receiver), on a network you own or are authorized to test:
+
+```sh
+python3 prototype/udp-vcf-bench.py serve --bind 0.0.0.0 --port 39013 --count 100 --csv receiver.csv
+```
+
+On machine A (sender), substitute machine B's LAN IP:
+
+```sh
+python3 prototype/udp-vcf-bench.py send --target 192.168.1.50 --port 39013 --count 100 --payload-bytes 32 --interval-ms 10 --csv sender.csv
+```
+
+The receiver prints its listening address. Allow inbound UDP port 39013 only on the test LAN and only for the duration of the experiment. Do not expose this unauthenticated benchmark listener to the public internet. Source/destination header bytes are test labels, not identity or access control. The data is plaintext and contains no secrets.
+
+The sender CSV records TX and ACK events using one local monotonic clock, so the analyzer can report ACK round-trip time without requiring synchronized machine clocks. The receiver CSV independently records RX observations using the receiver's clock. Merge the receiver rows with sender rows only if you want a combined event view; do not interpret receiver timestamps as one-way latency unless clocks are synchronized. ACK means the receiver parsed the test frame and sent an acknowledgement, not that an application stored or displayed the payload.
+
+The 16-byte benchmark prefix (magic, sequence, sender monotonic timestamp) is measurement overhead inside the application payload. The `payload_bytes` CSV field counts only the user-selected test body, not that prefix. The ACK packet is a separate VCF frame. No retransmissions are performed in this first version: missing ACKs remain visible as loss/timeout observations.
+
+The UDP loopback self-test verifies the sender/receiver/ACK path on one host. It does not prove cross-device connectivity, radio behavior, internet traversal, or performance. Actual two-machine results must be collected from the sender and receiver CSVs.
