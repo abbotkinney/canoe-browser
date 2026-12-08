@@ -1,2 +1,57 @@
-# canoe-browser
-Offline Browser
+# Canoe Browser
+
+**An offline-first browser project built around resolvable, verifiable resources.**
+
+Canoe Browser is the browser project. It is not the resolver itself, and it is not a skate-rhythm game. This repository establishes the product boundary and architecture so implementation can grow without confusing the browser with Phonecian Oscar's separate resolver.
+
+## What we are building
+
+A lightweight browser experience for opening, inspecting, saving, and revisiting resources when connectivity is limited or unavailable. It should make the difference between a resource, a reference to that resource, and permission to retrieve it visible to the user.
+
+The browser is the user-facing application. It owns navigation, tabs or workspaces, rendering, local history, saved/offline content, and the interaction model.
+
+## Relationship to Oscar-resolve
+
+The existing public project [abbotkinney/oscar-resolve](https://github.com/abbotkinney/oscar-resolve) is a separate, reusable resolution and policy component. Canoe Browser may call it through a defined adapter; it should not copy its implementation or silently absorb its authority model.
+
+| Concern | Canoe Browser | Oscar-resolve |
+|---|---|---|
+| Primary job | Let a person browse and work with resources | Resolve a structured reference under explicit rules |
+| User interface | Address/navigation UI, tabs, reader/viewer, saved items | CLI and a small resolver-inspection demo |
+| Input | Human navigation intent, URLs, local files, resource references | RESOLVE request plus bounded budget |
+| Output | Rendered page/content, saved item, navigation result | OK, DEFER, or REFUSE with bounded data |
+| State | Browser history, tabs/workspaces, offline library, preferences | Registry of verified tables, objects, routes, and policy grants |
+| Security boundary | Origin isolation, safe rendering, permissions, storage controls | Reference validation, digest verification, capabilities, budget gate |
+| Network | Browser transport/navigation layer, when enabled | Does not fetch route targets or act as a transport |
+| Offline role | Presents locally available content and reports missing content | Resolves locally registered objects/tables and defers missing references |
+
+**Important:** Oscar-resolve is not DNS, not a general URL resolver, not a web crawler, not a transport, and not a browser engine. Its digest checks establish byte integrity relative to an expected digest; they do not establish publisher identity or grant permission.
+
+## Intended integration
+
+1. Canoe Browser accepts a navigation target.
+2. The browser classifies it as a web URL, local resource, or structured resource reference.
+3. For a supported structured reference, an adapter asks the resolver for a bounded result.
+4. The browser verifies and safely presents the returned content; it never treats a pointer as authority.
+5. If the resource is absent, over budget, expired, or not permitted, the browser explains the DEFER or REFUSE result rather than pretending the page loaded.
+6. Network access, if enabled, remains a separate browser transport decision with explicit user-visible controls.
+
+The resolver must remain a component with a narrow interface. Browser navigation must not gain permissions merely because a reference resolves.
+
+## Product principles
+
+- Offline-first, but honest about what is and is not cached.
+- Small, inspectable, and resource-frugal.
+- Human-controlled navigation and explicit network access.
+- Verifiable resources with clear provenance and integrity status.
+- Safe content rendering; untrusted content is data, never executable authority.
+- Separate browser UI, transport, storage, and resolver adapter.
+- No background scanning, silent autorun, or hidden persistence.
+
+## Current repository status
+
+This repository currently contains the project charter and architecture boundary. It does **not yet contain a working browser engine, page renderer, network stack, offline cache, or resolver integration**. Those are implementation milestones, not completed features.
+
+The resolver remains in its own repository: [Oscar-resolve](https://github.com/abbotkinney/oscar-resolve).
+
+See [ARCHITECTURE.md](ARCHITECTURE.md) for the initial component map and implementation sequence.
