@@ -142,13 +142,13 @@ Content is transferred after locator resolution, using a selected transport. In 
 - A parser MUST reject unknown VCF versions/operations it cannot safely handle, and MUST preserve the distinction between unknown operations and malformed frames.
 
 
-## 5.1 Security profile architecture
+## 5.1 V1 OPEN transport decision
 
-Security profiles are specified separately in [VCF Security Profiles Draft 0.1](VCF_SECURITY_PROFILES_DRAFT_0.1.md). The design principle is **OPEN by default, PRIVATE by opt-in, and protected SOS with no silent downgrade**. This is a documentation proposal, not implemented cryptography.
+The canonical V1 transport is **plaintext OPEN**: the fixed 13-byte header followed immediately by the application payload. No encryption envelope, key exchange, cryptographic identity enrollment, signature, or crypto negotiation is required or included in the V1 packet path. This is intentional for simple communication and low-overhead operation across constrained transports.
 
-The security-profile design does not change the 13-byte header, subject-hash semantics, or message-kind assignments. OPEN traffic requires no key exchange or identity enrollment and must be treated as observable. PRIVATE is an explicit protected lane; negotiation failure must not silently downgrade it to OPEN. SOS is a protected emergency class and must fail closed if its required protection cannot be established. A separately consented unencrypted distress beacon, if ever specified, is a distinct class rather than a downgrade.
+Payloads and routing metadata are observable. Source/destination bytes are routing labels, not authenticated identities. A transport CRC/checksum may detect accidental corruption but does not authenticate the sender or prevent deliberate modification. The subject hash is not a cryptographic digest or key.
 
-Transport checksums may detect accidental corruption but do not provide cryptographic authenticity or tamper resistance. The subject hash is not a cryptographic digest or key. Routing metadata may remain visible even when a payload is encrypted. The current VCF_CAPABILITIES frame is not authenticated crypto negotiation. See the security draft for profile fields, key lifecycle, anti-replay, metadata exposure, UX, and ratification requirements.
+PRIVATE/HPKE and protected SOS are deferred research only, documented in [VCF Security and Exposure Model](VCF_SECURITY_PROFILES_DRAFT_0.1.md) and the archived [PRIVATE HPKE proposal](VCF_PRIVATE_HPKE_PROFILE_DRAFT_0.1.md). They do not alter the V1 frame and are not V1 requirements.
 
 ## 6. Canonical test vectors
 
