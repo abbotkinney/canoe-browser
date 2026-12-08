@@ -78,3 +78,8 @@ A small dependency-free JavaScript codec is in [`prototype/vcf-wire.js`](prototy
 ## VCF security profiles
 
 The open-by-default security architecture is documented in [VCF Security Profiles Draft 0.1](docs/VCF_SECURITY_PROFILES_DRAFT_0.1.md): OPEN is the default for ordinary traffic, PRIVATE is opt-in, and SOS is a protected emergency class with no silent downgrade. This is a proposal only; Canoe does not yet implement encryption, key management, or SOS delivery. The design preserves the 13-byte VCF header and makes clear that routing metadata may remain visible even when payloads are encrypted.
+
+
+## PRIVATE cryptographic profile proposal
+
+The concrete first PRIVATE profile proposal is [VCF PRIVATE HPKE Profile Draft 0.1](docs/VCF_PRIVATE_HPKE_PROFILE_DRAFT_0.1.md). It selects RFC 9180 HPKE Auth mode with X25519/HKDF-SHA256/ChaCha20-Poly1305 and defines a VCF-bound envelope, verified key-binding requirements, replay handling, expiry, and downgrade policy. Its deterministic fixture and negative policy cases are in [the PRIVATE HPKE test vectors](prototype/vcf-private-hpke-test-vectors-draft-0.1.json). These are specifications and test fixtures only; Canoe does not yet implement HPKE or encrypted messaging. The draft explicitly documents that this one-message profile does not provide forward secrecy against recipient long-term key compromise.
