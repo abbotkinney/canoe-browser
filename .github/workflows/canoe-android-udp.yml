@@ -5,6 +5,7 @@ on:
     paths:
       - "android/udp-demo/**"
       - ".github/workflows/canoe-android-udp.yml"
+      - ".github/workflows/vcf-prototype-tests.yml"
   pull_request:
     paths:
       - "android/udp-demo/**"
