@@ -70,6 +70,6 @@ A dependency-free local prototype for the point-first exchange is available at [
 
 ## VCF wire profile draft
 
-The proposed 13-byte profile, including exact header offsets, little-endian subject-hash encoding, message-kind proposals, TLV locator format, and canonical vectors, is documented in [`docs/VCF_13_BYTE_WIRE_PROFILE_DRAFT_0.1.md`](docs/VCF_13_BYTE_WIRE_PROFILE_DRAFT_0.1.md).
+The current proposed 13-byte profile is [Draft 0.2](docs/VCF_13_BYTE_WIRE_PROFILE_DRAFT_0.2.md), which adds peer capability advertisements and explicit NOT_AVAILABLE / AMBIGUOUS / UNSUPPORTED status replies. Draft 0.1 is retained as the earlier baseline.
 
-A small dependency-free JavaScript codec is in [`prototype/vcf-wire.js`](prototype/vcf-wire.js). Open [`prototype/vcf-wire-tests.html`](prototype/vcf-wire-tests.html) in a browser to run the local test cases. These are draft-profile experiments, not a ratified standard or a deployed network implementation.
+A small dependency-free JavaScript codec is in [`prototype/vcf-wire.js`](prototype/vcf-wire.js). Open [`prototype/vcf-wire-tests.html`](prototype/vcf-wire-tests.html) for codec checks and [`prototype/vcf-peer-tests.html`](prototype/vcf-peer-tests.html) for a deterministic two-peer simulation. The peer simulation is local only; it does not contact machines or transports. These are draft-profile experiments, not a ratified standard or a deployed network implementation.
