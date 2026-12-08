@@ -4,7 +4,7 @@
   if (!W) throw new Error("Load vcf-wire.js before vcf-peer.js");
   const STATUS = Object.freeze({ NOT_AVAILABLE: 1, AMBIGUOUS: 2, UNSUPPORTED: 3 });
   const FEATURES = Object.freeze({ LOCATOR: 1, TRAVERSAL: 2, CONTENT_TRANSFER: 4 });
-  const REQUIRED_KINDS = (1 << 0) | (1 << 1) | (1 << 2) | (1 << 4);
+  const REQUIRED_KINDS = 0x1f;
   function Peer(options) {
     this.id = options.id;
     this.remoteId = options.remoteId;
@@ -35,7 +35,7 @@
       this.remoteCaps = W.decodeCapabilitiesPayload(frame.payload);
       return null;
     }
-    if (!this.isNegotiated()) throw new Error("VCF operation received before capability negotiation");
+    if (!this.isNegotiated()) throw new Error("VCF operation received before capability negotiation");\n    const negotiatedMax = Math.min(this.localCaps.maxPayload, this.remoteCaps.maxPayload);\n    if (frame.payload.length > negotiatedMax) throw new Error("payload exceeds negotiated peer limit");
     if (frame.messageKind === W.KIND.VCF_INQUIRE) {
       if (frame.payload.length !== 0) throw new Error("INQUIRE payload must be empty");
       const matches = this.records.get(String(frame.subjectHash)) || [];
