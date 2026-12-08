@@ -66,3 +66,10 @@ For the first lightweight Linux browser smoke test, see the [architecture and Lu
 ## Local VCF simulator
 
 A dependency-free local prototype for the point-first exchange is available at [`prototype/vcf-simulator.html`](prototype/vcf-simulator.html). See [`prototype/README.md`](prototype/README.md) for run instructions and limitations. It demonstrates ANNOUNCE → empty-payload INQUIRE (subject hash in header) → LOCATE → TRANSFER, plus explicit forward/reverse traversal. It is not a networked or finalized wire implementation.
+
+
+## VCF wire profile draft
+
+The proposed 13-byte profile, including exact header offsets, little-endian subject-hash encoding, message-kind proposals, TLV locator format, and canonical vectors, is documented in [`docs/VCF_13_BYTE_WIRE_PROFILE_DRAFT_0.1.md`](docs/VCF_13_BYTE_WIRE_PROFILE_DRAFT_0.1.md).
+
+A small dependency-free JavaScript codec is in [`prototype/vcf-wire.js`](prototype/vcf-wire.js). Open [`prototype/vcf-wire-tests.html`](prototype/vcf-wire-tests.html) in a browser to run the local test cases. These are draft-profile experiments, not a ratified standard or a deployed network implementation.
