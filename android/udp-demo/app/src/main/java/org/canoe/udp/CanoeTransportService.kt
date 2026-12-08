@@ -25,6 +25,7 @@ class CanoeTransportService : Service() {
 
     private var transport: UdpTransport? = null
     private var discovery: LanDiscovery? = null
+    private var activePort: Int? = null
 
     override fun onCreate() {
         super.onCreate()
@@ -43,15 +44,22 @@ class CanoeTransportService : Service() {
             ACTION_STOP_DISCOVERY -> {
                 discovery?.stop()
                 discovery = null
-                return START_STICKY
+                return START_NOT_STICKY
             }
         }
         val port = intent?.getIntExtra(EXTRA_PORT, UdpTransport.DEFAULT_PORT)
             ?: UdpTransport.DEFAULT_PORT
         startInForeground()
+        if (activePort != null && activePort != port) {
+            discovery?.stop()
+            transport?.close()
+            discovery = null
+            transport = null
+        }
         if (transport == null) {
             transport = UdpTransport(filesDir) { line -> android.util.Log.i("CanoeUDP", line) }
             transport?.startListener(port)
+            activePort = port
         }
         if (discovery == null) {
             val stableId = PeerDirectory.stableNodeId(this)
@@ -95,6 +103,7 @@ class CanoeTransportService : Service() {
         discovery = null
         transport?.close()
         transport = null
+        activePort = null
         stopForeground(STOP_FOREGROUND_REMOVE)
         stopSelf()
     }
@@ -104,6 +113,7 @@ class CanoeTransportService : Service() {
         transport?.close()
         discovery = null
         transport = null
+        activePort = null
         super.onDestroy()
     }
 
