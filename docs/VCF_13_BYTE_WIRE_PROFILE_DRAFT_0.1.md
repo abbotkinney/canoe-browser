@@ -1,0 +1,166 @@
+# Venetian Common Frame — 13-byte Wire Profile Draft 0.1
+
+**Status:** proposed profile and test vectors for implementation experiments. Not ratified; no claim of deployed interoperability.
+**Repository scope:** Canoe Browser only. Chirp Bridge was inspected read-only as a compatibility reference; no files in that repository were changed.
+
+## 1. Compatibility reference
+
+The current Chirp Bridge cb-router source defines a 13-byte fixed header. Its companion UNIFIED_CODEBASE.md JavaScript implementation specifies this byte layout:
+
+| Offset | Width | Field | Encoding |
+|---:|---:|---|---|
+| 0 | 1 | source | unsigned byte |
+| 1 | 1 | destination | unsigned byte |
+| 2 | 1 | spreading-factor label | unsigned byte |
+| 3 | 1 | bandwidth label | unsigned byte |
+| 4 | 8 | subject hash | unsigned 64-bit little-endian |
+| 12 | 1 | message kind | unsigned byte |
+| 13… | variable | payload | opaque bytes, profile-defined |
+
+Fixed header size: **13 bytes**. Payload begins at offset 13. Rust BridgeHeader::SIZE confirms 13; the JavaScript pack/unpack implementation specifies the offsets and little-endian hash encoding.
+
+Radio labels are transport metadata, not VCF semantics. For non-radio transports, implementations may set these bytes to agreed neutral values; they must not reinterpret them as VCF operation flags.
+
+## 2. Subject-hash rule
+
+The subject hash at offsets 4–11 is the subject key for the exchange. The sender MUST copy the exact same 64-bit value into ANNOUNCE, INQUIRE, LOCATE, and every TRANSFER frame for that subject.
+
+- INQUIRE carries the requested hash in the header. Its payload is **zero bytes**.
+- The hash is not copied into the payload.
+- The receiver matches the request using source, destination, subject hash, and the VCF operation.
+- The hash is an opaque 64-bit lookup key, not authentication and not a cryptographic integrity digest.
+- A profile implementation MUST NOT recompute the hash independently for each message from that message's changing payload.
+- The existing Chirp helper compute_subject_hash(src, dst, body) is FNV-1a 64 over source byte, destination byte, and body bytes. It is a helper for generating a compact value, not a suitable per-frame recomputation rule for VCF: VCF requires the subject key to remain unchanged across operations and routes. If a deployment derives a subject key from content, it MUST compute it once and retain/reuse it; use a separate cryptographic digest for integrity.
+
+The profile does not claim 64-bit collision resistance. If a receiver has multiple distinct records for the same subject hash in the same namespace, it MUST report ambiguity rather than silently selecting one.
+
+## 3. Message-kind assignments
+
+Existing Chirp message kinds occupy 0x01–0x11. This draft proposes the next three values for VCF control operations:
+
+| Value | Name | Meaning | Payload |
+|---:|---|---|---|
+| 0x12 | VCF_ANNOUNCE | Announce a point/subject | exactly 1 byte capability flags |
+| 0x13 | VCF_INQUIRE | Ask for locator of subject hash in header | **empty** |
+| 0x14 | VCF_LOCATE | Return locator and optional traversal references | typed TLV sequence |
+| 0x04 | BLOB | Existing content-transfer frame | existing Chirp blob payload schema |
+| 0x06 | BLOB_CHUNK | Existing chunk-transfer frame | existing Chirp chunk schema |
+
+These are proposed values, not assigned upstream registry values. A VCF implementation MUST negotiate or otherwise establish support before sending 0x12–0x14. A legacy implementation that does not recognize these values must discard the unknown frame safely. It must not reinterpret a VCF control frame as a legacy POINTER/WANT operation.
+
+The VCF transfer operation is semantic: use the selected transport's content-transfer messages. In the Chirp adapter, BLOB/BLOB_CHUNK are candidate existing content carriers. A receiver associates them with the subject hash in the frame header. This draft does not redefine the existing Chirp blob payload.
+
+## 4. Payload schemas
+
+All multi-byte integers in this profile are little-endian. Lengths count value bytes only. Parsers MUST reject truncated fields, overflow, duplicate singleton TLVs, and lengths extending beyond the frame payload.
+
+### 4.1 VCF_ANNOUNCE — one flags byte
+
+| Bit | Name | Meaning when set |
+|---:|---|---|
+| 0 | LOCATOR_REQUESTABLE | Sender claims it can answer an INQUIRE for this subject |
+| 1 | FORWARD_AVAILABLE | A forward reference is available |
+| 2 | REVERSE_AVAILABLE | A reverse reference is available |
+| 3–7 | reserved | MUST be zero |
+
+The locator itself is deliberately withheld from ANNOUNCE. A flags byte of 0x01 means the point is announced and the sender says a locator can be requested. A zero flags byte means no locator or traversal capability is currently advertised; it does not invalidate the point.
+
+### 4.2 VCF_INQUIRE — empty payload
+
+Payload length MUST be exactly zero. The requested subject is the 64-bit hash in the fixed header. This is the core compact request: no duplicate hash and no locator bytes are sent.
+
+For the first profile, at most one outstanding inquiry per (source, destination, subject_hash) tuple is permitted. A response is matched against that tuple. Retries are idempotent. If concurrent inquiries for the same tuple are needed, a future profile version must add an exchange identifier without changing the meaning of this empty-payload base request.
+
+### 4.3 VCF_LOCATE — TLV sequence
+
+Each TLV is:
+
+| Field | Width | Encoding |
+|---|---:|---|
+| type | 1 byte | unsigned |
+| length | 2 bytes | unsigned little-endian |
+| value | length bytes | opaque, defined by type |
+
+Defined TLV types:
+
+| Type | Name | Value |
+|---:|---|---|
+| 0x01 | LOCATOR | first byte is locator-type ID; remaining bytes are locator value |
+| 0x02 | FORWARD_SUBJECT | exactly 8 bytes: next subject hash, little-endian |
+| 0x03 | REVERSE_SUBJECT | exactly 8 bytes: previous/return subject hash, little-endian |
+
+Rules:
+- LOCATOR MUST appear exactly once in a successful VCF_LOCATE response.
+- FORWARD_SUBJECT and REVERSE_SUBJECT are optional and may each appear at most once.
+- Unknown TLV types MUST be skipped by length; malformed lengths MUST reject the entire response.
+- An unavailable locator is not represented by an empty LOCATOR value. Use a future explicit status response or no LOCATE response with transport-level timeout; do not invent an address.
+- A reverse reference is explicit. Receivers MUST NOT infer it by swapping source and destination.
+- Subject hashes inside FORWARD_SUBJECT and REVERSE_SUBJECT are 8-byte little-endian values and refer to other points, not locators.
+
+Locator-type IDs are profile registry values and are intentionally not assigned in this draft. Implementations must not guess locator syntax from the bytes.
+
+### 4.4 Content transfer
+
+Content is transferred after locator resolution, using a selected transport. In the Chirp adapter, existing BLOB (0x04) and BLOB_CHUNK (0x06) are candidate carriers. Every transfer frame MUST retain the same subject hash in its header. Content integrity MUST be checked with a cryptographic digest supplied by a higher-level content manifest or transport profile; the 64-bit subject hash is not that digest.
+
+## 5. Header validation and framing
+
+- A frame shorter than 13 bytes is invalid.
+- The payload is every byte after offset 12.
+- The subject hash is read/written as unsigned 64-bit little-endian.
+- Source, destination, spreading-factor label, bandwidth label, and message kind are single unsigned bytes.
+- COBS is an adapter framing option for serial links, not part of the VCF logical message. For COBS serial transport, delimiter and framing behavior follow the adapter's COBS profile.
+- This profile adds no checksum, encryption, authentication, or reliability layer. Those are responsibilities of the selected transport/security profile.
+- A parser MUST reject unknown VCF versions/operations it cannot safely handle, and MUST preserve the distinction between unknown operations and malformed frames.
+
+## 6. Canonical test vectors
+
+All values below are hexadecimal. The common header prefix is source=01, destination=02, spreading-factor label=07, bandwidth label=01, subject hash=0x0123456789ABCDEF encoded little-endian as EF CD AB 89 67 45 23 01.
+
+### Vector A — announce, locator requestable, forward and reverse available
+
+Message kind=12; payload flags=07.
+
+01 02 07 01 EF CD AB 89 67 45 23 01 12 07
+
+Expected: 14 bytes total; subject hash decodes to 0x0123456789ABCDEF.
+
+### Vector B — inquire, empty payload
+
+Message kind=13; payload length=0.
+
+01 02 07 01 EF CD AB 89 67 45 23 01 13
+
+Expected: exactly 13 bytes total. The requested subject is fully identified by bytes 4–11. No hash is present in the payload because there is no payload.
+
+### Vector C — locate with locator and forward/reverse references
+
+Message kind=14.
+
+- LOCATOR TLV: type=01, length=0005, value=01 61 62 63 64 (locator type 01, locator bytes "abcd")
+- FORWARD_SUBJECT TLV: type=02, length=0800, value=10 00 00 00 00 00 00 00
+- REVERSE_SUBJECT TLV: type=03, length=0800, value=20 00 00 00 00 00 00 00
+
+Payload:
+01 05 00 01 61 62 63 64 02 08 00 10 00 00 00 00 00 00 00 03 08 00 20 00 00 00 00 00 00 00
+
+Full frame:
+01 02 07 01 EF CD AB 89 67 45 23 01 14 01 05 00 01 61 62 63 64 02 08 00 10 00 00 00 00 00 00 00 03 08 00 20 00 00 00 00 00 00 00
+
+Expected: locator value "abcd"; forward subject hash 0x10; reverse subject hash 0x20.
+
+### Vector D — content frame association
+
+A content frame using existing BLOB kind has kind byte 04 and MUST retain subject hash bytes EF CD AB 89 67 45 23 01. The remaining payload is interpreted by the selected blob-transfer schema, not by the VCF control TLV parser.
+
+## 7. Open issues before ratification
+
+1. Confirm the three proposed message-kind values against all deployed Chirp versions and any external registry.
+2. Assign locator-type IDs and define at least one canonical local/content-addressed locator.
+3. Define an explicit NOT_AVAILABLE response and bounded timeout behavior.
+4. Define capability negotiation for peers that do not know VCF_ANNOUNCE/INQUIRE/LOCATE.
+5. Define the namespace and stable subject-key derivation policy; retain the same key across every message in an exchange.
+6. Define cryptographic content digest and optional signature profiles.
+7. Define transport-specific maximum payloads, fragmentation, retransmission, and expiry.
+
+**Core invariant:** the frame header carries the requested subject hash. INQUIRE has no payload. LOCATE carries the locator. TRANSFER carries the content. The same subject hash ties all four stages together.
