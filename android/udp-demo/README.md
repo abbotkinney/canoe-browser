@@ -7,10 +7,10 @@ A minimal native Android proof-of-concept for plaintext VCF-framed UDP on a shar
 - Opens a UDP listener on port 39013 (configurable).
 - Broadcasts plaintext node-presence beacons on UDP port 39014.
 - Discovers nearby Canoe peers on the same broadcast-capable LAN and lets you select a peer to fill its IP and data port.
-- Sends test DATA frames to a manually entered peer LAN IP.
-- Returns test ACK frames.
-- Writes TX/RX/ACK CSV events to the app's private files directory.
-- Shares the CSV contents through Android's share sheet for saving or sending to another device.
+- Stores a stable local node ID and a seven-day peer sighting directory in app-private SharedPreferences.
+- Runs the listener and discovery beacon in a user-started Android foreground service with an ongoing notification, so the Activity can close while the node remains active.
+- Sends test DATA frames to a selected or manually entered peer LAN IP and returns test ACK frames.
+- Writes TX/RX/ACK CSV events to the app's private files directory and shares them through Android's share sheet.
 - Offers a 100-packet test and a 300-packet / five-minute test.
 - Uses the existing 13-byte VCF header.
 
@@ -20,31 +20,32 @@ No encryption, TLS, DTLS, key exchange, WebRTC, cloud signaling, STUN or TURN is
 
 1. Build and install this app on two Android phones.
 2. Connect both phones to the same Wi-Fi network.
-3. Find the receiving phone's LAN IP in Android Wi-Fi network details.
-4. On the receiver, tap START LISTENER.
-5. On the sender, enter the receiver's LAN IP and tap SEND 100 TEST PACKETS.
-6. Check the sender and receiver logs. Tap SHARE CSV RESULTS to export the sender's test log through Android's share sheet.
+3. On each phone, tap START BACKGROUND NODE and allow notifications if Android asks.
+4. Wait for each phone to appear in SAVED / NEARBY PEERS. Tap the receiver peer on the sender.
+5. On the receiver, confirm the ongoing Canoe notification is present.
+6. On the sender, tap SEND 100 TEST PACKETS and check the logs/CSV.
 7. For the offline proof, leave both phones on the same Wi-Fi but disconnect the router's WAN/internet uplink. Repeat with RUN 5-MINUTE TEST.
 
-Keep the app visible during this first proof. This demo uses an Activity-owned transport and does not yet promise background operation after the app is closed or the screen is locked.
+The foreground service is user-started and keeps the local listener/discovery active after the Activity closes. Android may still stop processes under extreme resource pressure, after force-stop, or due to manufacturer battery policies; this is not a guarantee of permanent background execution. Reopen the app and start the node again if Android stops it.
 
 ## Build
 
 Open this directory in Android Studio with JDK 17 and Android SDK 35 installed. Android Studio can generate the Gradle wrapper if one is not present. Then build the app debug variant and install it on both phones.
 
-The repository does not currently include a Gradle wrapper. The Android Gradle build, unit tests, and debug APK packaging passed in GitHub Actions run [48162535247](https://github.com/abbotkinney/canoe-browser/actions/runs/48162535247). Physical-device validation is a separate step; do not infer it from CI.
+The repository does not currently include a Gradle wrapper. Earlier Android Gradle builds passed in GitHub Actions runs [48162535247](https://github.com/abbotkinney/canoe-browser/actions/runs/48162535247) and [48167098047](https://github.com/abbotkinney/canoe-browser/actions/runs/48167098047). LAN discovery revision run [48168371750](https://github.com/abbotkinney/canoe-browser/actions/runs/48168371750) failed while Maven Central returned HTTP 429 for dependency downloads; it did not produce an APK. Re-run CI before treating the latest code as build-verified. Physical-device validation is separate.
 
 ## CSV
 
-File: files/canoe-udp-events.csv in the app's private storage. Use SHARE CSV RESULTS in the app to pass the CSV contents to a compatible app (for example, save to Files or send to a computer). Events use:
+File: files/canoe-udp-events.csv in the app's private storage. Use SHARE CSV RESULTS to pass the CSV contents to a compatible app. Events use:
 event,seq,timestamp_ms,frame_bytes,payload_bytes,hop
 
 The Android demo records elapsed realtime milliseconds. ACK RTT is calculated from sender-side elapsed realtime on the sender device; receiver one-way timing is not calculated.
 
 ## Limitations
 
-- LAN discovery uses IPv4 UDP broadcast on port 39014; access points that block client-to-client traffic or broadcast packets may prevent discovery. Manual IP entry remains available as a fallback.
-- Sender/receiver roles use source/destination labels 1 and 2 for the benchmark. Discovery node IDs are ephemeral per app process and are carried in the beacon payload, not in the 13-byte VCF frame header.
+- LAN discovery uses IPv4 UDP broadcast on port 39014; access points that block client-to-client traffic or broadcast packets may prevent discovery. Manual IP entry remains available.
+- Stable node IDs are locally generated and persisted; peer sightings are retained for seven days and are not authenticated.
+- Sender/receiver roles use source/destination labels 1 and 2 for the benchmark. Discovery node IDs are beacon metadata, not part of the 13-byte VCF frame header.
 - UDP is best-effort: loss, duplication and reordering are possible.
 - The five-minute test sends one packet per second and reports acknowledgements; it is a proof harness, not a reliable messaging protocol.
 - It demonstrates operation without internet only when both devices retain a shared reachable Wi-Fi LAN.
