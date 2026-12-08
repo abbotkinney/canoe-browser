@@ -62,11 +62,9 @@ Canoe's transport-neutral point/reference protocol proposal is recorded in [docs
 
 For the first lightweight Linux browser smoke test, see the [architecture and Luakit decision](ARCHITECTURE.md#browser-base-decision).
 
-
 ## Local VCF simulator
 
 A dependency-free local prototype for the point-first exchange is available at [`prototype/vcf-simulator.html`](prototype/vcf-simulator.html). See [`prototype/README.md`](prototype/README.md) for run instructions and limitations. It demonstrates ANNOUNCE → empty-payload INQUIRE (subject hash in header) → LOCATE → TRANSFER, plus explicit forward/reverse traversal. It is not a networked or finalized wire implementation.
-
 
 ## VCF wire profile draft
 
@@ -74,12 +72,18 @@ The current proposed 13-byte profile is [Draft 0.2](docs/VCF_13_BYTE_WIRE_PROFIL
 
 A small dependency-free JavaScript codec is in [`prototype/vcf-wire.js`](prototype/vcf-wire.js). Open [`prototype/vcf-wire-tests.html`](prototype/vcf-wire-tests.html) for codec checks and [`prototype/vcf-peer-tests.html`](prototype/vcf-peer-tests.html) for a deterministic two-peer simulation. The peer simulation is local only; it does not contact machines or transports. These are draft-profile experiments, not a ratified standard or a deployed network implementation.
 
+## VCF V1 transport decision: OPEN, plaintext, minimal
 
-## VCF security profiles
+**The canonical V1 transport baseline is the existing 13-byte VCF header followed by the application payload in plaintext.** Ordinary V1 communication does not require encryption, cryptographic identity enrollment, key exchange, signatures, or an encrypted envelope. This is an intentional open-network design choice: simple communication and low-overhead transport take priority.
 
-The open-by-default security architecture is documented in [VCF Security Profiles Draft 0.1](docs/VCF_SECURITY_PROFILES_DRAFT_0.1.md): OPEN is the default for ordinary traffic, PRIVATE is opt-in, and SOS is a protected emergency class with no silent downgrade. This is a proposal only; Canoe does not yet implement encryption, key management, or SOS delivery. The design preserves the 13-byte VCF header and makes clear that routing metadata may remain visible even when payloads are encrypted.
+- Keep the 13-byte header, byte offsets, subject-hash semantics, and proposed message-kind assignments unchanged.
+- Do not add the VCP1/HPKE envelope to ordinary V1 packets.
+- Do not perform per-message cryptographic setup or require users/devices to provision keys to participate.
+- A transport may use a CRC/checksum when appropriate to detect accidental corruption. This does not authenticate the sender or prevent deliberate tampering.
+- Treat payloads and routing metadata as observable on shared or untrusted transports. The UI must describe this plainly; OPEN is not confidential or authenticated.
+- Apply bounded parsing, packet-size limits, rate limiting, duplicate suppression, expiry, and transport-specific abuse controls as appropriate. These do not require global identity enrollment.
+- No automatic encryption fallback, hidden identity system, or assumption that a source address proves who sent a packet.
 
+PRIVATE/HPKE and protected SOS are **deferred research proposals, not V1 transport features or requirements**. Their documents and test fixtures are retained for historical design reference only. They must not block, complicate, or add bytes to the V1 OPEN packet path. Any future protected lane requires a separate explicit product decision and review.
 
-## PRIVATE cryptographic profile proposal
-
-The concrete first PRIVATE profile proposal is [VCF PRIVATE HPKE Profile Draft 0.1](docs/VCF_PRIVATE_HPKE_PROFILE_DRAFT_0.1.md). It selects RFC 9180 HPKE Auth mode with X25519/HKDF-SHA256/ChaCha20-Poly1305 and defines a VCF-bound envelope, verified key-binding requirements, replay handling, expiry, and downgrade policy. Its deterministic fixture and negative policy cases are in [the PRIVATE HPKE test vectors](prototype/vcf-private-hpke-test-vectors-draft-0.1.json). These are specifications and test fixtures only; Canoe does not yet implement HPKE or encrypted messaging. The draft explicitly documents that this one-message profile does not provide forward secrecy against recipient long-term key compromise.
+This decision does not mean privacy is suspicious or that every application must send everything publicly. It means Canoe's basic transport does not impose encryption as the price of participation. Applications remain responsible for clearly identifying sensitive content and obtaining user consent before sending it over an observable network.
