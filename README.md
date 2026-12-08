@@ -74,6 +74,15 @@ A small dependency-free JavaScript codec is in [`prototype/vcf-wire.js`](prototy
 
 ## VCF V1 transport decision: OPEN, plaintext, minimal
 
+| V1 transport setting | Decision |
+|---|---|
+| Canonical profile | OPEN plaintext |
+| Fixed header | 13 bytes |
+| Payload | Directly follows header |
+| Encryption/key setup | Not part of V1 |
+| Sender identity proof | Not provided by VCF |
+| Optional link checksum | Allowed for accidental corruption detection only |
+
 **The canonical V1 transport baseline is the existing 13-byte VCF header followed by the application payload in plaintext.** Ordinary V1 communication does not require encryption, cryptographic identity enrollment, key exchange, signatures, or an encrypted envelope. This is an intentional open-network design choice: simple communication and low-overhead transport take priority.
 
 - Keep the 13-byte header, byte offsets, subject-hash semantics, and proposed message-kind assignments unchanged.
@@ -87,3 +96,8 @@ A small dependency-free JavaScript codec is in [`prototype/vcf-wire.js`](prototy
 PRIVATE/HPKE and protected SOS are **deferred research proposals, not V1 transport features or requirements**. Their documents and test fixtures are retained for historical design reference only. They must not block, complicate, or add bytes to the V1 OPEN packet path. Any future protected lane requires a separate explicit product decision and review.
 
 This decision does not mean privacy is suspicious or that every application must send everything publicly. It means Canoe's basic transport does not impose encryption as the price of participation. Applications remain responsible for clearly identifying sensitive content and obtaining user consent before sending it over an observable network.
+
+
+## Packet size and transport budget
+
+Use the local [VCF Packet Inspector](prototype/packet-inspector.html) to decode a frame's 13-byte header and calculate payload efficiency and theoretical raw serialization time for a selected link rate and maximum frame size. The [V1 packet budget and measurement plan](docs/VCF_V1_PACKET_BUDGET_AND_MEASUREMENT.md) defines the formulas and the measurements required before making real throughput claims. The calculator is not a live transport benchmark.
