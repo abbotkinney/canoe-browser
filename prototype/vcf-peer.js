@@ -26,16 +26,19 @@
   Peer.prototype.isNegotiated = function () {
     if (!this.sentCapabilities || !this.remoteCaps) return false;
     return this.localCaps.major === this.remoteCaps.major &&
+      (this.localCaps.features & this.remoteCaps.features & FEATURES.LOCATOR) !== 0 &&
       (this.localCaps.kinds & this.remoteCaps.kinds & REQUIRED_KINDS) === REQUIRED_KINDS;
   };
   Peer.prototype.receive = function (input) {
     const frame = W.decodeFrame(input);
     if (frame.source !== this.remoteId || frame.destination !== this.id) throw new Error("frame route does not target this peer");
     if (frame.messageKind === W.KIND.VCF_CAPABILITIES) {
+      if (frame.subjectHash !== 0n) throw new Error("capability frame subject hash must be zero");
       this.remoteCaps = W.decodeCapabilitiesPayload(frame.payload);
       return null;
     }
-    if (!this.isNegotiated()) throw new Error("VCF operation received before capability negotiation");\n    const negotiatedMax = Math.min(this.localCaps.maxPayload, this.remoteCaps.maxPayload);\n    if (frame.payload.length > negotiatedMax) throw new Error("payload exceeds negotiated peer limit");
+    if (!this.isNegotiated()) throw new Error("VCF operation received before capability negotiation");
+    const negotiatedMax = Math.min(this.localCaps.maxPayload, this.remoteCaps.maxPayload);\n    if (frame.payload.length > negotiatedMax) throw new Error("payload exceeds negotiated peer limit");
     if (frame.messageKind === W.KIND.VCF_INQUIRE) {
       if (frame.payload.length !== 0) throw new Error("INQUIRE payload must be empty");
       const matches = this.records.get(String(frame.subjectHash)) || [];
