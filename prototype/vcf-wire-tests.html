@@ -29,6 +29,14 @@
    const parsed = VCFWire.decodeLocatePayload(VCFWire.decodeFrame(bytes).payload);
    equal(new TextDecoder().decode(parsed.locatorBytes),"abcd"); equal(parsed.forwardSubjectHash,16n); equal(parsed.reverseSubjectHash,32n);
  });
+ check("capability advertisement matches canonical vector E", () => {
+   const frame=VCFWire.capabilitiesFrame({source:1,destination:2,spreadingFactor:0,bandwidth:0,subjectHash:0n},{major:1,minor:0,features:7,maxPayload:512,kinds:31});
+   equal(hex(frame),"010200000000000000000000155643463101000700000000021f00");
+ });
+ check("NOT_AVAILABLE matches canonical reversed-route vector F", () => {
+   const frame=VCFWire.statusFrame({source:2,destination:1,spreadingFactor:0,bandwidth:0,subjectHash:base.subjectHash},VCFWire.STATUS.NOT_AVAILABLE);
+   equal(hex(frame),"02010000efcdab89674523011601");
+ });
  check("capability advertisement has a fixed 14-byte schema", () => {
    const p=VCFWire.encodeCapabilitiesPayload({major:1,minor:0,features:7,maxPayload:512,kinds:31});
    const d=VCFWire.decodeCapabilitiesPayload(p); equal(p.length,14); equal(d.major,1); equal(d.maxPayload,512); equal(d.kinds,31);
