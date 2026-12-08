@@ -28,9 +28,18 @@ The prototype exists to validate the shared semantics before selecting a wire pr
 
 ## Binary wire-profile experiment
 
-- Open [vcf-wire-tests.html](vcf-wire-tests.html) in a modern browser to run the six local codec checks.
-- The page loads [vcf-wire.js](vcf-wire.js), a dependency-free 13-byte frame encoder/decoder and VCF ANNOUNCE, empty-payload INQUIRE, and LOCATE TLV helpers.
+- Open [vcf-wire-tests.html](vcf-wire-tests.html) in a modern browser to run the eleven local codec checks.
+- The page loads [vcf-wire.js](vcf-wire.js), a dependency-free 13-byte frame encoder/decoder and VCF ANNOUNCE, empty-payload INQUIRE, LOCATE TLVs, capability advertisements, and status replies.
 - Canonical byte vectors are in [vcf-wire-test-vectors.json](vcf-wire-test-vectors.json).
 - The normative intent for this experiment is described in [VCF_13_BYTE_WIRE_PROFILE_DRAFT_0.1.md](../docs/VCF_13_BYTE_WIRE_PROFILE_DRAFT_0.1.md).
 
 The codec implements a draft only. The three VCF message-kind values are proposed and require capability negotiation; no live Chirp Bridge or other transport integration has been performed.
+
+
+## Capability and two-peer experiment
+
+- Current wire proposal: [VCF 13-byte profile Draft 0.2](../docs/VCF_13_BYTE_WIRE_PROFILE_DRAFT_0.2.md).
+- Open [vcf-peer-tests.html](vcf-peer-tests.html) to run the six in-memory two-peer scenarios.
+- [vcf-peer.js](vcf-peer.js) implements the deterministic local peer model: capability exchange, request handling, status responses, and reversed-route reply matching.
+- [PEER-SIMULATION.md](PEER-SIMULATION.md) records the simulation boundary and the legacy-peer bootstrap limitation.
+- Neither test page opens a socket or contacts a remote machine. The capability advertisement cannot discover legacy support on its own; trusted bootstrap/configuration is still required.
