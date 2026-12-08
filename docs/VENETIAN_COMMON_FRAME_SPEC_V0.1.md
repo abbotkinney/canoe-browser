@@ -207,4 +207,4 @@ The existing 64-bit subject-hash field is the lookup key for this exchange; it i
 
 ## 13. Wire-profile companion
 
-The proposed byte-level experiment is documented separately in [VCF_13_BYTE_WIRE_PROFILE_DRAFT_0.1.md](VCF_13_BYTE_WIRE_PROFILE_DRAFT_0.1.md). It describes the 13-byte header layout observed in the Chirp Bridge compatibility reference, proposed VCF control message kinds, empty-payload INQUIRE, locator TLVs, and test vectors. The companion document is a draft and does not modify or ratify any other project's protocol.
+The proposed byte-level experiment is documented separately in [VCF_13_BYTE_WIRE_PROFILE_DRAFT_0.2.md](VCF_13_BYTE_WIRE_PROFILE_DRAFT_0.1.md). It describes the 13-byte header layout observed in the Chirp Bridge compatibility reference, proposed VCF control message kinds, empty-payload INQUIRE, locator TLVs, capability advertisements, explicit status replies, and test vectors. The companion document is a draft and does not modify or ratify any other project's protocol.
