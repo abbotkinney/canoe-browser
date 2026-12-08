@@ -1,124 +1,153 @@
 package org.canoe.udp
 
-import android.app.Activity
-import android.content.Intent
-import android.os.Bundle
-import android.text.InputType
-import android.view.ViewGroup
-import android.widget.Button
-import android.widget.EditText
-import android.widget.LinearLayout
-import android.widget.ScrollView
-import android.widget.TextView
-import java.text.SimpleDateFormat
-import java.util.Date
-import java.util.Locale
+import android.os.Build
+import java.net.DatagramPacket
+import java.net.DatagramSocket
+import java.net.Inet4Address
+import java.net.InetAddress
+import java.net.NetworkInterface
+import java.net.SocketException
+import java.nio.ByteBuffer
+import java.nio.ByteOrder
+import java.util.concurrent.ConcurrentHashMap
+import java.util.concurrent.atomic.AtomicBoolean
+import kotlin.concurrent.thread
+import kotlin.random.Random
 
-class MainActivity : Activity() {
-    private lateinit var transport: UdpTransport
-    private lateinit var logView: TextView
-    private lateinit var hostInput: EditText
-    private lateinit var portInput: EditText
-    private lateinit var peerList: LinearLayout
-    private lateinit var discovery: LanDiscovery
+object LanBeaconCodec {
+    data class Beacon(val nodeId: Long, val dataPort: Int, val name: String)
+    private val MAGIC = byteArrayOf(0x43, 0x4e, 0x4f, 0x44) // CNOD
+    private const val VERSION = 1
+    private const val MAX_NAME_BYTES = 32
+    private const val HEADER_BYTES = 16
 
-    override fun onCreate(savedInstanceState: Bundle?) {
-        super.onCreate(savedInstanceState)
-        transport = UdpTransport(filesDir) { line -> runOnUiThread { log(line) } }
-        discovery = LanDiscovery(onPeersChanged = { peers -> runOnUiThread { renderPeers(peers) } }) { line -> runOnUiThread { log(line) } }
-        val root = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-            setPadding(24, 28, 24, 16)
+    fun encode(beacon: Beacon): ByteArray {
+        require(beacon.dataPort in 1..65535)
+        val name = beacon.name.toByteArray(Charsets.UTF_8).let {
+            if (it.size <= MAX_NAME_BYTES) it else it.copyOf(MAX_NAME_BYTES)
         }
-        root.addView(TextView(this).apply { text = "CANOE / UDP"; textSize = 25f })
-        root.addView(TextView(this).apply {
-            text = "VCF plaintext LAN test • no encryption • no cloud required on local Wi-Fi"
-            textSize = 13f
-        })
-        hostInput = EditText(this).apply {
-            hint = "Peer LAN IP (example: 192.168.1.42)"
-            setSingleLine(true)
-            setText("192.168.1.42")
-        }
-        root.addView(hostInput, matchWidth())
-        portInput = EditText(this).apply {
-            hint = "UDP port"; inputType = InputType.TYPE_CLASS_NUMBER
-            setText(UdpTransport.DEFAULT_PORT.toString())
-        }
-        root.addView(portInput, matchWidth())
-        addButton(root, "FIND NEARBY CANOE NODES") { discovery.start() }
-        addButton(root, "STOP PEER DISCOVERY") { discovery.stop() }
-        peerList = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
-        root.addView(TextView(this).apply { text = "NEARBY PEERS"; textSize = 14f })
-        root.addView(peerList, matchWidth())
-        addButton(root, "START LISTENER (this phone)") {
-            transport.startListener(portInput.text.toString().toIntOrNull() ?: UdpTransport.DEFAULT_PORT)
-        }
-        addButton(root, "SEND 100 TEST PACKETS") {
-            transport.sendBurst(hostInput.text.toString().trim(),
-                portInput.text.toString().toIntOrNull() ?: UdpTransport.DEFAULT_PORT, 100, 100)
-        }
-        addButton(root, "RUN 5-MINUTE TEST (300 packets)") {
-            transport.sendBurst(hostInput.text.toString().trim(),
-                portInput.text.toString().toIntOrNull() ?: UdpTransport.DEFAULT_PORT, 300, 1000)
-        }
-        addButton(root, "STOP LISTENER") { transport.stop() }
-        addButton(root, "SHARE CSV RESULTS") { shareCsvResults() }
-        val scroll = ScrollView(this)
-        logView = TextView(this).apply { textSize = 12f; setTextIsSelectable(true) }
-        scroll.addView(logView)
-        root.addView(scroll, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f))
-        setContentView(root)
-        log("Ready. Keep this screen open during the first test.")
-        log("CSV: ${filesDir.absolutePath}/canoe-udp-events.csv")
+        return ByteBuffer.allocate(HEADER_BYTES + name.size).order(ByteOrder.BIG_ENDIAN)
+            .put(MAGIC).put(VERSION.toByte()).putLong(beacon.nodeId)
+            .putShort(beacon.dataPort.toShort()).put(name.size.toByte()).put(name).array()
     }
 
-    private fun renderPeers(peers: List<LanDiscovery.Peer>) {
-        peerList.removeAllViews()
-        if (peers.isEmpty()) {
-            peerList.addView(TextView(this).apply { text = "No peers found yet. Both devices must be on the same LAN." })
-            return
+    fun decode(bytes: ByteArray): Beacon {
+        require(bytes.size >= HEADER_BYTES) { "Beacon too short" }
+        val b = ByteBuffer.wrap(bytes).order(ByteOrder.BIG_ENDIAN)
+        val magic = ByteArray(4); b.get(magic)
+        require(magic.contentEquals(MAGIC)) { "Invalid beacon magic" }
+        require((b.get().toInt() and 0xff) == VERSION) { "Unsupported beacon version" }
+        val nodeId = b.long
+        val port = b.short.toInt() and 0xffff
+        val length = b.get().toInt() and 0xff
+        require(port in 1..65535 && length <= MAX_NAME_BYTES && bytes.size == HEADER_BYTES + length) {
+            "Invalid beacon fields"
         }
-        peers.forEach { peer ->
-            val button = Button(this).apply {
-                text = "${peer.name}  •  ${peer.address}:${peer.dataPort}"
-                setOnClickListener {
-                    hostInput.setText(peer.address)
-                    portInput.setText(peer.dataPort.toString())
-                    log("Selected ${peer.name} at ${peer.address}:${peer.dataPort}")
+        val nameBytes = ByteArray(length); b.get(nameBytes)
+        return Beacon(nodeId, port, nameBytes.toString(Charsets.UTF_8))
+    }
+}
+
+class LanDiscovery(
+    private val dataPort: Int = UdpTransport.DEFAULT_PORT,
+    private val nodeId: Long = Random.nextLong(),
+    private val onPeersChanged: (List<Peer>) -> Unit,
+    private val report: (String) -> Unit
+) {
+    data class Peer(val nodeId: Long, val name: String, val address: String, val dataPort: Int, val lastSeenMs: Long)
+    private data class Seen(val peer: Peer, val seenAt: Long)
+
+    companion object {
+        private const val BEACON_PORT = 39014
+        private const val INTERVAL_MS = 3000L
+        private const val EXPIRY_MS = 15000L
+    }
+
+    private val running = AtomicBoolean(false)
+    private val peers = ConcurrentHashMap<Long, Seen>()
+    @Volatile private var socket: DatagramSocket? = null
+
+    fun start() {
+        if (!running.compareAndSet(false, true)) return
+        thread(name = "canoe-lan-discovery", isDaemon = true) {
+            try {
+                DatagramSocket(null).use { s ->
+                    socket = s
+                    s.reuseAddress = true
+                    s.broadcast = true
+                    s.bind(java.net.InetSocketAddress(BEACON_PORT))
+                    s.soTimeout = 500
+                    var lastBeacon = 0L
+                    val name = (Build.MODEL ?: "Canoe node").take(32)
+                    while (running.get()) {
+                        val now = System.currentTimeMillis()
+                        if (now - lastBeacon >= INTERVAL_MS) {
+                            val data = LanBeaconCodec.encode(LanBeaconCodec.Beacon(nodeId, dataPort, name))
+                            val packet = DatagramPacket(data, data.size)
+                            broadcastAddresses().forEach { address ->
+                                try {
+                                    packet.address = address
+                                    packet.port = BEACON_PORT
+                                    s.send(packet)
+                                } catch (e: Exception) { report("Beacon send: ${e.message}") }
+                            }
+                            lastBeacon = now
+                        }
+                        try {
+                            val buffer = ByteArray(128)
+                            val packet = DatagramPacket(buffer, buffer.size)
+                            s.receive(packet)
+                            val beacon = LanBeaconCodec.decode(packet.data.copyOfRange(packet.offset, packet.offset + packet.length))
+                            if (beacon.nodeId != nodeId) {
+                                val peer = Peer(beacon.nodeId, beacon.name, packet.address.hostAddress ?: "", beacon.dataPort, now)
+                                peers[peer.nodeId] = Seen(peer, now)
+                                publish(now)
+                            }
+                        } catch (_: java.net.SocketTimeoutException) {
+                            publish(now)
+                        } catch (e: IllegalArgumentException) {
+                            report("Ignored invalid presence beacon: ${e.message}")
+                        } catch (e: Exception) {
+                            if (running.get()) report("Discovery receive: ${e.message}")
+                        }
+                    }
+                }
+            } catch (e: Exception) {
+                if (running.get()) report("Discovery stopped: ${e.message}")
+            } finally {
+                socket = null
+                running.set(false)
+            }
+        }
+    }
+
+    private fun publish(now: Long) {
+        val changed = peers.entries.removeIf { now - it.value.seenAt > EXPIRY_MS }
+        val snapshot = peers.values.map { it.peer }.sortedBy { it.name.lowercase() }
+        if (changed || snapshot.isNotEmpty()) onPeersChanged(snapshot)
+    }
+
+    fun stop() {
+        running.set(false)
+        socket?.close()
+        socket = null
+        peers.clear()
+        onPeersChanged(emptyList())
+    }
+
+    private fun broadcastAddresses(): List<InetAddress> {
+        val found = mutableListOf<InetAddress>()
+        try {
+            NetworkInterface.getNetworkInterfaces()?.toList()?.forEach { network ->
+                if (network.isUp && !network.isLoopback) {
+                    network.interfaceAddresses.forEach { iface ->
+                        val address = iface.broadcast
+                        if (address is Inet4Address) found.add(address)
+                    }
                 }
             }
-            peerList.addView(button, matchWidth())
-        }
+        } catch (_: SocketException) { }
+        if (found.isEmpty()) found.add(InetAddress.getByName("255.255.255.255"))
+        return found.distinct()
     }
-
-    private fun shareCsvResults() {
-        val csv = java.io.File(filesDir, "canoe-udp-events.csv")
-        if (!csv.exists() || csv.length() == 0L) {
-            log("No CSV results to share yet.")
-            return
-        }
-        val share = Intent(Intent.ACTION_SEND).apply {
-            type = "text/csv"
-            putExtra(Intent.EXTRA_SUBJECT, "Canoe UDP test results")
-            putExtra(Intent.EXTRA_TEXT, csv.readText())
-        }
-        startActivity(Intent.createChooser(share, "Share Canoe test CSV"))
-        log("CSV share sheet opened.")
-    }
-
-    private fun addButton(parent: LinearLayout, label: String, action: () -> Unit) {
-        parent.addView(Button(this).apply { text = label; setOnClickListener { action() } }, matchWidth())
-    }
-
-    private fun matchWidth() = LinearLayout.LayoutParams(
-        ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT
-    )
-
-    private fun log(message: String) {
-        val time = SimpleDateFormat("HH:mm:ss", Locale.US).format(Date())
-        logView.append("$time  $message\n")
-    }
-
-    override fun onDestroy() { discovery.stop(); transport.close(); super.onDestroy() }
 }
