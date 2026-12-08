@@ -5,6 +5,8 @@ A minimal native Android proof-of-concept for plaintext VCF-framed UDP on a shar
 ## What it does
 
 - Opens a UDP listener on port 39013 (configurable).
+- Broadcasts plaintext node-presence beacons on UDP port 39014.
+- Discovers nearby Canoe peers on the same broadcast-capable LAN and lets you select a peer to fill its IP and data port.
 - Sends test DATA frames to a manually entered peer LAN IP.
 - Returns test ACK frames.
 - Writes TX/RX/ACK CSV events to the app's private files directory.
@@ -41,8 +43,8 @@ The Android demo records elapsed realtime milliseconds. ACK RTT is calculated fr
 
 ## Limitations
 
-- Manual peer IP entry only; LAN auto-discovery is a follow-up.
-- Sender/receiver roles use source/destination labels 1 and 2 for the benchmark.
+- LAN discovery uses IPv4 UDP broadcast on port 39014; access points that block client-to-client traffic or broadcast packets may prevent discovery. Manual IP entry remains available as a fallback.
+- Sender/receiver roles use source/destination labels 1 and 2 for the benchmark. Discovery node IDs are ephemeral per app process and are carried in the beacon payload, not in the 13-byte VCF frame header.
 - UDP is best-effort: loss, duplication and reordering are possible.
 - The five-minute test sends one packet per second and reports acknowledgements; it is a proof harness, not a reliable messaging protocol.
 - It demonstrates operation without internet only when both devices retain a shared reachable Wi-Fi LAN.
