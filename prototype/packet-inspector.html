@@ -37,7 +37,7 @@ const $=id=>document.getElementById(id);
 const kinds={4:"BLOB",6:"BLOB_CHUNK",18:"VCF_ANNOUNCE",19:"VCF_INQUIRE",20:"VCF_LOCATE",21:"VCF_CAPABILITIES",22:"VCF_STATUS"};
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 function parseHex(s){
- const clean=s.replace(/0x/gi,"").replace(/[s,:_-]/g,"");
+ const clean=s.replace(/0x/gi,"").replace(/[\\s,:_-]/g,"");
  if(!clean)throw Error("Enter a frame as hexadecimal bytes.");
  if(!/^[0-9a-f]+$/i.test(clean))throw Error("Only hexadecimal characters and byte separators are allowed.");
  if(clean.length%2)throw Error("Hex input must contain complete bytes (an even number of hex digits).");
