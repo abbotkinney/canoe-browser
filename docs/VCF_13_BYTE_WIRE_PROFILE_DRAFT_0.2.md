@@ -141,6 +141,15 @@ Content is transferred after locator resolution, using a selected transport. In 
 - This profile adds no checksum, encryption, authentication, or reliability layer. Those are responsibilities of the selected transport/security profile.
 - A parser MUST reject unknown VCF versions/operations it cannot safely handle, and MUST preserve the distinction between unknown operations and malformed frames.
 
+
+## 5.1 Security profile architecture
+
+Security profiles are specified separately in [VCF Security Profiles Draft 0.1](VCF_SECURITY_PROFILES_DRAFT_0.1.md). The design principle is **OPEN by default, PRIVATE by opt-in, and protected SOS with no silent downgrade**. This is a documentation proposal, not implemented cryptography.
+
+The security-profile design does not change the 13-byte header, subject-hash semantics, or message-kind assignments. OPEN traffic requires no key exchange or identity enrollment and must be treated as observable. PRIVATE is an explicit protected lane; negotiation failure must not silently downgrade it to OPEN. SOS is a protected emergency class and must fail closed if its required protection cannot be established. A separately consented unencrypted distress beacon, if ever specified, is a distinct class rather than a downgrade.
+
+Transport checksums may detect accidental corruption but do not provide cryptographic authenticity or tamper resistance. The subject hash is not a cryptographic digest or key. Routing metadata may remain visible even when a payload is encrypted. The current VCF_CAPABILITIES frame is not authenticated crypto negotiation. See the security draft for profile fields, key lifecycle, anti-replay, metadata exposure, UX, and ratification requirements.
+
 ## 6. Canonical test vectors
 
 All values below are hexadecimal. The common header prefix for vectors A–C is source=01, destination=02, spreading-factor label=07, bandwidth label=01, subject hash=0x0123456789ABCDEF encoded little-endian as EF CD AB 89 67 45 23 01.
@@ -206,5 +215,6 @@ Expected: 14 bytes total; status decodes to NOT_AVAILABLE and the subject hash i
 5. Define the namespace and stable subject-key derivation policy; retain the same key across every message in an exchange.
 6. Define cryptographic content digest and optional signature profiles.
 7. Define transport-specific maximum payloads, fragmentation, retransmission, and expiry.
+8. Ratify security profiles, protected-envelope encoding, authenticated negotiation, key lifecycle, and SOS policy as specified in VCF_SECURITY_PROFILES_DRAFT_0.1.md.
 
 **Core invariant:** the frame header carries the requested subject hash. INQUIRE has no payload. LOCATE carries the locator. TRANSFER carries the content. The same subject hash ties all four stages together.
