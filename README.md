@@ -61,3 +61,8 @@ See [ARCHITECTURE.md](ARCHITECTURE.md) for the initial component map and impleme
 Canoe's transport-neutral point/reference protocol proposal is recorded in [docs/VENETIAN_COMMON_FRAME_SPEC_V0.1.md](docs/VENETIAN_COMMON_FRAME_SPEC_V0.1.md). It defines the point-first ANNOUNCE → INQUIRE → LOCATE → TRANSFER model, including explicit forward and reverse pointing. It is a proposal pending a tested wire profile; no other project repository is changed by this document.
 
 For the first lightweight Linux browser smoke test, see the [architecture and Luakit decision](ARCHITECTURE.md#browser-base-decision).
+
+
+## Local VCF simulator
+
+A dependency-free local prototype for the point-first exchange is available at [`prototype/vcf-simulator.html`](prototype/vcf-simulator.html). See [`prototype/README.md`](prototype/README.md) for run instructions and limitations. It demonstrates ANNOUNCE → empty-payload INQUIRE (subject hash in header) → LOCATE → TRANSFER, plus explicit forward/reverse traversal. It is not a networked or finalized wire implementation.
