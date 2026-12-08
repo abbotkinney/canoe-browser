@@ -84,3 +84,30 @@ Report at minimum:
 - retries, duplicates, malformed frames, and queue drops.
 
 Keep the theoretical calculator and measured results clearly separated. No transport is considered benchmarked until tests run over that actual transport with repeatable logs.
+
+
+## Offline benchmark log analyzer
+
+Open [transport-benchmark.html](../prototype/transport-benchmark.html) locally to analyze CSV event logs from a real transport experiment. It reports unique frames sent/received, delivery ratio, delivered-payload goodput, transmitted frame bytes, retries, duplicate receives, missing/unmatched sequences, and median/p95 one-way latency.
+
+CSV header:
+
+```csv
+event,seq,timestamp_ms,frame_bytes,payload_bytes,hop
+```
+
+- `event`: `TX` or `RX`.
+- `seq`: stable sequence number for the same logical frame at sender and receiver.
+- `timestamp_ms`: event timestamp in milliseconds. TX and RX clocks must be synchronized or calibrated before interpreting one-way latency.
+- `frame_bytes`: observed complete frame size at that measurement point.
+- `payload_bytes`: application payload bytes associated with the frame.
+- `hop`: optional hop index/observation field; the initial analyzer does not calculate per-hop delay.
+
+The analyzer counts repeated TX rows as retries and repeated RX rows as duplicates. Goodput counts each successfully received sequence once. This initial model is end-to-end and assumes one TX stream and one RX observation point; it is not yet a multi-relay trace analyzer.
+
+Run the dependency-free smoke checks from the repository root:
+
+- `node prototype/packet-inspector-tests.js`
+- `node prototype/transport-benchmark-tests.js`
+
+These tests are committed for repeatability. They have not been executed in this work session.
