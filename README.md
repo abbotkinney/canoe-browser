@@ -101,3 +101,8 @@ This decision does not mean privacy is suspicious or that every application must
 ## Packet size and transport budget
 
 Use the local [VCF Packet Inspector](prototype/packet-inspector.html) to decode a frame's 13-byte header and calculate payload efficiency and theoretical raw serialization time for a selected link rate and maximum frame size. The [V1 packet budget and measurement plan](docs/VCF_V1_PACKET_BUDGET_AND_MEASUREMENT.md) defines the formulas and the measurements required before making real throughput claims. The calculator is not a live transport benchmark.
+
+
+## Transport benchmark log analyzer
+
+The local [Transport Benchmark Analyzer](prototype/transport-benchmark.html) reads CSV event logs from actual TX/RX experiments and calculates delivery ratio, payload goodput, retries, duplicates, missing frames, and latency percentiles. It is an offline analyzer, not a live network monitor. Its CSV schema and metric assumptions are documented in [VCF V1 Packet Budget and Measurement Plan](docs/VCF_V1_PACKET_BUDGET_AND_MEASUREMENT.md).
