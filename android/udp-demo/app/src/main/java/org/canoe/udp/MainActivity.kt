@@ -33,7 +33,7 @@ class MainActivity : Activity() {
         })
         hostInput = EditText(this).apply {
             hint = "Peer LAN IP (example: 192.168.1.42)"
-            singleLine = true
+            setSingleLine(true)
             setText("192.168.1.42")
         }
         root.addView(hostInput, matchWidth())
