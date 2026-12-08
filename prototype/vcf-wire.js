@@ -6,7 +6,9 @@
     BLOB_CHUNK: 0x06,
     VCF_ANNOUNCE: 0x12,
     VCF_INQUIRE: 0x13,
-    VCF_LOCATE: 0x14
+    VCF_LOCATE: 0x14,
+    VCF_CAPABILITIES: 0x15,
+    VCF_STATUS: 0x16
   });
   const TLV = Object.freeze({ LOCATOR: 0x01, FORWARD_SUBJECT: 0x02, REVERSE_SUBJECT: 0x03 });
   const MAX_U64 = 0xffffffffffffffffn;
@@ -115,6 +117,46 @@
     if (locator === null) throw new Error("successful LOCATE payload requires exactly one LOCATOR TLV");
     return Object.freeze({ locatorType: locator.type, locatorBytes: locator.bytes, forwardSubjectHash: forward, reverseSubjectHash: reverse });
   }
+
+  const STATUS = Object.freeze({ NOT_AVAILABLE: 0x01, AMBIGUOUS: 0x02, UNSUPPORTED: 0x03 });
+  function encodeCapabilitiesPayload(options) {
+    const major = byte(options.major, "profile major");
+    const minor = byte(options.minor, "profile minor");
+    const features = Number(options.features);
+    const maxPayload = Number(options.maxPayload);
+    const kinds = Number(options.kinds);
+    if (!Number.isInteger(features) || features < 0 || features > 0xffffffff) throw new RangeError("features must be u32");
+    if (!Number.isInteger(maxPayload) || maxPayload < 0 || maxPayload > 65535) throw new RangeError("maxPayload must be u16");
+    if (!Number.isInteger(kinds) || kinds < 0 || kinds > 65535) throw new RangeError("kinds must be u16");
+    const out = new Uint8Array(14); out.set([0x56,0x43,0x46,0x31,major,minor]);
+    const view = new DataView(out.buffer); view.setUint32(6, features, true); view.setUint16(10, maxPayload, true); view.setUint16(12, kinds, true);
+    return out;
+  }
+  function decodeCapabilitiesPayload(input) {
+    const b = asBytes(input);
+    if (b.length !== 14 || b[0] !== 0x56 || b[1] !== 0x43 || b[2] !== 0x46 || b[3] !== 0x31) throw new Error("invalid VCF capability payload");
+    if (b[4] !== 1) throw new Error("unsupported VCF major version");
+    const v = new DataView(b.buffer,b.byteOffset,b.byteLength);
+    return Object.freeze({ major:b[4], minor:b[5], features:v.getUint32(6,true), maxPayload:v.getUint16(10,true), kinds:v.getUint16(12,true) });
+  }
+  function capabilitiesFrame(fields, capabilities) {
+    return encodeFrame(Object.assign({},fields,{messageKind:KIND.VCF_CAPABILITIES,payload:encodeCapabilitiesPayload(capabilities)}));
+  }
+  function encodeStatusPayload(status) {
+    byte(status,"status");
+    if (status < STATUS.NOT_AVAILABLE || status > STATUS.UNSUPPORTED) throw new RangeError("unknown VCF status");
+    return new Uint8Array([status]);
+  }
+  function decodeStatusPayload(input) {
+    const b=asBytes(input);
+    if (b.length !== 1) throw new Error("VCF_STATUS payload must be exactly one byte");
+    if (b[0] < STATUS.NOT_AVAILABLE || b[0] > STATUS.UNSUPPORTED) throw new Error("unknown VCF status");
+    return b[0];
+  }
+  function statusFrame(fields,status) {
+    return encodeFrame(Object.assign({},fields,{messageKind:KIND.VCF_STATUS,payload:encodeStatusPayload(status)}));
+  }
+
   function announceFrame(fields, flags) {
     return encodeFrame(Object.assign({}, fields, { messageKind: KIND.VCF_ANNOUNCE, payload: encodeAnnouncePayload(flags) }));
   }
@@ -128,6 +170,8 @@
   root.VCFWire = Object.freeze({
     HEADER_SIZE, KIND, TLV, encodeFrame, decodeFrame,
     encodeAnnouncePayload, encodeInquirePayload, encodeLocatePayload, decodeLocatePayload,
-    announceFrame, inquireFrame, locateFrame
+    announceFrame, inquireFrame, locateFrame,
+    STATUS, encodeCapabilitiesPayload, decodeCapabilitiesPayload, capabilitiesFrame,
+    encodeStatusPayload, decodeStatusPayload, statusFrame
   });
 })(typeof window !== "undefined" ? window : globalThis);
