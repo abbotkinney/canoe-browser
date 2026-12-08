@@ -48,6 +48,9 @@ class MainActivity : Activity() {
             text = "VCF plaintext LAN test • no encryption • no cloud required on local Wi-Fi"
             textSize = 13f
         })
+        addButton(root, "OPEN CANOE WEB BROWSER") {
+            startActivity(Intent(this, BrowserActivity::class.java))
+        }
         hostInput = EditText(this).apply {
             hint = "Peer LAN IP (example: 192.168.1.42)"
             setSingleLine(true)
