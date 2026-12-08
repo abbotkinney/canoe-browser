@@ -178,6 +178,8 @@ Full frame:
 Expected: locator value "abcd"; forward subject hash 0x10; reverse subject hash 0x20.
 
 
+
+
 ### Vector E — capability advertisement
 
 Header source=01, destination=02, neutral radio labels=00/00, subject_hash=0, message kind=15. Payload is VCF1, major=01, minor=00, features=00000007, max_payload=0200 (512), supported-kind bitmap=001F.
@@ -192,9 +194,7 @@ Response source=02, destination=01 (reversed from the request), neutral radio la
 
 02 01 00 00 EF CD AB 89 67 45 23 01 16 01
 
-Expected: 14 bytes total; status decodes to NOT_AVAILABLE and the subject hash is unchanged.
-
-### Vector D — content frame association
+Expected: 14 bytes total; status decodes to NOT_AVAILABLE and the subject hash is unchanged.### Vector D — content frame association
 
 A content frame using existing BLOB kind has kind byte 04 and MUST retain subject hash bytes EF CD AB 89 67 45 23 01. The remaining payload is interpreted by the selected blob-transfer schema, not by the VCF control TLV parser.
 
