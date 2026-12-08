@@ -55,3 +55,9 @@ This repository currently contains the project charter and architecture boundary
 The resolver remains in its own repository: [Oscar-resolve](https://github.com/abbotkinney/oscar-resolve).
 
 See [ARCHITECTURE.md](ARCHITECTURE.md) for the initial component map and implementation sequence.
+
+## Shared frame architecture
+
+Canoe's transport-neutral point/reference protocol proposal is recorded in [docs/VENETIAN_COMMON_FRAME_SPEC_V0.1.md](docs/VENETIAN_COMMON_FRAME_SPEC_V0.1.md). It defines the point-first ANNOUNCE → INQUIRE → LOCATE → TRANSFER model, including explicit forward and reverse pointing. It is a proposal pending a tested wire profile; no other project repository is changed by this document.
+
+For the first lightweight Linux browser smoke test, see the [architecture and Luakit decision](ARCHITECTURE.md#browser-base-decision).
