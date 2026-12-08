@@ -1,0 +1,42 @@
+{
+  "profile": "VCF-13-DRAFT-0.1",
+  "status": "proposed",
+  "header": {
+    "size": 13,
+    "offsets": {
+      "source": 0,
+      "destination": 1,
+      "spreading_factor_label": 2,
+      "bandwidth_label": 3,
+      "subject_hash_u64_le": 4,
+      "message_kind": 12,
+      "payload": 13
+    }
+  },
+  "vectors": [
+    {
+      "name": "announce-withheld-locator",
+      "hex": "01020701efcdab89674523011207",
+      "length": 14,
+      "message_kind": 18,
+      "subject_hash_hex": "0123456789abcdef",
+      "payload_hex": "07"
+    },
+    {
+      "name": "inquire-empty-payload",
+      "hex": "01020701efcdab896745230113",
+      "length": 13,
+      "message_kind": 19,
+      "subject_hash_hex": "0123456789abcdef",
+      "payload_hex": ""
+    },
+    {
+      "name": "locate-locator-forward-reverse",
+      "hex": "01020701efcdab896745230114010500016162636402080010000000000000000308002000000000000000",
+      "length": 43,
+      "message_kind": 20,
+      "subject_hash_hex": "0123456789abcdef",
+      "payload_hex": "010500016162636402080010000000000000000308002000000000000000"
+    }
+  ]
+}
