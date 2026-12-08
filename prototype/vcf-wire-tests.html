@@ -1,0 +1,41 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>VCF Wire Codec Tests</title>
+<style>body{font:15px system-ui;max-width:820px;margin:30px auto;padding:0 16px;background:#101820;color:#edf4f6}pre{white-space:pre-wrap;background:#192631;padding:14px;border-radius:10px}.ok{color:#75d6c2}.bad{color:#ff9b91}</style></head>
+<body><h1>VCF wire codec tests</h1><p>Runs locally in the browser. Expected vectors are from VCF-13-DRAFT-0.1.</p><pre id="results">Running…</pre>
+<script src="vcf-wire.js"></script>
+<script>
+(() => {
+ const out = document.getElementById("results"), lines = [];
+ let passed = 0, failed = 0;
+ function check(name, fn) { try { fn(); lines.push("PASS  " + name); passed++; } catch (e) { lines.push("FAIL  " + name + " — " + e.message); failed++; } }
+ function equal(a,b) { if (a !== b) throw new Error("expected " + b + ", got " + a); }
+ function hex(bytes) { return Array.from(bytes, b => b.toString(16).padStart(2,"0")).join(""); }
+ const base = {source:1,destination:2,spreadingFactor:7,bandwidth:1,subjectHash:0x0123456789abcdefn};
+ check("13-byte header and little-endian subject hash", () => {
+   const f = VCFWire.decodeFrame(VCFWire.encodeFrame({...base,messageKind:VCFWire.KIND.VCF_INQUIRE}));
+   equal(f.subjectHash,base.subjectHash); equal(f.payload.length,0); equal(f.messageKind,0x13);
+ });
+ check("ANNOUNCE vector", () => {
+   const bytes = VCFWire.announceFrame(base,7);
+   equal(hex(bytes),"01020701efcdab89674523011207");
+ });
+ check("INQUIRE vector has empty payload", () => {
+   const bytes = VCFWire.inquireFrame(base);
+   equal(hex(bytes),"01020701efcdab896745230113"); equal(bytes.length,13);
+ });
+ check("LOCATE vector encodes and decodes locator plus both directions", () => {
+   const bytes = VCFWire.locateFrame(base,{locatorType:1,locatorBytes:new TextEncoder().encode("abcd"),forwardSubjectHash:16n,reverseSubjectHash:32n});
+   equal(hex(bytes),"01020701efcdab896745230114010500016162636402080010000000000000000308002000000000000000");
+   const parsed = VCFWire.decodeLocatePayload(VCFWire.decodeFrame(bytes).payload);
+   equal(new TextDecoder().decode(parsed.locatorBytes),"abcd"); equal(parsed.forwardSubjectHash,16n); equal(parsed.reverseSubjectHash,32n);
+ });
+ check("rejects a truncated fixed header", () => {
+   let threw=false; try { VCFWire.decodeFrame(new Uint8Array(12)); } catch (_) { threw=true; } if(!threw) throw new Error("accepted short header");
+ });
+ check("rejects malformed TLV length", () => {
+   let threw=false; try { VCFWire.decodeLocatePayload(new Uint8Array([1,5,0,1])); } catch (_) { threw=true; } if(!threw) throw new Error("accepted truncated TLV");
+ });
+ lines.push("",passed+" passed · "+failed+" failed");
+ out.textContent=lines.join("\n"); out.className=failed?"bad":"ok";
+})();
+</script></body></html>
