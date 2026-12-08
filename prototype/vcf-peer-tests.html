@@ -12,7 +12,8 @@
  const b=new VCFPeer.Peer({id:B,remoteId:A});
  check("both peers exchange capabilities before VCF is enabled",()=>{
    const ca=a.advertise(), cb=b.advertise(); a.receive(cb); b.receive(ca);
-   equal(a.isNegotiated(),true); equal(b.isNegotiated(),true);\n   equal(a.negotiatedCapabilities().maxPayload,512);
+   equal(a.isNegotiated(),true); equal(b.isNegotiated(),true);
+   equal(a.negotiatedCapabilities().maxPayload,512);
  });
  check("empty INQUIRE receives LOCATE with same subject and reversed route",()=>{
    const request=VCFWire.inquireFrame({source:B,destination:A,spreadingFactor:0,bandwidth:0,subjectHash:H});
@@ -42,11 +43,22 @@
    const wrong=VCFWire.statusFrame({source:A,destination:B,spreadingFactor:0,bandwidth:0,subjectHash:0x7777n},VCFPeer.STATUS.NOT_AVAILABLE);
    let threw=false;try{b.acceptReply(wrong,request);}catch(_){threw=true;}if(!threw)throw new Error("mismatched reply accepted");
  });
+ check("capability mismatch prevents VCF operations",()=>{
+   const limited=new VCFPeer.Peer({id:A,remoteId:B,capabilities:{major:1,minor:0,features:1,maxPayload:512,kinds:15}});
+   const normal=new VCFPeer.Peer({id:B,remoteId:A});
+   const lc=limited.advertise(),nc=normal.advertise();limited.receive(nc);normal.receive(lc);
+   equal(limited.isNegotiated(),false); equal(normal.isNegotiated(),false);
+ });
+ check("unknown message kinds are safely ignored after negotiation",()=>{
+   const unknown=VCFWire.encodeFrame({source:B,destination:A,spreadingFactor:0,bandwidth:0,subjectHash:H,messageKind:0x7f,payload:new Uint8Array(0)});
+   equal(a.receive(unknown),null);
+ });
  check("peer refuses VCF request before capability exchange",()=>{
    const cold=new VCFPeer.Peer({id:A,remoteId:B});
    const request=VCFWire.inquireFrame({source:B,destination:A,spreadingFactor:0,bandwidth:0,subjectHash:H});
    let threw=false;try{cold.receive(request);}catch(_){threw=true;}if(!threw)throw new Error("pre-negotiation request accepted");
  });
- lines.push("",passed+" passed · "+failed+" failed");out.textContent=lines.join("\n");out.className=failed?"bad":"ok";
+ lines.push("",passed+" passed · "+failed+" failed");out.textContent=lines.join("
+");out.className=failed?"bad":"ok";
 })();
 </script></body></html>
