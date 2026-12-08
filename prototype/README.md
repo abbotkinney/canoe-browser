@@ -39,7 +39,7 @@ The codec implements a draft only. The three VCF message-kind values are propose
 ## Capability and two-peer experiment
 
 - Current wire proposal: [VCF 13-byte profile Draft 0.2](../docs/VCF_13_BYTE_WIRE_PROFILE_DRAFT_0.2.md).
-- Open [vcf-peer-tests.html](vcf-peer-tests.html) to run the six in-memory two-peer scenarios.
+- Open [vcf-peer-tests.html](vcf-peer-tests.html) to run the eight in-memory two-peer scenarios.
 - [vcf-peer.js](vcf-peer.js) implements the deterministic local peer model: capability exchange, request handling, status responses, and reversed-route reply matching.
 - [PEER-SIMULATION.md](PEER-SIMULATION.md) records the simulation boundary and the legacy-peer bootstrap limitation.
 - Neither test page opens a socket or contacts a remote machine. The capability advertisement cannot discover legacy support on its own; trusted bootstrap/configuration is still required.
