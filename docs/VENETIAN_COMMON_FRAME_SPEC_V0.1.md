@@ -14,30 +14,61 @@ VCF is not a new internet, radio, browser, resolver, or transport. It is a minim
 
 The protocol should be easy to implement in a small script, on a constrained device, or inside a larger application. Implementations may add capabilities, but must not change the meaning of existing core operations.
 
-## 2. Core model: point first, location on inquiry
+## 2. Canonical terms and frame meaning
 
-A **point** is a compact reference to something that may be available: a resource, a route, a peer, a location record, or another point. A point is not the resource itself and is not permission to retrieve it.
+These terms have one meaning throughout this specification.
 
-The exchange is intentionally split:
+| Term | Canonical definition | Not the same as |
+|---|---|---|
+| **Frame** | The compact protocol envelope carried by a transport. It identifies the sender, recipient, message class, and subject being discussed. | The payload or the transport connection |
+| **Source** | The frame-level sender identifier. | A content location |
+| **Destination** | The frame-level intended recipient or routing destination. | The resource being requested |
+| **Transport parameters** | Adapter-defined delivery metadata such as spreading-factor and bandwidth labels. | VCF operation semantics |
+| **Subject hash** | The existing 64-bit header field that names the subject of this exchange: the point/resource/record being announced, requested, located, or transferred. | A locator, payload, authorization token, or cryptographic proof |
+| **Operation / message kind** | The frame field that says what action is being performed (ANNOUNCE, INQUIRE, LOCATE, TRANSFER, etc.). | The subject hash |
+| **Payload** | Optional bytes after the fixed frame header. It carries details that do not fit in the fixed header, such as a locator, extension, or content fragment. | The subject identity |
+| **Point** | A referenceable item in a namespace, identified for this exchange by its subject hash. | The resource bytes themselves |
+| **Locator** | A typed, bounded description of where/how to obtain or continue toward the point. | The subject hash |
+| **Content** | The actual resource bytes delivered separately from the point announcement and locator exchange. | A pointer to those bytes |
+| **Content digest** | A cryptographic digest computed over content bytes to verify integrity, when required by the selected profile. | The 64-bit subject hash |
+| **Exchange ID** | A request/response correlation value used to match a reply to an inquiry when the transport can delay, reorder, or duplicate messages. | The subject hash |
 
-1. **ANNOUNCE** — “A point exists.” The locator may be omitted.
-2. **INQUIRE** — “Give me the locator for that point.”
-3. **LOCATE** — “Here is the locator/reference.”
-4. **FETCH / DELIVER** — retrieve or deliver the referenced content over an available transport.
+### The subject-hash rule — the key simplification
 
-An announcement with no locator is valid. It is not a malformed message and does not mean the resource is at address zero.
+The 64-bit **subject hash is already in the fixed frame header**. Use it as the compact lookup key in every message in one point exchange:
+
+- ANNOUNCE carries the hash of the point being announced.
+- INQUIRE repeats that same hash to ask for its locator.
+- LOCATE repeats that same hash and carries the locator in its payload.
+- TRANSFER repeats that same hash when the transfer is for that point.
+
+This means an INQUIRE does **not** need to repeat the requested hash in its payload. The receiver reads the target directly from the frame header. A minimal inquiry can therefore have an empty payload.
+
+The subject hash is a stable matching key within a defined namespace/profile. It is not a guarantee of global uniqueness. The profile must define the hash algorithm, input canonicalization, namespace/domain separation, and collision handling. If the existing 64-bit field is retained, collision handling must compare additional identity material or reject ambiguity; do not treat 64 bits as cryptographic security.
+
+Do not overload the subject hash with the locator, exchange ID, content bytes, or permissions. A cryptographic content digest may be carried as a distinct typed value when integrity verification is needed.
+
+## 2.1 The minimal point-first exchange
+
+1. **ANNOUNCE** — “Point with subject hash H exists.” The locator may be withheld.
+2. **INQUIRE** — “Give me the locator for subject hash H.” The same H is in the frame header; payload may be empty.
+3. **LOCATE** — “Here is the locator for subject hash H.” The same H is in the frame header; the locator is in the payload.
+4. **TRANSFER** — “Here are bytes associated with subject hash H.” The same H is in the frame header; content travels in the payload or a transport-specific data stream.
+
+An announcement with a withheld locator is valid. The receiver can still address its inquiry because the subject hash is present in the fixed header.
 
 ### Empty locator rule
 
-Use an explicit reserved empty value for the *locator field* (initial proposal: all-zero locator identifier within the selected profile). Do not remove the entire frame envelope. A receiver still needs to identify the message kind and correlate an inquiry.
+An empty or withheld locator is a property of the announcement's locator state, not an absent frame and not an empty subject hash. The point remains identifiable by subject hash H.
 
-An empty locator means **not disclosed in this announcement; inquiry may be possible**. It does not mean:
+Use an explicit reserved representation for locator state (for example, a profile-defined WITHHELD state) when that state must be transmitted. Do not assume that an empty payload alone means “locator withheld”: an empty payload can also be valid for INQUIRE. The wire profile must define the exact encoding.
+
+A withheld locator means **not disclosed in this announcement; inquiry may be possible**. It does not mean:
 - a zero-length network address;
+- a zero subject hash;
 - permission to scan or guess destinations;
 - a promise that the sender has the locator;
 - proof that the referenced content exists.
-
-The exact empty-value encoding must be fixed by the wire profile before independent implementations ship.
 
 ## 3. Minimal operations
 
@@ -78,17 +109,19 @@ The current Chirp 13-byte frame inspected during this architecture work contains
 
 For compatibility, the first VCF profile should carry correlation and time in a small, explicitly versioned control extension or transport envelope. Do not silently reinterpret existing header bytes. The exact byte layout is reserved for a tested wire-profile revision.
 
-## 6. References, hashes, and trust
+## 6. Identity, location, integrity, and trust
 
-Keep these concepts separate:
+Keep these concepts separate and use the terms consistently:
 
-- **Point ID:** identifies the point/exchange within its namespace.
-- **Locator:** says where/how to ask for the referenced item.
-- **Content digest:** verifies received bytes against an expected digest.
-- **Identity/signature:** establishes which key or peer made a claim.
+- **Subject hash (64-bit frame header):** compact lookup/matching key for the point being discussed. It is repeated unchanged across ANNOUNCE, INQUIRE, LOCATE, and TRANSFER for that point.
+- **Point identity:** the logical identity represented by the subject hash within its declared namespace/profile. A profile must define canonicalization and collision handling.
+- **Locator (payload or typed extension):** tells the receiver where/how to obtain or continue toward the point. It may be withheld in ANNOUNCE and returned in LOCATE.
+- **Content:** the actual bytes, transferred separately. TRANSFER uses the subject hash to associate the bytes with the requested point.
+- **Content digest:** an algorithm-labelled cryptographic digest of the actual bytes, used to detect corruption or substitution. It is distinct from the 64-bit subject hash.
+- **Identity/signature:** establishes which key or peer made a claim, when the selected trust profile requires it.
 - **Capability/permission:** establishes whether the receiver may perform an action.
 
-A short subject hash can be useful for compact matching, but a non-cryptographic 64-bit hash is not a security boundary. Where authenticity or content integrity matters, use a cryptographic digest and/or a signature under a defined profile. A pointer, hash, locator, or reachable endpoint is never authorization by itself.
+A 64-bit subject hash is a compact index, not a security boundary and not necessarily a cryptographic content digest. If two different points collide, the namespace/profile must provide a disambiguator or return an explicit ambiguous result; implementations must not silently choose one. A pointer, subject hash, locator, reachable endpoint, or valid digest is never authorization by itself.
 
 ## 7. Binary tables and extensibility
 
@@ -157,13 +190,16 @@ Before calling VCF interoperable, test at minimum:
 
 ## 12. Decisions deliberately left open
 
-The following must be decided by a later wire-profile revision and test vectors, not guessed in an application:
-- exact empty-locator sentinel and whether it is represented in a hash field or a typed locator field;
+The existing 64-bit subject-hash field is the lookup key for this exchange; it is not an open question whether the requested hash belongs in the frame. The remaining wire-profile decisions are:
+
+- exact algorithm and canonical input used to derive the 64-bit subject hash;
+- namespace/domain separation and collision/disambiguation behavior;
+- exact locator-state encoding (including WITHHELD versus PRESENT);
 - exact sequence/exchange-ID width and wraparound behavior;
 - timestamp/expiry encoding and clock-skew policy;
 - numeric operation IDs and registry allocation;
 - compact forward/reverse flag encoding;
-- cryptographic digest and signature profile;
+- cryptographic content-digest and signature profiles;
 - fragmentation and maximum frame sizes per transport.
 
-**Design rule:** keep the common meaning tiny; put transport-specific complexity in adapters; add capabilities through stable registries; never break old meanings to add new features.
+**Design rule:** the frame header identifies who is speaking, to whom, about which subject, and what operation is requested. The payload carries the locator, extensions, or content when needed. Keep the common meaning tiny; put transport-specific complexity in adapters; add capabilities through stable registries; never break old meanings to add new features.
