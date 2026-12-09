@@ -383,8 +383,8 @@ class BrowserActivity : Activity() {
             val publisherNames = ArrayList<String>()
             endpoints.forEach { (endpoint, name) ->
                 try {
-                    val feed = VeniceCatalogueClient.fetch(endpoint)
-                    publisherNames.add("$name (${feed.publisherHost})")
+                    val feed = VeniceCatalogueClient.fetch(endpoint, File(filesDir, "venice-catalogue-cache"))
+                    publisherNames.add("$name (${feed.publisherHost})${if (feed.cached) " • CACHED" else ""}")
                     feed.items.take((500 - merged.size).coerceAtLeast(0)).forEach { item ->
                         merged.add(CatalogueItem(
                             id = "${feed.publisherHost}:${item.id}",
