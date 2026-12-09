@@ -63,3 +63,10 @@ The Android demo records elapsed realtime milliseconds. ACK RTT is calculated fr
 - The five-minute test sends one packet per second and reports acknowledgements; it is a proof harness, not a reliable messaging protocol.
 - It demonstrates operation without internet only when both devices retain a shared reachable Wi-Fi LAN.
 - It does not make devices communicate across separate isolated networks or with Wi-Fi disabled.
+
+
+## Physical validation
+
+- **User-confirmed on two Android phones:** nearby Canoe peer discovery and discovered-recipient selection both worked in the browser flow.
+- **Previously user-confirmed:** cross-device offline-page transfer and opening the received saved page offline.
+- The receiver still needs to open **RECEIVE PAGE** before the sender starts the transfer. Packet-loss behavior and operation across Wi-Fi networks that block client broadcasts remain unverified.
