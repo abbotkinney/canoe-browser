@@ -254,7 +254,7 @@ class BrowserActivity : Activity() {
                     putExtra(Intent.EXTRA_TEXT, "$pointer\n${p.title}\n${p.url}")
                 }
                 startActivity(Intent.createChooser(send, "Share Canoe reverse pointer"))
-                status.text = "Pointer shared. It resolves on the device holding this archive; cross-device archive transfer is not included yet."
+                status.text = "Pointer shared. It resolves on the device holding this archive; use SEND PAGE / RECEIVE PAGE to copy the archive to another device."
             }.setNegativeButton("CLOSE", null).show()
     }
 
