@@ -103,3 +103,12 @@ Reference contract: [VENICE_LOCAL_CATALOG_V1.md](VENICE_LOCAL_CATALOG_V1.md). Ex
 **Trust boundary:** each publisher remains an unverified LAN source. A failed publisher does not prevent other catalogues from loading. The aggregate view does not imply that publishers endorse one another, and entries are not auto-opened or auto-downloaded.
 
 **Not yet implemented:** durable catalogue cache/refresh, user pinning/favorites, publisher identity verification, search/filter UI, and audio playback. Those are separate follow-on layers.
+
+
+## L5 — Last-known-good catalogue cache
+
+**Implemented:** every successfully fetched and validated catalogue is stored in Canoe's app-private files directory. On a later fetch failure, Canoe may display the last-known-good feed for that exact endpoint and marks the publisher as **CACHED**. Cache keys are SHA-256 hashes of the full endpoint; cached JSON is revalidated against the same schema, size, item-count, and same-origin URL rules before use. Cache files are atomically replaced where supported and retention is capped at 64 feeds.
+
+**Boundaries:** cache contents are plaintext app-private files, not encrypted. Cache fallback does not make an unreachable publisher's live pages or media available; only the catalogue index is cached. Item links still require their target service to be reachable unless the user separately saved content offline. Canoe always attempts a fresh fetch before using cached data.
+
+**Not yet implemented:** visible refresh controls, cache age/expiry policy, pin/favorites, search/filter, and cached page/media downloads.
