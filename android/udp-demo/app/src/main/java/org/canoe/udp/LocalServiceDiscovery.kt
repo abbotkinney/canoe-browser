@@ -41,6 +41,8 @@ class LocalServiceDiscovery(
     private val running = AtomicBoolean(false)
     private val services = LinkedHashMap<String, Service>()
     private val listeners = LinkedHashMap<String, NsdManager.DiscoveryListener>()
+    private val resolveQueue = ArrayDeque<Pair<NsdServiceInfo, String>>()
+    private var resolving = false
     private var multicastLock: WifiManager.MulticastLock? = null
 
     @Synchronized
@@ -87,7 +89,7 @@ class LocalServiceDiscovery(
                     )
                     publish()
                 }
-                resolve(serviceInfo, key)
+                enqueueResolve(serviceInfo, key)
             }
 
             override fun onServiceLost(serviceInfo: NsdServiceInfo) {
@@ -122,18 +124,31 @@ class LocalServiceDiscovery(
         }
     }
 
-    private fun resolve(info: NsdServiceInfo, key: String) {
+    @Synchronized
+    private fun enqueueResolve(info: NsdServiceInfo, key: String) {
+        if (!running.get()) return
+        resolveQueue.addLast(info to key)
+        resolveNext()
+    }
+
+    @Synchronized
+    private fun resolveNext() {
+        if (!running.get() || resolving || resolveQueue.isEmpty()) return
+        val (info, key) = resolveQueue.removeFirst()
+        resolving = true
         try {
             @Suppress("DEPRECATION")
             nsd.resolveService(info, object : NsdManager.ResolveListener {
                 override fun onResolveFailed(serviceInfo: NsdServiceInfo, errorCode: Int) {
                     synchronized(this@LocalServiceDiscovery) {
-                        val old = services[key] ?: return
-                        services[key] = old.copy(
+                        val old = services[key]
+                        if (old != null) services[key] = old.copy(
                             lastSeenMs = System.currentTimeMillis(),
                             availability = Availability.UNAVAILABLE
                         )
+                        resolving = false
                         publish()
+                        resolveNext()
                     }
                 }
 
@@ -143,9 +158,8 @@ class LocalServiceDiscovery(
                     val supported = host.isNotBlank() && port in 1..65535
                     val txt = boundedTxt(serviceInfo.attributes)
                     synchronized(this@LocalServiceDiscovery) {
-                        if (!running.get()) return
-                        val old = services[key] ?: return
-                        services[key] = old.copy(
+                        val old = services[key]
+                        if (running.get() && old != null) services[key] = old.copy(
                             instanceName = serviceInfo.serviceName.take(100),
                             serviceType = serviceInfo.serviceType,
                             host = host,
@@ -154,19 +168,19 @@ class LocalServiceDiscovery(
                             lastSeenMs = System.currentTimeMillis(),
                             availability = if (supported) Availability.AVAILABLE else Availability.UNSUPPORTED
                         )
+                        resolving = false
                         publish()
+                        resolveNext()
                     }
                 }
             })
         } catch (e: Exception) {
-            synchronized(this) {
-                val old = services[key]
-                if (old != null) {
-                    services[key] = old.copy(availability = Availability.UNAVAILABLE)
-                    publish()
-                }
-            }
+            val old = services[key]
+            if (old != null) services[key] = old.copy(availability = Availability.UNAVAILABLE)
+            resolving = false
             report("Could not resolve local service: ${e.message}")
+            publish()
+            resolveNext()
         }
     }
 
@@ -177,6 +191,8 @@ class LocalServiceDiscovery(
             try { nsd.stopServiceDiscovery(listener) } catch (_: Exception) { }
         }
         listeners.clear()
+        resolveQueue.clear()
+        resolving = false
         services.clear()
         try { multicastLock?.takeIf { it.isHeld }?.release() } catch (_: Exception) { }
         multicastLock = null
