@@ -28,3 +28,13 @@ Compatibility-affecting changes are recorded with the frozen baseline hash they 
 - Receiver sends a plaintext heartbeat while RECEIVE PAGE is active; nearby browsers display READY TO RECEIVE and sort ready peers first in the recipient chooser.
 - Existing CNOD v1 beacon format, 13-byte VCF header, page-transfer kinds `0x71`–`0x74`, and transfer port `39015` remain unchanged.
 - **Validation:** Android CI passed for the PR head (run [48393983384](https://github.com/abbotkinney/canoe-browser/actions/runs/48393983384)). User physically confirmed on two phones that receiver readiness is advertised and the page-transfer flow works. Packet-loss behavior and readiness expiry under abrupt process termination remain untested.
+
+
+## 2026-12-09 — Offline transfer reliability hardening
+
+- Duplicate chunks are explicitly classified and re-ACKed; out-of-order chunks are not acknowledged, so the sender retries the missing sequence.
+- After the receiver commits a verified archive, it keeps the transfer socket open for a short grace period and re-ACKs a retransmitted FINISH. This addresses the case where the archive was saved but the final ACK was lost.
+- After a valid OFFER, the receiver uses a bounded 15-second inactivity timeout. An abandoned/incomplete transfer closes and removes its temporary `.part` file rather than holding the receiver indefinitely.
+- Adds JVM regression tests for chunk sequencing and fixed reliability/port settings.
+- **Compatibility:** no VCF header, message-kind, or UDP-port changes; plaintext behavior is unchanged.
+- **Validation:** implementation and tests are committed; Android CI run [48395285707](https://github.com/abbotkinney/canoe-browser/actions/runs/48395285707) is still running. Packet-loss and abrupt-disconnect behavior still require physical testing after a successful APK build.
