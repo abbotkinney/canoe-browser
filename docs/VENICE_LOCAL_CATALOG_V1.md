@@ -55,5 +55,7 @@ Discovery is not authentication. A nearby device can advertise a misleading name
 - L1 discovers explicitly advertised HTTP(S) services.
 - L2 provides an on-device fallback home screen.
 - L3 defines this catalogue format and opens an advertised catalogue endpoint from Canoe's discovered-service list.
+- L3 native reader fetches bounded JSON and renders validated entries as native cards.
+- L4 optionally combines multiple independently discovered publishers into one native directory; no central catalogue is required.
 - A hosted community catalogue, catalogue parser/rendered card view, publisher tool, and music streaming index remain future work.
 - Ordinary web requests do not travel through VCF UDP.
