@@ -1,6 +1,9 @@
 package org.canoe.udp
 
 import java.net.URL
+import java.net.InetSocketAddress
+import java.nio.file.Files
+import com.sun.net.httpserver.HttpServer
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -42,5 +45,30 @@ class VeniceCatalogueClientTest {
             VeniceCatalogueClient.parse(source, ByteArray(VeniceCatalogueClient.MAX_BYTES + 1))
         }.exceptionOrNull()
         assertTrue(error is IllegalArgumentException)
+    }
+
+    @Test fun servesLastKnownGoodCatalogueWhenPublisherGoesOffline() {
+        val json = """{"schema":"venice.catalog.v1","title":"Cached Venice","items":[
+            {"id":"home","type":"website","title":"Home","url":"/"}
+        ]}""".toByteArray()
+        val server = HttpServer.create(InetSocketAddress("127.0.0.1", 0), 0)
+        server.createContext("/catalog.json") { exchange ->
+            exchange.sendResponseHeaders(200, json.size.toLong())
+            exchange.responseBody.use { it.write(json) }
+        }
+        server.start()
+        val endpoint = "http://127.0.0.1:" + server.address.port + "/catalog.json"
+        val cache = Files.createTempDirectory("canoe-catalogue-test").toFile()
+        try {
+            val fresh = VeniceCatalogueClient.fetch(endpoint, cache)
+            assertEquals(false, fresh.cached)
+        } finally {
+            server.stop(0)
+        }
+        val offline = VeniceCatalogueClient.fetch(endpoint, cache)
+        assertEquals(true, offline.cached)
+        assertEquals("Cached Venice", offline.title)
+        assertEquals(1, offline.items.size)
+        cache.deleteRecursively()
     }
 }
