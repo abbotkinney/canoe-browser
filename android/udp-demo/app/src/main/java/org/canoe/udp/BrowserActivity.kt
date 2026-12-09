@@ -31,6 +31,9 @@ class BrowserActivity : Activity() {
     private lateinit var web: WebView
     private lateinit var status: TextView
     private lateinit var peersView: TextView
+    private lateinit var localServicesView: TextView
+    private var localDiscovery: LocalServiceDiscovery? = null
+    private var localDiscoveryActive = false
     private var peersReceiverRegistered = false
     private var readinessReceiverRegistered = false
     private val readinessUpdatedReceiver = object : BroadcastReceiver() {
@@ -86,6 +89,16 @@ class BrowserActivity : Activity() {
             setPadding(4, 2, 4, 6)
         }
         root.addView(peersView)
+        root.addView(Button(this).apply {
+            text = "FIND LOCAL WEB SERVICES"
+            setOnClickListener { toggleLocalServiceDiscovery(this) }
+        })
+        localServicesView = TextView(this).apply {
+            textSize = 11f
+            text = "Local services: discovery not started"
+            setPadding(4, 2, 4, 6)
+        }
+        root.addView(localServicesView)
         root.addView(Button(this).apply { text = "SHARE SAVED PAGE POINTER"; setOnClickListener { sharePointer() } })
         status = TextView(this).apply { textSize = 11f; text = "Ready • Android System WebView" }
         root.addView(status)
@@ -212,6 +225,55 @@ class BrowserActivity : Activity() {
                 .setItems(pages.map { it.title }.toTypedArray()) { _, which -> openOffline(pages[which]) }
                 .setNegativeButton("CLOSE", null).show()
         }
+    }
+
+    private fun toggleLocalServiceDiscovery(button: Button) {
+        if (localDiscoveryActive) {
+            localDiscovery?.stop()
+            localDiscoveryActive = false
+            button.text = "FIND LOCAL WEB SERVICES"
+            status.text = "Local service discovery stopped."
+            return
+        }
+        val discovery = LocalServiceDiscovery(
+            this,
+            { services -> runOnUiThread { renderLocalServices(services) } },
+            { message -> runOnUiThread { if (::status.isInitialized) status.text = message } }
+        )
+        localDiscovery = discovery
+        localDiscoveryActive = true
+        button.text = "STOP LOCAL SERVICE DISCOVERY"
+        localServicesView.text = "Searching this LAN for advertised HTTP/HTTPS services…"
+        discovery.start()
+    }
+
+    private fun renderLocalServices(services: List<LocalServiceDiscovery.Service>) {
+        if (!::localServicesView.isInitialized) return
+        if (services.isEmpty()) {
+            localServicesView.text = if (localDiscoveryActive) {
+                "Local services: none found yet • only advertised HTTP/HTTPS DNS-SD services appear here"
+            } else "Local services: discovery stopped"
+            localServicesView.setOnClickListener(null)
+            return
+        }
+        localServicesView.text = "LOCAL WEB SERVICES (tap to open):\n" + services.joinToString("\n") { service ->
+            val endpoint = if (service.host.isBlank()) "resolving…" else "${service.host}:${service.port}"
+            "• ${service.instanceName} — ${service.availability} — $endpoint"
+        }
+        val available = services.filter {
+            it.availability == LocalServiceDiscovery.Availability.AVAILABLE && it.host.isNotBlank() && it.port in 1..65535
+        }
+        if (available.isNotEmpty()) {
+            localServicesView.setOnClickListener {
+                AlertDialog.Builder(this).setTitle("Open local service")
+                    .setItems(available.map { "${it.instanceName}  •  ${it.host}:${it.port}" }.toTypedArray()) { _, which ->
+                        val service = available[which]
+                        val scheme = if (service.serviceType.startsWith("_https")) "https" else "http"
+                        val host = if (service.host.contains(":")) "[${service.host}]" else service.host
+                        navigate("$scheme://$host:${service.port}/")
+                    }.setNegativeButton("CLOSE", null).show()
+            }
+        } else localServicesView.setOnClickListener(null)
     }
 
     private fun startPeerDiscovery() {
@@ -376,6 +438,9 @@ class BrowserActivity : Activity() {
             readinessReceiverRegistered = false
         }
         ReceiverReadiness.stop()
+        localDiscovery?.stop()
+        localDiscovery = null
+        localDiscoveryActive = false
         if (peersReceiverRegistered) {
             try { unregisterReceiver(peersUpdatedReceiver) } catch (_: IllegalArgumentException) { }
             peersReceiverRegistered = false
