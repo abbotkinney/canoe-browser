@@ -23,3 +23,11 @@ Compatibility-affecting changes are recorded with the frozen baseline hash they 
 - **Security:** Discovery metadata and page transfer remain plaintext and unauthenticated, per the V1 direction.
 - **Frozen previous baseline:** `eab0b5778ce40c2167c72c7380b041b2982439aa`
 - **Validation:** CI build and unit tests passed for commit `957aef983425aaf875f0fdc13b5f9d4b47328878` (Actions run [48392623049](https://github.com/abbotkinney/canoe-browser/actions/runs/48392623049)). The user has now physically confirmed nearby discovery and discovered-recipient selection on two Android phones. Earlier manual-IP transfer and offline reading were also user-confirmed. Packet-loss behavior remains untested.
+
+
+## 2026-12-09 — Receiver-ready coordination confirmed
+
+- **User-reported physical validation:** on two Android phones, the receiver-ready flow works alongside nearby peer discovery and recipient selection.
+- The destination explicitly enters RECEIVE PAGE mode; the sender can see that the destination is ready before initiating the existing page transfer.
+- This is a UI/coordination milestone only. No change to the VCF frame header, beacon format, transfer message kinds, or UDP ports is recorded here.
+- Packet-loss behavior remains untested.
