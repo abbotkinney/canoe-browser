@@ -4,7 +4,8 @@ import java.nio.ByteBuffer
 import java.nio.ByteOrder
 
 /** Experimental UDP benchmark frames. The VCF header is 13 bytes.
- * 0x7D/0x7E are test-only DATA/ACK kinds, not registered VCF kinds.
+ * 0x7D/0x7E are test-only DATA/ACK kinds; 0x75 is an experimental
+ * receiver-readiness beacon kind. These are not registered VCF kinds.
  */
 object VcfFrame {
     const val HEADER_BYTES = 13
