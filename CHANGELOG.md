@@ -12,3 +12,14 @@ Compatibility-affecting changes are recorded with the frozen baseline hash they 
 - **Frozen previous baseline:** `c8bc69296578d8274a087b669bb329567e5ee92e`
 - **Reason:** Establish the exact prior VCF/UDP + offline archive implementation that this experimental message-kind extension builds upon.
 - **Validation:** CI build and automated tests are required for this change; two-device transfer, packet-loss, and WAN-disconnected behavior require physical-device testing.
+
+
+## 2026-12-09 — Browser peer discovery for offline-page sending
+
+- **Compatibility:** No VCF frame, beacon, message-kind, or UDP-port changes. Reuses the existing CNOD v1 presence beacon on UDP port `39014`; page transfer remains on UDP port `39015`.
+- **Discovery flow:** Canoe Browser can start the existing foreground LAN node/discovery service, display peers seen within the existing 15-second online window, and receive peer-list updates while open.
+- **Transfer flow:** SEND PAGE now offers discovered online peers by name and LAN address. It sends the existing page-transfer protocol to the fixed page-transfer port `39015`; the beacon's advertised data port `39013` remains the benchmark listener and is not mistakenly used for page archives.
+- **Fallback:** Manual LAN-IP entry remains available when broadcast discovery is unavailable or blocked by the access point.
+- **Security:** Discovery metadata and page transfer remain plaintext and unauthenticated, per the V1 direction.
+- **Frozen previous baseline:** `eab0b5778ce40c2167c72c7380b041b2982439aa`
+- **Validation:** CI build and unit tests are required. Physical discovery/peer-selection testing on two phones remains outstanding; the previous manual-IP transfer and WAN-disconnected offline-read test were user-confirmed on the prior build.
