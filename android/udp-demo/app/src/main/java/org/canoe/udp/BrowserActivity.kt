@@ -324,22 +324,25 @@ class BrowserActivity : Activity() {
         }
         if (available.isNotEmpty()) {
             localServicesView.setOnClickListener {
+                val publishers = available.filter { it.txt["venice"] == "1" && !it.txt["catalog"].isNullOrBlank() }
+                val choices = available.map { "\${it.instanceName}  •  \${it.host}:\${it.port}" }.toMutableList()
+                if (publishers.size > 1) choices.add(0, "OPEN ALL \${publishers.size} VENICE CATALOGUES")
                 AlertDialog.Builder(this).setTitle("Open local service")
-                    .setItems(available.map { "${it.instanceName}  •  ${it.host}:${it.port}" }.toTypedArray()) { _, which ->
-                        val service = available[which]
-                        val scheme = if (service.serviceType.startsWith("_https")) "https" else "http"
-                        val host = if (service.host.contains(":")) "[${service.host.replace("%", "%25")}]" else service.host
-                        val advertisedPath = service.txt["catalog"]
-                        val path = if (service.txt["venice"] == "1" &&
-                            !advertisedPath.isNullOrBlank() &&
-                            advertisedPath.startsWith("/") &&
-                            !advertisedPath.startsWith("//") &&
-                            !advertisedPath.contains("\\") &&
-                            !advertisedPath.contains("..")) advertisedPath else "/"
-                        val endpoint = "$scheme://$host:${service.port}$path"
-                        if (service.txt["venice"] == "1" && !service.txt["catalog"].isNullOrBlank()) {
-                            loadVeniceCatalogue(endpoint)
-                        } else navigate(endpoint)
+                    .setItems(choices.toTypedArray()) { _, selected ->
+                        if (publishers.size > 1 && selected == 0) {
+                            loadAllVeniceCatalogues(publishers)
+                        } else {
+                            val index = if (publishers.size > 1) selected - 1 else selected
+                            val service = available[index]
+                            val scheme = if (service.serviceType.startsWith("_https")) "https" else "http"
+                            val host = if (service.host.contains(":")) "[\${service.host.replace("%", "%25")}]" else service.host
+                            val path = service.txt["catalog"]?.takeIf {
+                                it.startsWith("/") && !it.startsWith("//") && !it.contains("\\") && !it.contains("..")
+                            } ?: "/"
+                            val endpoint = "$scheme://$host:\${service.port}$path"
+                            if (service.txt["venice"] == "1" && !service.txt["catalog"].isNullOrBlank()) loadVeniceCatalogue(endpoint)
+                            else navigate(endpoint)
+                        }
                     }.setNegativeButton("CLOSE", null).show()
             }
         } else localServicesView.setOnClickListener(null)
@@ -354,78 +357,53 @@ class BrowserActivity : Activity() {
         val url: String
     )
 
-    /** Fetch a bounded, user-selected same-host catalogue and render entries as native Android controls. */
+    /** Fetch one explicitly selected publisher catalogue. */
     private fun loadVeniceCatalogue(endpoint: String) {
-        val source = try { URL(endpoint) } catch (_: Exception) {
-            status.text = "Invalid catalogue address."
-            return
+        val host = try { URL(endpoint).host } catch (_: Exception) { "unknown publisher" }
+        loadAllVeniceCatalogues(listOf(endpoint to host))
+    }
+
+    /** Aggregate independent local publishers; no central catalogue server is assumed. */
+    private fun loadAllVeniceCatalogues(services: List<LocalServiceDiscovery.Service>) {
+        val endpoints = services.mapNotNull { service ->
+            val scheme = if (service.serviceType.startsWith("_https")) "https" else "http"
+            val host = if (service.host.contains(":")) "[\${service.host.replace("%", "%25")}]" else service.host
+            val path = service.txt["catalog"] ?: return@mapNotNull null
+            if (!path.startsWith("/") || path.startsWith("//") || path.contains("\\") || path.contains("..")) return@mapNotNull null
+            "$scheme://$host:\${service.port}$path" to service.instanceName
         }
-        if (source.protocol != "http" && source.protocol != "https") {
-            status.text = "Catalogue must use HTTP or HTTPS."
-            return
-        }
-        status.text = "Loading Venice.local catalogue from ${source.host}…"
+        loadCatalogueEndpoints(endpoints)
+    }
+
+    private fun loadCatalogueEndpoints(endpoints: List<Pair<String, String>>) {
+        if (endpoints.isEmpty()) { status.text = "No valid Venice catalogues found."; return }
+        status.text = "Loading \${endpoints.size} local catalogue(s)…"
         Thread({
-            var connection: HttpURLConnection? = null
-            try {
-                connection = (source.openConnection() as HttpURLConnection).apply {
-                    connectTimeout = 5000
-                    readTimeout = 5000
-                    instanceFollowRedirects = false
-                    requestMethod = "GET"
-                    setRequestProperty("Accept", "application/json")
-                }
-                val code = connection.responseCode
-                if (code !in 200..299) throw IllegalStateException("HTTP $code")
-                val length = connection.contentLengthLong
-                if (length > 256 * 1024) throw IllegalStateException("Catalogue exceeds 256 KiB limit")
-                val bytes = connection.inputStream.use { input ->
-                    val out = java.io.ByteArrayOutputStream()
-                    val buffer = ByteArray(8192)
-                    var total = 0
-                    while (true) {
-                        val count = input.read(buffer)
-                        if (count < 0) break
-                        total += count
-                        if (total > 256 * 1024) throw IllegalStateException("Catalogue exceeds 256 KiB limit")
-                        out.write(buffer, 0, count)
+            val merged = ArrayList<CatalogueItem>()
+            val publisherNames = ArrayList<String>()
+            endpoints.forEach { (endpoint, name) ->
+                try {
+                    val feed = VeniceCatalogueClient.fetch(endpoint)
+                    publisherNames.add("$name (\${feed.publisherHost})")
+                    feed.items.forEach { item ->
+                        merged.add(CatalogueItem(
+                            id = "\${feed.publisherHost}:\${item.id}",
+                            type = item.type,
+                            title = item.title,
+                            description = item.description,
+                            url = item.url
+                        ))
                     }
-                    out.toByteArray()
+                } catch (_: Exception) {
+                    publisherNames.add("$name (unavailable)")
                 }
-                val json = JSONObject(String(bytes, Charsets.UTF_8))
-                if (json.optString("schema") != "venice.catalog.v1") {
-                    throw IllegalStateException("Unsupported catalogue schema")
-                }
-                val title = json.optString("title", "Venice.local").take(120)
-                val array = json.optJSONArray("items") ?: throw IllegalStateException("Missing items list")
-                if (array.length() > 200) throw IllegalStateException("Catalogue has more than 200 entries")
-                val items = ArrayList<CatalogueItem>()
-                for (i in 0 until array.length()) {
-                    val item = array.optJSONObject(i) ?: continue
-                    val id = item.optString("id")
-                    val type = item.optString("type")
-                    val itemTitle = item.optString("title").take(120)
-                    val description = item.optString("description").take(300)
-                    val rawUrl = item.optString("url")
-                    if (id.isBlank() || id.length > 80 || itemTitle.isBlank()) continue
-                    if (type !in setOf("website", "music", "event", "service", "document")) continue
-                    val resolved = try { URL(source, rawUrl) } catch (_: Exception) { null } ?: continue
-                    if (resolved.protocol != source.protocol || !resolved.host.equals(source.host, true) ||
-                        resolved.port != source.port || resolved.userInfo != null) continue
-                    items.add(CatalogueItem(id, type, itemTitle, description, resolved.toString()))
-                }
-                runOnUiThread {
-                    if (isFinishing || isDestroyed) return@runOnUiThread
-                    showNativeCatalogue(title, source.host, items)
-                }
-            } catch (e: Exception) {
-                runOnUiThread {
-                    if (!isFinishing && !isDestroyed) status.text = "Catalogue unavailable: ${e.message ?: "invalid response"}"
-                }
-            } finally {
-                connection?.disconnect()
             }
-        }, "canoe-catalogue-fetch").start()
+            runOnUiThread {
+                if (isFinishing || isDestroyed) return@runOnUiThread
+                showNativeCatalogue("Venice.local • \${publisherNames.size} publishers", publisherNames.joinToString(" • "), merged)
+                status.text = "Combined catalogue • \${merged.size} entries from \${endpoints.size} publishers"
+            }
+        }, "canoe-catalogue-aggregate").start()
     }
 
     private fun showNativeCatalogue(title: String, publisher: String, items: List<CatalogueItem>) {
