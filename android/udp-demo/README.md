@@ -76,3 +76,8 @@ The Android demo records elapsed realtime milliseconds. ACK RTT is calculated fr
 ## Native local web-service discovery (L1)
 
 The Canoe Browser screen now includes **FIND LOCAL WEB SERVICES** / **STOP LOCAL SERVICE DISCOVERY**. This uses Android `NsdManager` to browse the explicitly supported DNS-SD service types `_http._tcp.` and `_https._tcp.` on the current LAN. It resolves service instances one at a time, keeps at most 32 results, bounds TXT metadata, and shows resolving/available/unavailable states. Tap the service list to open a resolved local HTTP(S) endpoint in the existing WebView renderer. Discovery stops when the browser Activity leaves the foreground and releases its Wi-Fi multicast lock. This is service advertisement discovery, not a network scan, and it does not authenticate services or transfer content. It is separate from existing UDP Canoe peer beacons on port 39014 and VCF page transfer on port 39015. Android build/CI and two-phone LAN validation are pending for this implementation.
+
+
+## Venice.local home directory (L2)
+
+The browser's **HOME** button now opens a built-in Venice.local directory rendered from local app content; it does not fetch a website, require DNS, or require an internet connection. The directory links to local HTTP/HTTPS service discovery, the saved/offline page library, receiving a page, and sharing a saved page with a nearby Canoe peer. The local action links are intercepted by Canoe and routed to the existing native flows. This is an initial local directory shell: it does not yet provide a hosted community catalogue, music index, user profiles, or automatic service metadata aggregation. Those require separately advertised local services and a later catalogue format.
