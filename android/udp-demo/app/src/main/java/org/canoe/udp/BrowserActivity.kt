@@ -98,7 +98,10 @@ class BrowserActivity : Activity() {
                 navigate(address.text.toString()); true
             } else false
         }
-        navigate(intent.getStringExtra("url") ?: "https://example.com")
+        val pointerId = intent.data?.takeIf { it.scheme == "canoe" && it.host == "offline" }?.lastPathSegment
+        val pointedPage = pointerId?.let { findSavedPage(it) }
+        if (pointedPage != null) openOffline(pointedPage)
+        else navigate(intent.getStringExtra("url") ?: "https://example.com")
     }
 
     private fun navigate(raw: String) {
@@ -152,6 +155,11 @@ class BrowserActivity : Activity() {
                     String(Base64.decode(lines[1], Base64.DEFAULT), Charsets.UTF_8), f)
             } catch (_: Exception) { null }
         }?.sortedByDescending { it.file.lastModified() } ?: emptyList()
+
+    private fun findSavedPage(id: String): SavedPage? {
+        if (!id.matches(Regex("[0-9a-fA-F-]{36}"))) return null
+        return savedPages().firstOrNull { it.id == id }
+    }
 
     private fun openOffline(page: SavedPage) {
         offlineMode = true
