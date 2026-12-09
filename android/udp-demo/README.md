@@ -69,4 +69,5 @@ The Android demo records elapsed realtime milliseconds. ACK RTT is calculated fr
 
 - **User-confirmed on two Android phones:** nearby Canoe peer discovery and discovered-recipient selection both worked in the browser flow.
 - **Previously user-confirmed:** cross-device offline-page transfer and opening the received saved page offline.
-- The receiver still needs to open **RECEIVE PAGE** before the sender starts the transfer. Packet-loss behavior and operation across Wi-Fi networks that block client broadcasts remain unverified.
+- **User-confirmed on two Android phones:** the receiver-ready indication/coordination also works. The receiver still explicitly enters receive mode; the sender can see readiness before starting the transfer.
+- Packet-loss behavior and operation across Wi-Fi networks that block client broadcasts remain unverified.
