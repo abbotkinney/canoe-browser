@@ -33,6 +33,7 @@ class BrowserActivity : Activity() {
     private lateinit var peersView: TextView
     private lateinit var localServicesView: TextView
     private var localDiscovery: LocalServiceDiscovery? = null
+    private var localDiscoveryButton: Button? = null
     private var localDiscoveryActive = false
     private var peersReceiverRegistered = false
     private var readinessReceiverRegistered = false
@@ -89,10 +90,11 @@ class BrowserActivity : Activity() {
             setPadding(4, 2, 4, 6)
         }
         root.addView(peersView)
-        root.addView(Button(this).apply {
+        localDiscoveryButton = Button(this).apply {
             text = "FIND LOCAL WEB SERVICES"
             setOnClickListener { toggleLocalServiceDiscovery(this) }
-        })
+        }
+        root.addView(localDiscoveryButton)
         localServicesView = TextView(this).apply {
             textSize = 11f
             text = "Local services: discovery not started"
@@ -441,6 +443,7 @@ class BrowserActivity : Activity() {
         localDiscovery?.stop()
         localDiscovery = null
         localDiscoveryActive = false
+        localDiscoveryButton?.text = "FIND LOCAL WEB SERVICES"
         if (peersReceiverRegistered) {
             try { unregisterReceiver(peersUpdatedReceiver) } catch (_: IllegalArgumentException) { }
             peersReceiverRegistered = false
