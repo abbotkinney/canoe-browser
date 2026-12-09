@@ -98,7 +98,7 @@ Reference contract: [VENICE_LOCAL_CATALOG_V1.md](VENICE_LOCAL_CATALOG_V1.md). Ex
 
 ## L4 — Multi-publisher local directory
 
-**Implemented in the Android browser flow:** when discovery finds more than one Venice-aware publisher, the service picker offers **OPEN ALL N VENICE CATALOGUES**. Canoe fetches each publisher independently on a background thread, merges valid entries into one native list, namespaces item IDs with the publisher host, and reports publishers that could not be reached. Individual publisher catalogues remain independently selectable. There is no central index, account, or internet dependency.
+**Implemented in the Android browser flow:** when discovery finds more than one Venice-aware publisher, the service picker offers **OPEN ALL N VENICE CATALOGUES**. Canoe fetches each publisher independently on a background thread, merges valid entries into one native list, namespaces item IDs with the publisher host, caps aggregation at 12 publishers and 500 displayed entries, and reports publishers that could not be reached. Individual publisher catalogues remain independently selectable. There is no central index, account, or internet dependency.
 
 **Trust boundary:** each publisher remains an unverified LAN source. A failed publisher does not prevent other catalogues from loading. The aggregate view does not imply that publishers endorse one another, and entries are not auto-opened or auto-downloaded.
 
