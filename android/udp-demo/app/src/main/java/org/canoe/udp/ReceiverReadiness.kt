@@ -71,7 +71,10 @@ object ReceiverReadiness {
                             val record = try { decodePayload(decoded.payload) } catch (_: Exception) { continue }
                             if (record.first == nodeId) continue
                             val address = packet.address.hostAddress ?: continue
-                            peers[address] = Seen(record.third, record.second, now)
+                            val previous = peers.put(address, Seen(record.third, record.second, now))
+                            if (previous == null || previous.ready != record.second || previous.name != record.third) {
+                                notifyChanged()
+                            }
                             publish(now)
                         } catch (_: java.net.SocketTimeoutException) {
                             publish(now)
