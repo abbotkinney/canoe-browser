@@ -20,13 +20,23 @@ object OfflinePageTransfer {
     const val MAX_ARCHIVE_BYTES = 20 * 1024 * 1024
     private const val CHUNK_BYTES = 1000
     private const val MAX_RETRIES = 5
-    private const val TIMEOUT_MS = 1200
+    internal const val TIMEOUT_MS = 1200
+    internal const val RECEIVER_IDLE_TIMEOUT_MS = 15_000
+    internal const val FINAL_ACK_GRACE_MS = 3_000
     private const val OFFER = 0x71
     private const val CHUNK = 0x72
     private const val FINISH = 0x73
     private const val ACK = 0x74
     private const val PREFIX_BYTES = 20
     private const val MAX_PACKET = 1200
+
+    internal enum class ChunkDisposition { ACCEPT, DUPLICATE, OUT_OF_ORDER }
+
+    internal fun classifyChunk(sequence: Int, nextChunk: Int): ChunkDisposition = when {
+        sequence == nextChunk -> ChunkDisposition.ACCEPT
+        sequence < nextChunk -> ChunkDisposition.DUPLICATE
+        else -> ChunkDisposition.OUT_OF_ORDER
+    }
 
     data class Page(val title: String, val url: String, val archive: File)
 
@@ -121,6 +131,33 @@ object OfflinePageTransfer {
         }
     }
 
+    private fun acknowledgeDuplicateFinish(
+        socket: DatagramSocket, address: InetAddress, port: Int, id: UUID, finalSequence: Int
+    ) {
+        val deadline = System.currentTimeMillis() + FINAL_ACK_GRACE_MS
+        while (!socket.isClosed) {
+            val remaining = deadline - System.currentTimeMillis()
+            if (remaining <= 0) return
+            socket.soTimeout = remaining.coerceAtMost(Int.MAX_VALUE.toLong()).toInt()
+            try {
+                val buffer = ByteArray(MAX_PACKET)
+                val packet = DatagramPacket(buffer, buffer.size)
+                socket.receive(packet)
+                if (packet.address != address || packet.port != port) continue
+                val decoded = try {
+                    VcfFrame.decode(packet.data.copyOfRange(packet.offset, packet.offset + packet.length))
+                } catch (_: Exception) { continue }
+                if (decoded.kind != FINISH || decoded.source != 1 || decoded.destination != 2) continue
+                val message = try { parse(decoded.payload) } catch (_: Exception) { continue }
+                if (message.id == id && message.sequence == finalSequence) {
+                    sendAck(socket, address, port, id, finalSequence)
+                }
+            } catch (_: java.net.SocketTimeoutException) {
+                return
+            }
+        }
+    }
+
     /** Waits for one complete incoming page. Call on a worker thread, not the UI thread. */
     fun receiveOne(outputDir: File, progress: (String) -> Unit): Page {
         outputDir.mkdirs()
@@ -177,6 +214,7 @@ object OfflinePageTransfer {
                                 transferId = msg.id
                                 sender = packet.address
                                 senderPort = packet.port
+                                socket.soTimeout = RECEIVER_IDLE_TIMEOUT_MS
                                 temp = File(outputDir, ".${msg.id}.part")
                                 output = temp!!.outputStream()
                                 sendAck(socket, sender!!, senderPort, msg.id, -1)
@@ -188,13 +226,18 @@ object OfflinePageTransfer {
                         }
                         CHUNK -> {
                             if (msg.id != transferId || packet.address != sender || packet.port != senderPort) continue
-                            if (msg.sequence == nextChunk && msg.body.isNotEmpty() && msg.body.size <= CHUNK_BYTES &&
-                                receivedBytes + msg.body.size <= expectedBytes) {
-                                output!!.write(msg.body)
-                                receivedBytes += msg.body.size
-                                nextChunk++
+                            when (classifyChunk(msg.sequence, nextChunk)) {
+                                ChunkDisposition.ACCEPT -> {
+                                    if (msg.body.isEmpty() || msg.body.size > CHUNK_BYTES ||
+                                        receivedBytes + msg.body.size > expectedBytes) continue
+                                    output!!.write(msg.body)
+                                    receivedBytes += msg.body.size
+                                    nextChunk++
+                                    sendAck(socket, sender!!, senderPort, msg.id, msg.sequence)
+                                }
+                                ChunkDisposition.DUPLICATE -> sendAck(socket, sender!!, senderPort, msg.id, msg.sequence)
+                                ChunkDisposition.OUT_OF_ORDER -> Unit // Sender retries the missing sequence.
                             }
-                            if (msg.sequence < nextChunk) sendAck(socket, sender!!, senderPort, msg.id, msg.sequence)
                             progress("Receiving page: ${receivedBytes * 100 / expectedBytes}%")
                         }
                         FINISH -> {
@@ -213,7 +256,10 @@ object OfflinePageTransfer {
                             val encodedTitle = Base64.encodeToString(title.toByteArray(Charsets.UTF_8), Base64.NO_WRAP)
                             val encodedUrl = Base64.encodeToString(url.toByteArray(Charsets.UTF_8), Base64.NO_WRAP)
                             File(outputDir, "$localId.meta").writeText("$encodedTitle\n$encodedUrl\n")
+                            // Keep the socket alive briefly after commit. If the final ACK is lost,
+                            // acknowledge a retransmitted FINISH so sender and receiver converge.
                             sendAck(socket, sender!!, senderPort, msg.id, expectedChunks)
+                            acknowledgeDuplicateFinish(socket, sender!!, senderPort, msg.id, expectedChunks)
                             progress("Received and verified: $title")
                             return Page(title, url, archive)
                         }
