@@ -90,11 +90,12 @@ class BrowserActivity : Activity() {
             setPadding(4, 2, 4, 6)
         }
         root.addView(peersView)
-        localDiscoveryButton = Button(this).apply {
+        val discoveryButton = Button(this).apply {
             text = "FIND LOCAL WEB SERVICES"
             setOnClickListener { toggleLocalServiceDiscovery(this) }
         }
-        root.addView(localDiscoveryButton)
+        localDiscoveryButton = discoveryButton
+        root.addView(discoveryButton)
         localServicesView = TextView(this).apply {
             textSize = 11f
             text = "Local services: discovery not started"
