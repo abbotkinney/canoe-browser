@@ -71,3 +71,8 @@ The Android demo records elapsed realtime milliseconds. ACK RTT is calculated fr
 - **Previously user-confirmed:** cross-device offline-page transfer and opening the received saved page offline.
 - **Implementation status:** receiver readiness is now implemented as a separate plaintext VCF-framed UDP beacon on port 39016. CI and two-phone physical validation are pending for this new feature.
 - Packet-loss behavior and operation across Wi-Fi networks that block client broadcasts remain unverified.
+
+
+## Native local web-service discovery (L1)
+
+The Canoe Browser screen now includes **FIND LOCAL WEB SERVICES** / **STOP LOCAL SERVICE DISCOVERY**. This uses Android `NsdManager` to browse the explicitly supported DNS-SD service types `_http._tcp.` and `_https._tcp.` on the current LAN. It resolves service instances one at a time, keeps at most 32 results, bounds TXT metadata, and shows resolving/available/unavailable states. Tap the service list to open a resolved local HTTP(S) endpoint in the existing WebView renderer. Discovery stops when the browser Activity leaves the foreground and releases its Wi-Fi multicast lock. This is service advertisement discovery, not a network scan, and it does not authenticate services or transfer content. It is separate from existing UDP Canoe peer beacons on port 39014 and VCF page transfer on port 39015. Android build/CI and two-phone LAN validation are pending for this implementation.
