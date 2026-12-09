@@ -71,3 +71,10 @@ The Android demo records elapsed realtime milliseconds. ACK RTT is calculated fr
 - **Previously user-confirmed:** cross-device offline-page transfer and opening the received saved page offline.
 - **Implementation status:** receiver readiness is now implemented as a separate plaintext VCF-framed UDP beacon on port 39016. CI and two-phone physical validation are pending for this new feature.
 - Packet-loss behavior and operation across Wi-Fi networks that block client broadcasts remain unverified.
+
+
+## L2 — Venice.local home directory
+
+**Implemented in the Android browser shell:** HOME now opens an on-device Venice.local directory without making a network request. It exposes native actions for local HTTP/HTTPS discovery, saved/offline pages, receiving a page, and sharing a saved page. The directory is a local fallback and does not assume that a router, DNS server, gateway, or WAN connection exists.
+
+**Not yet implemented:** a shared/hosted community catalogue, music index, profiles, service metadata aggregation, or a standardized catalogue feed. Those belong to a later layer and must remain optional. The directory currently routes to existing Canoe flows rather than pretending those future services already exist.
