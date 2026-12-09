@@ -4,7 +4,7 @@ A minimal native Android proof-of-concept for plaintext VCF-framed UDP on a shar
 
 ## Canoe web browser
 
-The app also includes an initial browser screen backed by Android System WebView. Open the app and tap **OPEN CANOE WEB BROWSER**, then enter a website or search term. It supports ordinary HTTP/HTTPS navigation, back, forward, reload, and a simple home page. It uses the phone's normal internet connection; it does not route web traffic through VCF/UDP, and it is not yet a full custom browser engine. File/content URLs and non-HTTP(S) schemes are blocked. Downloads, extensions, tabs, and a full offline web archive are not implemented.
+The app includes a browser screen backed by Android System WebView. Open the app and tap **OPEN CANOE WEB BROWSER**, then enter a website or search term. It supports ordinary HTTP/HTTPS navigation, back, forward, reload, and a simple home page. It uses the phone's normal internet connection; it does not route web traffic through VCF/UDP, and it is not a full custom browser engine. Tap **SAVE OFFLINE** on an open HTTP/HTTPS page to create an app-private MHTML archive, then use **SAVED PAGES** to reopen it offline with JavaScript disabled. **SHARE SAVED PAGE POINTER** shares a `canoe://offline/<id>` reverse pointer and source URL as plain text. The pointer currently resolves only on the device that owns the archive; transferring the archive and resolving pointers across VCF peers is a separate, not-yet-implemented step. Downloads, extensions, and tabs are not implemented.
 
 ## What it does
 
