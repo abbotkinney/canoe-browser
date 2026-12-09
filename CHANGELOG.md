@@ -22,4 +22,4 @@ Compatibility-affecting changes are recorded with the frozen baseline hash they 
 - **Fallback:** Manual LAN-IP entry remains available when broadcast discovery is unavailable or blocked by the access point.
 - **Security:** Discovery metadata and page transfer remain plaintext and unauthenticated, per the V1 direction.
 - **Frozen previous baseline:** `eab0b5778ce40c2167c72c7380b041b2982439aa`
-- **Validation:** CI build and unit tests are required. Physical discovery/peer-selection testing on two phones remains outstanding; the previous manual-IP transfer and WAN-disconnected offline-read test were user-confirmed on the prior build.
+- **Validation:** CI build and unit tests passed for commit `957aef983425aaf875f0fdc13b5f9d4b47328878` (Actions run [48392623049](https://github.com/abbotkinney/canoe-browser/actions/runs/48392623049)). The user has now physically confirmed nearby discovery and discovered-recipient selection on two Android phones. Earlier manual-IP transfer and offline reading were also user-confirmed. Packet-loss behavior remains untested.
