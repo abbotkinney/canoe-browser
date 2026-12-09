@@ -125,7 +125,7 @@ object ReceiverReadiness {
     private fun encodePayload(id: Long, isReady: Boolean, name: String): ByteArray {
         val nameBytes = name.toByteArray(Charsets.UTF_8).let { if (it.size <= 32) it else it.copyOf(32) }
         return ByteBuffer.allocate(11 + nameBytes.size).order(ByteOrder.BIG_ENDIAN)
-            .put(MAGIC_VERSION.toByte()).putLong(id).put(if (isReady) 1 else 0)
+            .put(MAGIC_VERSION.toByte()).putLong(id).put((if (isReady) 1 else 0).toByte())
             .putShort(nameBytes.size.toShort()).put(nameBytes).array()
     }
     private fun decodePayload(payload: ByteArray): Triple<Long, Boolean, String> {
