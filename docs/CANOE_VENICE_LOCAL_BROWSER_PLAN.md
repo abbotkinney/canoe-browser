@@ -78,3 +78,12 @@ The Android demo records elapsed realtime milliseconds. ACK RTT is calculated fr
 **Implemented in the Android browser shell:** HOME now opens an on-device Venice.local directory without making a network request. It exposes native actions for local HTTP/HTTPS discovery, saved/offline pages, receiving a page, and sharing a saved page. The directory is a local fallback and does not assume that a router, DNS server, gateway, or WAN connection exists.
 
 **Not yet implemented:** a shared/hosted community catalogue, music index, profiles, service metadata aggregation, or a standardized catalogue feed. Those belong to a later layer and must remain optional. The directory currently routes to existing Canoe flows rather than pretending those future services already exist.
+
+
+## L3 — Community catalogue contract
+
+**Implemented:** defined the Venice.local Catalogue v1 JSON contract and a sample feed. Canoe's discovered-service picker now recognizes DNS-SD TXT metadata `venice=1` plus `catalog=/path`, labels the service as a Venice catalogue, and opens that advertised same-host path. The path is constrained to a single-rooted relative path; URL schemes and hostnames are never accepted from the TXT record. IPv6 zone separators are percent-escaped when forming the URL.
+
+**Not yet implemented:** fetching/parsing the JSON into native catalogue cards, a publisher/admin tool, a hosted community server, catalogue refresh/cache, and a music index or media streaming. The current user-visible action opens the catalogue endpoint in the browser. No central server is assumed; multiple local publishers can coexist.
+
+Reference contract: [VENICE_LOCAL_CATALOG_V1.md](VENICE_LOCAL_CATALOG_V1.md). Example: [examples/venice-catalog/index.json](../examples/venice-catalog/index.json).
