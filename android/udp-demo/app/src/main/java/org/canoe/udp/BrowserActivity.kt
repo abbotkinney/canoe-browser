@@ -313,7 +313,8 @@ class BrowserActivity : Activity() {
         }
         localServicesView.text = "LOCAL WEB SERVICES (tap to open):\n" + services.joinToString("\n") { service ->
             val endpoint = if (service.host.isBlank()) "resolving…" else "${service.host}:${service.port}"
-            "• ${service.instanceName} — ${service.availability} — $endpoint"
+            val marker = if (service.txt["venice"] == "1" && !service.txt["catalog"].isNullOrBlank()) " • VENICE CATALOG" else ""
+            "• ${service.instanceName} — ${service.availability} — $endpoint$marker"
         }
         val available = services.filter {
             it.availability == LocalServiceDiscovery.Availability.AVAILABLE && it.host.isNotBlank() && it.port in 1..65535
@@ -324,8 +325,15 @@ class BrowserActivity : Activity() {
                     .setItems(available.map { "${it.instanceName}  •  ${it.host}:${it.port}" }.toTypedArray()) { _, which ->
                         val service = available[which]
                         val scheme = if (service.serviceType.startsWith("_https")) "https" else "http"
-                        val host = if (service.host.contains(":")) "[${service.host}]" else service.host
-                        navigate("$scheme://$host:${service.port}/")
+                        val host = if (service.host.contains(":")) "[${service.host.replace("%", "%25")}]" else service.host
+                        val advertisedPath = service.txt["catalog"]
+                        val path = if (service.txt["venice"] == "1" &&
+                            !advertisedPath.isNullOrBlank() &&
+                            advertisedPath.startsWith("/") &&
+                            !advertisedPath.startsWith("//") &&
+                            !advertisedPath.contains("\\") &&
+                            !advertisedPath.contains("..")) advertisedPath else "/"
+                        navigate("$scheme://$host:${service.port}$path")
                     }.setNegativeButton("CLOSE", null).show()
             }
         } else localServicesView.setOnClickListener(null)
