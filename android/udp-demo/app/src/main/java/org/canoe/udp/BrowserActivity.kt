@@ -32,6 +32,10 @@ class BrowserActivity : Activity() {
     private lateinit var status: TextView
     private lateinit var peersView: TextView
     private var peersReceiverRegistered = false
+    private var readinessReceiverRegistered = false
+    private val readinessUpdatedReceiver = object : BroadcastReceiver() {
+        override fun onReceive(context: Context?, intent: Intent?) { renderNearbyPeers() }
+    }
     private val peersUpdatedReceiver = object : BroadcastReceiver() {
         override fun onReceive(context: Context?, intent: Intent?) { renderNearbyPeers() }
     }
@@ -229,7 +233,8 @@ class BrowserActivity : Activity() {
             "Nearby peers: none yet • tap FIND on both phones and use the same broadcast-capable Wi-Fi"
         } else {
             "NEARBY (${online.size} online):\n" + online.joinToString("\n") {
-                "• ${it.name} — ${it.address}"
+                val ready = ReceiverReadiness.isReady(it.address)
+                "• ${it.name} — ${it.address} — ${if (ready) "READY TO RECEIVE" else "ONLINE"}"
             }
         }
     }
@@ -273,12 +278,16 @@ class BrowserActivity : Activity() {
                 .setNegativeButton("CANCEL", null).show()
             return
         }
-        val labels = online.map { "${it.name}  •  ${it.address}  •  ONLINE" }.toTypedArray()
+        val ordered = online.sortedByDescending { ReceiverReadiness.isReady(it.address) }
+        val labels = ordered.map { peer ->
+            val state = if (ReceiverReadiness.isReady(peer.address)) "READY TO RECEIVE" else "ONLINE — not receiving yet"
+            "${peer.name}  •  ${peer.address}  •  $state"
+        }.toTypedArray()
         AlertDialog.Builder(this).setTitle("Choose nearby Canoe peer")
             .setItems(labels) { _, which ->
                 // The beacon dataPort is the benchmark listener (39013); page transfer
                 // intentionally uses its separate fixed UDP port (39015).
-                sendPageTo(page, online[which].address)
+                sendPageTo(page, ordered[which].address)
             }
             .setNeutralButton("MANUAL IP") { _, _ -> showManualDestination(page) }
             .setNegativeButton("CANCEL", null).show()
@@ -294,7 +303,16 @@ class BrowserActivity : Activity() {
     }
 
     private fun receivePage() {
-        status.text = "Starting receiver on UDP ${OfflinePageTransfer.PORT}…"
+        if (!ReceiverReadiness.isRunning()) {
+            status.text = "Nearby status service is not running yet. Keep Canoe Browser open and retry."
+            return
+        }
+        if (!ReceiverReadiness.setReady(true)) {
+            status.text = "Receiver status could not be announced. Check Wi-Fi and retry."
+            return
+        }
+        renderNearbyPeers()
+        status.text = "READY TO RECEIVE • announcing readiness to nearby Canoe peers…"
         Thread({
             try {
                 val received = OfflinePageTransfer.receiveOne(offlineDir) {
@@ -307,6 +325,9 @@ class BrowserActivity : Activity() {
                 }
             } catch (e: Exception) {
                 runOnUiThread { status.text = "Receive stopped: ${e.message}" }
+            } finally {
+                ReceiverReadiness.setReady(false)
+                runOnUiThread { renderNearbyPeers() }
             }
         }, "canoe-page-receive").start()
     }
@@ -330,6 +351,7 @@ class BrowserActivity : Activity() {
 
     override fun onStart() {
         super.onStart()
+        ReceiverReadiness.start(this, PeerDirectory.stableNodeId(this), (Build.MODEL ?: "Canoe").take(32))
         val filter = IntentFilter(CanoeTransportService.ACTION_PEERS_UPDATED)
         if (Build.VERSION.SDK_INT >= 33) {
             registerReceiver(peersUpdatedReceiver, filter, Context.RECEIVER_NOT_EXPORTED)
@@ -338,10 +360,17 @@ class BrowserActivity : Activity() {
             registerReceiver(peersUpdatedReceiver, filter)
         }
         peersReceiverRegistered = true
+        registerReceiver(readinessUpdatedReceiver, IntentFilter(ReceiverReadiness.ACTION_UPDATED), Context.RECEIVER_NOT_EXPORTED)
+        readinessReceiverRegistered = true
         renderNearbyPeers()
     }
 
     override fun onStop() {
+        if (readinessReceiverRegistered) {
+            try { unregisterReceiver(readinessUpdatedReceiver) } catch (_: IllegalArgumentException) { }
+            readinessReceiverRegistered = false
+        }
+        ReceiverReadiness.stop()
         if (peersReceiverRegistered) {
             try { unregisterReceiver(peersUpdatedReceiver) } catch (_: IllegalArgumentException) { }
             peersReceiverRegistered = false
