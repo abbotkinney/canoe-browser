@@ -3,6 +3,10 @@ package org.canoe.udp
 import android.app.Activity
 import android.app.AlertDialog
 import android.content.Intent
+import android.content.BroadcastReceiver
+import android.content.Context
+import android.content.IntentFilter
+import android.os.Build
 import android.net.Uri
 import android.os.Bundle
 import android.util.Base64
@@ -26,6 +30,11 @@ class BrowserActivity : Activity() {
     private lateinit var address: EditText
     private lateinit var web: WebView
     private lateinit var status: TextView
+    private lateinit var peersView: TextView
+    private var peersReceiverRegistered = false
+    private val peersUpdatedReceiver = object : BroadcastReceiver() {
+        override fun onReceive(context: Context?, intent: Intent?) { renderNearbyPeers() }
+    }
     private lateinit var offlineDir: File
     private var offlineMode = false
 
@@ -63,6 +72,16 @@ class BrowserActivity : Activity() {
         transfer.addView(Button(this).apply { text = "RECEIVE PAGE"; setOnClickListener { receivePage() } },
             LinearParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
         root.addView(transfer)
+        root.addView(Button(this).apply {
+            text = "FIND NEARBY CANOE PEERS"
+            setOnClickListener { startPeerDiscovery() }
+        })
+        peersView = TextView(this).apply {
+            textSize = 11f
+            text = "Nearby peers: discovery not started"
+            setPadding(4, 2, 4, 6)
+        }
+        root.addView(peersView)
         root.addView(Button(this).apply { text = "SHARE SAVED PAGE POINTER"; setOnClickListener { sharePointer() } })
         status = TextView(this).apply { textSize = 11f; text = "Ready • Android System WebView" }
         root.addView(status)
@@ -191,35 +210,86 @@ class BrowserActivity : Activity() {
         }
     }
 
+    private fun startPeerDiscovery() {
+        val intent = Intent(this, CanoeTransportService::class.java)
+            .setAction(CanoeTransportService.ACTION_START)
+            .putExtra(CanoeTransportService.EXTRA_PORT, UdpTransport.DEFAULT_PORT)
+        if (Build.VERSION.SDK_INT >= 26) startForegroundService(intent) else startService(intent)
+        status.text = "Nearby discovery started • waiting for Canoe beacons on UDP 39014…"
+        renderNearbyPeers()
+    }
+
+    private fun renderNearbyPeers() {
+        if (!::peersView.isInitialized) return
+        val now = System.currentTimeMillis()
+        val online = PeerDirectory.load(this)
+            .filter { now - it.lastSeenMs <= 15000L && it.address.isNotBlank() }
+            .sortedBy { it.name.lowercase() }
+        peersView.text = if (online.isEmpty()) {
+            "Nearby peers: none yet • tap FIND on both phones and use the same broadcast-capable Wi-Fi"
+        } else {
+            "NEARBY (${online.size} online):\n" + online.joinToString("\n") {
+                "• ${it.name} — ${it.address}"
+            }
+        }
+    }
+
+    private fun sendPageTo(page: SavedPage, target: String) {
+        if (target.isBlank()) { status.text = "No destination address."; return }
+        Thread({
+            try {
+                OfflinePageTransfer.send(target, page = OfflinePageTransfer.Page(page.title, page.url, page.file)) {
+                    runOnUiThread { status.text = it }
+                }
+            } catch (e: Exception) {
+                runOnUiThread { status.text = "Page transfer failed: ${e.message}" }
+            }
+        }, "canoe-page-send").start()
+        status.text = "Starting page transfer to $target:${OfflinePageTransfer.PORT}…"
+    }
+
+    private fun showManualDestination(page: SavedPage) {
+        val host = EditText(this).apply {
+            hint = "Receiver phone LAN IP"
+            setSingleLine(true)
+            inputType = android.text.InputType.TYPE_CLASS_TEXT or android.text.InputType.TYPE_TEXT_VARIATION_URI
+        }
+        AlertDialog.Builder(this).setTitle("Manual destination")
+            .setMessage("The receiver must have RECEIVE PAGE active. Page transfer uses UDP ${OfflinePageTransfer.PORT}.")
+            .setView(host)
+            .setPositiveButton("SEND") { _, _ -> sendPageTo(page, host.text.toString().trim()) }
+            .setNegativeButton("CANCEL", null).show()
+    }
+
+    private fun choosePageDestination(page: SavedPage) {
+        val now = System.currentTimeMillis()
+        val online = PeerDirectory.load(this)
+            .filter { now - it.lastSeenMs <= 15000L && it.address.isNotBlank() }
+            .sortedBy { it.name.lowercase() }
+        if (online.isEmpty()) {
+            AlertDialog.Builder(this).setTitle("No nearby Canoe peers")
+                .setMessage("Tap FIND NEARBY CANOE PEERS on both phones and wait for discovery, or enter an IP manually.")
+                .setPositiveButton("ENTER IP") { _, _ -> showManualDestination(page) }
+                .setNegativeButton("CANCEL", null).show()
+            return
+        }
+        val labels = online.map { "${it.name}  •  ${it.address}  •  ONLINE" }.toTypedArray()
+        AlertDialog.Builder(this).setTitle("Choose nearby Canoe peer")
+            .setItems(labels) { _, which ->
+                // The beacon dataPort is the benchmark listener (39013); page transfer
+                // intentionally uses its separate fixed UDP port (39015).
+                sendPageTo(page, online[which].address)
+            }
+            .setNeutralButton("MANUAL IP") { _, _ -> showManualDestination(page) }
+            .setNegativeButton("CANCEL", null).show()
+    }
+
     private fun showSendPage() {
         val pages = savedPages()
         if (pages.isEmpty()) { status.text = "Save a page offline before sending it."; return }
         AlertDialog.Builder(this).setTitle("Choose page to send")
             .setItems(pages.map { it.title }.toTypedArray()) { _, which ->
-                val page = pages[which]
-                val host = EditText(this).apply {
-                    hint = "Receiver phone LAN IP"
-                    setSingleLine(true)
-                    inputType = android.text.InputType.TYPE_CLASS_TEXT or android.text.InputType.TYPE_TEXT_VARIATION_URI
-                }
-                AlertDialog.Builder(this).setTitle("Send to Canoe peer")
-                    .setMessage("The other phone must have Canoe Browser open with RECEIVE PAGE active on the same reachable Wi-Fi LAN.")
-                    .setView(host)
-                    .setPositiveButton("SEND") { _, _ ->
-                        val target = host.text.toString().trim()
-                        if (target.isBlank()) { status.text = "Enter the receiver's LAN IP."; return@setPositiveButton }
-                        Thread({
-                            try {
-                                OfflinePageTransfer.send(target, page = OfflinePageTransfer.Page(page.title, page.url, page.file)) {
-                                    runOnUiThread { status.text = it }
-                                }
-                            } catch (e: Exception) {
-                                runOnUiThread { status.text = "Page transfer failed: ${e.message}" }
-                            }
-                        }, "canoe-page-send").start()
-                        status.text = "Starting page transfer to $target…"
-                    }
-                    .setNegativeButton("CANCEL", null).show()
+                choosePageDestination(pages[which])
             }.setNegativeButton("CLOSE", null).show()
     }
 
@@ -256,6 +326,27 @@ class BrowserActivity : Activity() {
                 startActivity(Intent.createChooser(send, "Share Canoe reverse pointer"))
                 status.text = "Pointer shared. It resolves on the device holding this archive; use SEND PAGE / RECEIVE PAGE to copy the archive to another device."
             }.setNegativeButton("CLOSE", null).show()
+    }
+
+    override fun onStart() {
+        super.onStart()
+        val filter = IntentFilter(CanoeTransportService.ACTION_PEERS_UPDATED)
+        if (Build.VERSION.SDK_INT >= 33) {
+            registerReceiver(peersUpdatedReceiver, filter, Context.RECEIVER_NOT_EXPORTED)
+        } else {
+            @Suppress("DEPRECATION")
+            registerReceiver(peersUpdatedReceiver, filter)
+        }
+        peersReceiverRegistered = true
+        renderNearbyPeers()
+    }
+
+    override fun onStop() {
+        if (peersReceiverRegistered) {
+            try { unregisterReceiver(peersUpdatedReceiver) } catch (_: IllegalArgumentException) { }
+            peersReceiverRegistered = false
+        }
+        super.onStop()
     }
 
     override fun onBackPressed() {
