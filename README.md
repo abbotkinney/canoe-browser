@@ -116,3 +116,15 @@ A standard-library Python 3 benchmark adapter is available at [prototype/udp-vcf
 ## Native Android UDP proof
 
 A minimal Android app scaffold for plaintext VCF-over-UDP is now in [android/udp-demo](android/udp-demo/README.md). It provides a manual-IP LAN sender/listener, experimental DATA/ACK frames, and local TX/RX/ACK CSV telemetry. The app is source-only until the Android CI build and two-physical-device test pass; it is not yet a published/installable APK. The first test requires both phones to remain on the same Wi-Fi LAN while the WAN/internet connection is disconnected.
+
+
+## Canoe as the native browser for Venice.local
+
+The product direction is for Canoe to be the native browser and resource navigator for the local Venice network. Chrome is optional and is not the local-network control plane. Canoe should provide a useful local home screen, discover explicitly advertised services using mDNS/DNS-SD, and navigate local resources while the Wi-Fi LAN has no internet connection.
+
+Keep three systems separate:
+- browser rendering and navigation;
+- local service discovery (Android NSD/mDNS-DNS-SD);
+- native VCF resource exchange over its own transport.
+
+The current Android renderer is Android System WebView; the app does not launch the Chrome browser app. The NSD discovery adapter, local-service catalogue UI, and venice.local landing service are not implemented yet. See [the Venice.local browser architecture plan](docs/CANOE_VENICE_LOCAL_BROWSER_PLAN.md) and [ARCHITECTURE.md](ARCHITECTURE.md).
