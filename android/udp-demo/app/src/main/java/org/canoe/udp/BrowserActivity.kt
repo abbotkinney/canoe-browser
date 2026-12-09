@@ -66,7 +66,7 @@ class BrowserActivity : Activity() {
         nav.addView(Button(this).apply { text = "BACK"; setOnClickListener { if (web.canGoBack()) web.goBack() } })
         nav.addView(Button(this).apply { text = "FORWARD"; setOnClickListener { if (web.canGoForward()) web.goForward() } })
         nav.addView(Button(this).apply { text = "RELOAD"; setOnClickListener { web.reload() } })
-        nav.addView(Button(this).apply { text = "HOME"; setOnClickListener { navigate("https://example.com") } })
+        nav.addView(Button(this).apply { text = "HOME"; setOnClickListener { showVeniceHome() } })
         root.addView(nav)
         val offline = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
         offline.addView(Button(this).apply { text = "SAVE OFFLINE"; setOnClickListener { saveOffline() } },
@@ -116,11 +116,20 @@ class BrowserActivity : Activity() {
         web.webViewClient = object : WebViewClient() {
             override fun shouldOverrideUrlLoading(view: WebView, request: WebResourceRequest): Boolean {
                 val s = request.url.scheme?.lowercase()
+                if (s == "canoe" && request.url.host == "action") {
+                    handleHomeAction(request.url.lastPathSegment ?: "")
+                    return true
+                }
                 return s != "http" && s != "https" && s != "file"
             }
             @Suppress("DEPRECATION")
             override fun shouldOverrideUrlLoading(view: WebView, url: String): Boolean {
-                val s = Uri.parse(url).scheme?.lowercase()
+                val uri = Uri.parse(url)
+                val s = uri.scheme?.lowercase()
+                if (s == "canoe" && uri.host == "action") {
+                    handleHomeAction(uri.lastPathSegment ?: "")
+                    return true
+                }
                 return s != "http" && s != "https" && s != "file"
             }
             override fun onPageStarted(view: WebView, url: String, favicon: android.graphics.Bitmap?) {
@@ -147,6 +156,49 @@ class BrowserActivity : Activity() {
         val pointedPage = pointerId?.let { findSavedPage(it) }
         if (pointedPage != null) openOffline(pointedPage)
         else navigate(intent.getStringExtra("url") ?: "https://example.com")
+    }
+
+
+    /** Render the Venice.local directory entirely on-device; no gateway or WAN is required. */
+    private fun showVeniceHome() {
+        offlineMode = false
+        web.settings.allowFileAccess = false
+        web.settings.javaScriptEnabled = false
+        address.setText("venice.local")
+        status.text = "VENICE.LOCAL • local directory"
+        val html = """
+            <!doctype html><html><head><meta name="viewport" content="width=device-width,initial-scale=1">
+            <style>
+            body{font-family:system-ui,sans-serif;background:#101827;color:#f4f7fb;margin:0;padding:22px}
+            .tag{color:#79d8d0;letter-spacing:.18em;font-size:12px;font-weight:700}
+            h1{font-size:34px;margin:8px 0}p{color:#b9c6d8;line-height:1.5}
+            .card{display:block;text-decoration:none;color:#f4f7fb;background:#1c2b40;border:1px solid #344760;border-radius:14px;padding:16px;margin:12px 0}
+            .card b{display:block;font-size:17px;margin-bottom:5px}.card span{color:#b9c6d8;font-size:13px}
+            .foot{font-size:12px;color:#91a2b8;margin-top:24px}
+            </style></head><body>
+            <div class="tag">CANOE • VENICE BEACH</div><h1>Venice.local</h1>
+            <p>Your local network, your local directory. Find people, pages, music and services hosted nearby — even when the internet is down.</p>
+            <a class="card" href="canoe://action/discover"><b>Find local websites</b><span>Discover services explicitly advertised on this Wi-Fi network.</span></a>
+            <a class="card" href="canoe://action/saved"><b>Offline library</b><span>Open pages saved on this device or received from another Canoe user.</span></a>
+            <a class="card" href="canoe://action/receive"><b>Receive a page</b><span>Make this device ready to receive a shared offline page.</span></a>
+            <a class="card" href="canoe://action/send"><b>Share a page</b><span>Send a saved page to a nearby Canoe peer.</span></a>
+            <p class="foot">Local-first • No account required • No internet required for this home screen</p>
+            </body></html>
+        """.trimIndent()
+        web.loadDataWithBaseURL("https://venice.local/", html, "text/html", "UTF-8", null)
+    }
+
+    private fun handleHomeAction(action: String) {
+        when (action) {
+            "discover" -> {
+                if (!localDiscoveryActive) localDiscoveryButton?.let { toggleLocalServiceDiscovery(it) }
+                status.text = "Searching for advertised local HTTP/HTTPS services…"
+            }
+            "saved" -> showSavedPages()
+            "receive" -> receivePage()
+            "send" -> showSendPage()
+            else -> status.text = "Unknown Venice.local action."
+        }
     }
 
     private fun navigate(raw: String) {
