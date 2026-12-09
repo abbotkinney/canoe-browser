@@ -71,7 +71,7 @@ object OfflinePageTransfer {
         val digest = MessageDigest.getInstance("SHA-256").digest(archiveBytes)
         val title = page.title.toByteArray(Charsets.UTF_8)
         val url = page.url.toByteArray(Charsets.UTF_8)
-        require(title.size <= 4096 && url.size <= 4096) { "Page metadata is too long" }
+        require(title.size <= 4096 && url.size <= 4096 && title.size + url.size <= 900) { "Page metadata is too long for a single UDP offer" }
         val offerBody = ByteArrayOutputStream().also { stream ->
             DataOutputStream(stream).use {
                 it.writeLong(archiveBytes.size.toLong())
@@ -153,7 +153,13 @@ object OfflinePageTransfer {
                     val msg = try { parse(decoded.payload) } catch (_: Exception) { continue }
                     when (decoded.kind) {
                         OFFER -> {
-                            if (transferId != null || msg.sequence != -1) continue
+                            if (msg.sequence != -1) continue
+                            if (transferId != null) {
+                                if (msg.id == transferId && packet.address == sender && packet.port == senderPort) {
+                                    sendAck(socket, sender!!, senderPort, msg.id, -1)
+                                }
+                                continue
+                            }
                             try {
                                 val input = java.io.DataInputStream(msg.body.inputStream())
                                 expectedBytes = input.readLong()
@@ -162,7 +168,7 @@ object OfflinePageTransfer {
                                 val urlLength = input.readUnsignedShort()
                                 expectedHash = ByteArray(32).also { input.readFully(it) }
                                 require(expectedBytes in 1..MAX_ARCHIVE_BYTES.toLong())
-                                require(chunkSize == CHUNK_BYTES && titleLength <= 4096 && urlLength <= 4096)
+                                require(chunkSize == CHUNK_BYTES && titleLength <= 4096 && urlLength <= 4096 && titleLength + urlLength <= 900)
                                 require(msg.body.size == 8 + 4 + 2 + 2 + 32 + titleLength + urlLength)
                                 title = ByteArray(titleLength).also { input.readFully(it) }.toString(Charsets.UTF_8)
                                 url = ByteArray(urlLength).also { input.readFully(it) }.toString(Charsets.UTF_8)
