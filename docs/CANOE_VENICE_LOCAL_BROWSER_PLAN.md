@@ -87,3 +87,10 @@ The Android demo records elapsed realtime milliseconds. ACK RTT is calculated fr
 **Not yet implemented:** fetching/parsing the JSON into native catalogue cards, a publisher/admin tool, a hosted community server, catalogue refresh/cache, and a music index or media streaming. The current user-visible action opens the catalogue endpoint in the browser. No central server is assumed; multiple local publishers can coexist.
 
 Reference contract: [VENICE_LOCAL_CATALOG_V1.md](VENICE_LOCAL_CATALOG_V1.md). Example: [examples/venice-catalog/index.json](../examples/venice-catalog/index.json).
+
+
+## L3 native catalogue reader
+
+**Implemented in Android:** when a user selects a discovered service advertising `venice=1` and a `catalog` path, Canoe fetches the JSON catalogue on a background thread and renders supported entries as native Android cards. It enforces the `venice.catalog.v1` schema, a 256 KiB response cap, a 200-item cap, bounded text fields, supported item types, and same-scheme/same-host/same-port URL validation. Redirects are disabled. Catalogue links open only HTTP(S) URLs that pass validation. The fetch is initiated only after the user selects the discovered publisher.
+
+**Still future work:** catalogue caching/refresh, publisher management UI, signed publisher identity, multi-catalogue aggregation, audio playback integration, and a deployed community host. Discovery remains unauthenticated and local HTTP is plaintext; show it as an unverified LAN publisher.
