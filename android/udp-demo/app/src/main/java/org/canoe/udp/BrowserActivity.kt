@@ -325,8 +325,8 @@ class BrowserActivity : Activity() {
         if (available.isNotEmpty()) {
             localServicesView.setOnClickListener {
                 val publishers = available.filter { it.txt["venice"] == "1" && !it.txt["catalog"].isNullOrBlank() }
-                val choices = available.map { "\${it.instanceName}  •  \${it.host}:\${it.port}" }.toMutableList()
-                if (publishers.size > 1) choices.add(0, "OPEN ALL \${publishers.size} VENICE CATALOGUES")
+                val choices = available.map { "${it.instanceName}  •  ${it.host}:${it.port}" }.toMutableList()
+                if (publishers.size > 1) choices.add(0, "OPEN ALL ${publishers.size} VENICE CATALOGUES")
                 AlertDialog.Builder(this).setTitle("Open local service")
                     .setItems(choices.toTypedArray()) { _, selected ->
                         if (publishers.size > 1 && selected == 0) {
@@ -335,11 +335,11 @@ class BrowserActivity : Activity() {
                             val index = if (publishers.size > 1) selected - 1 else selected
                             val service = available[index]
                             val scheme = if (service.serviceType.startsWith("_https")) "https" else "http"
-                            val host = if (service.host.contains(":")) "[\${service.host.replace("%", "%25")}]" else service.host
+                            val host = if (service.host.contains(":")) "[${service.host.replace("%", "%25")}]" else service.host
                             val path = service.txt["catalog"]?.takeIf {
                                 it.startsWith("/") && !it.startsWith("//") && !it.contains("\\") && !it.contains("..")
                             } ?: "/"
-                            val endpoint = "$scheme://$host:\${service.port}$path"
+                            val endpoint = "$scheme://$host:${service.port}$path"
                             if (service.txt["venice"] == "1" && !service.txt["catalog"].isNullOrBlank()) loadVeniceCatalogue(endpoint)
                             else navigate(endpoint)
                         }
@@ -367,27 +367,27 @@ class BrowserActivity : Activity() {
     private fun loadAllVeniceCatalogues(services: List<LocalServiceDiscovery.Service>) {
         val endpoints = services.mapNotNull { service ->
             val scheme = if (service.serviceType.startsWith("_https")) "https" else "http"
-            val host = if (service.host.contains(":")) "[\${service.host.replace("%", "%25")}]" else service.host
+            val host = if (service.host.contains(":")) "[${service.host.replace("%", "%25")}]" else service.host
             val path = service.txt["catalog"] ?: return@mapNotNull null
             if (!path.startsWith("/") || path.startsWith("//") || path.contains("\\") || path.contains("..")) return@mapNotNull null
-            "$scheme://$host:\${service.port}$path" to service.instanceName
+            "$scheme://$host:${service.port}$path" to service.instanceName
         }
         loadCatalogueEndpoints(endpoints)
     }
 
     private fun loadCatalogueEndpoints(endpoints: List<Pair<String, String>>) {
         if (endpoints.isEmpty()) { status.text = "No valid Venice catalogues found."; return }
-        status.text = "Loading \${endpoints.size} local catalogue(s)…"
+        status.text = "Loading ${endpoints.size} local catalogue(s)…"
         Thread({
             val merged = ArrayList<CatalogueItem>()
             val publisherNames = ArrayList<String>()
             endpoints.forEach { (endpoint, name) ->
                 try {
                     val feed = VeniceCatalogueClient.fetch(endpoint)
-                    publisherNames.add("$name (\${feed.publisherHost})")
+                    publisherNames.add("$name (${feed.publisherHost})")
                     feed.items.forEach { item ->
                         merged.add(CatalogueItem(
-                            id = "\${feed.publisherHost}:\${item.id}",
+                            id = "${feed.publisherHost}:${item.id}",
                             type = item.type,
                             title = item.title,
                             description = item.description,
@@ -400,8 +400,8 @@ class BrowserActivity : Activity() {
             }
             runOnUiThread {
                 if (isFinishing || isDestroyed) return@runOnUiThread
-                showNativeCatalogue("Venice.local • \${publisherNames.size} publishers", publisherNames.joinToString(" • "), merged)
-                status.text = "Combined catalogue • \${merged.size} entries from \${endpoints.size} publishers"
+                showNativeCatalogue("Venice.local • ${publisherNames.size} publishers", publisherNames.joinToString(" • "), merged)
+                status.text = "Combined catalogue • ${merged.size} entries from ${endpoints.size} publishers"
             }
         }, "canoe-catalogue-aggregate").start()
     }
