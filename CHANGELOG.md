@@ -25,9 +25,9 @@ Compatibility-affecting changes are recorded with the frozen baseline hash they 
 - **Validation:** CI build and unit tests passed for commit `957aef983425aaf875f0fdc13b5f9d4b47328878` (Actions run [48392623049](https://github.com/abbotkinney/canoe-browser/actions/runs/48392623049)). The user has now physically confirmed nearby discovery and discovered-recipient selection on two Android phones. Earlier manual-IP transfer and offline reading were also user-confirmed. Packet-loss behavior remains untested.
 
 
-## 2026-12-09 — Receiver-ready coordination confirmed
+## 2026-12-09 — Experimental receiver-readiness beacon
 
-- **User-reported physical validation:** on two Android phones, the receiver-ready flow works alongside nearby peer discovery and recipient selection.
-- The destination explicitly enters RECEIVE PAGE mode; the sender can see that the destination is ready before initiating the existing page transfer.
-- This is a UI/coordination milestone only. No change to the VCF frame header, beacon format, transfer message kinds, or UDP ports is recorded here.
-- Packet-loss behavior remains untested.
+- Adds experimental VCF kind `0x75` on UDP port `39016` to announce READY / NOT READY status independently of CNOD peer-presence beacons and the page-transfer listener.
+- Receiver sends a plaintext heartbeat while RECEIVE PAGE is active; nearby browsers display READY TO RECEIVE and sort ready peers first in the recipient chooser.
+- Existing CNOD v1 beacon format, 13-byte VCF header, page-transfer kinds `0x71`–`0x74`, and transfer port `39015` remain unchanged.
+- **Validation:** code change submitted; CI and two-phone physical verification are pending. This readiness feature must not be described as tested until that verification is complete.
