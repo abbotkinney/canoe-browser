@@ -57,6 +57,12 @@ class BrowserActivity : Activity() {
         offline.addView(Button(this).apply { text = "SAVED PAGES"; setOnClickListener { showSavedPages() } },
             LinearParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
         root.addView(offline)
+        val transfer = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
+        transfer.addView(Button(this).apply { text = "SEND PAGE"; setOnClickListener { showSendPage() } },
+            LinearParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
+        transfer.addView(Button(this).apply { text = "RECEIVE PAGE"; setOnClickListener { receivePage() } },
+            LinearParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
+        root.addView(transfer)
         root.addView(Button(this).apply { text = "SHARE SAVED PAGE POINTER"; setOnClickListener { sharePointer() } })
         status = TextView(this).apply { textSize = 11f; text = "Ready • Android System WebView" }
         root.addView(status)
@@ -183,6 +189,56 @@ class BrowserActivity : Activity() {
                 .setItems(pages.map { it.title }.toTypedArray()) { _, which -> openOffline(pages[which]) }
                 .setNegativeButton("CLOSE", null).show()
         }
+    }
+
+    private fun showSendPage() {
+        val pages = savedPages()
+        if (pages.isEmpty()) { status.text = "Save a page offline before sending it."; return }
+        AlertDialog.Builder(this).setTitle("Choose page to send")
+            .setItems(pages.map { it.title }.toTypedArray()) { _, which ->
+                val page = pages[which]
+                val host = EditText(this).apply {
+                    hint = "Receiver phone LAN IP"
+                    setSingleLine(true)
+                    inputType = android.text.InputType.TYPE_CLASS_TEXT or android.text.InputType.TYPE_TEXT_VARIATION_URI
+                }
+                AlertDialog.Builder(this).setTitle("Send to Canoe peer")
+                    .setMessage("The other phone must have Canoe Browser open with RECEIVE PAGE active on the same reachable Wi-Fi LAN.")
+                    .setView(host)
+                    .setPositiveButton("SEND") { _, _ ->
+                        val target = host.text.toString().trim()
+                        if (target.isBlank()) { status.text = "Enter the receiver's LAN IP."; return@setPositiveButton }
+                        Thread({
+                            try {
+                                OfflinePageTransfer.send(target, page = OfflinePageTransfer.Page(page.title, page.url, page.file)) {
+                                    runOnUiThread { status.text = it }
+                                }
+                            } catch (e: Exception) {
+                                runOnUiThread { status.text = "Page transfer failed: ${e.message}" }
+                            }
+                        }, "canoe-page-send").start()
+                        status.text = "Starting page transfer to $target…"
+                    }
+                    .setNegativeButton("CANCEL", null).show()
+            }.setNegativeButton("CLOSE", null).show()
+    }
+
+    private fun receivePage() {
+        status.text = "Starting receiver on UDP ${OfflinePageTransfer.PORT}…"
+        Thread({
+            try {
+                val received = OfflinePageTransfer.receiveOne(offlineDir) {
+                    runOnUiThread { status.text = it }
+                }
+                runOnUiThread {
+                    val id = received.archive.nameWithoutExtension
+                    findSavedPage(id)?.let { openOffline(it) }
+                    status.text = "Received and verified • ${received.title}"
+                }
+            } catch (e: Exception) {
+                runOnUiThread { status.text = "Receive stopped: ${e.message}" }
+            }
+        }, "canoe-page-receive").start()
     }
 
     private fun sharePointer() {
