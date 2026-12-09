@@ -1,5 +1,6 @@
 package org.canoe.udp
 
+import android.Manifest
 import android.app.Activity
 import android.content.BroadcastReceiver
 import android.content.Context
@@ -35,6 +36,10 @@ class MainActivity : Activity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        if (Build.VERSION.SDK_INT >= 33 &&
+            checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) {
+            requestPermissions(arrayOf(Manifest.permission.POST_NOTIFICATIONS), 39013)
+        }
         transport = UdpTransport(filesDir, { line -> runOnUiThread { log(line) } }) { event, bytes, rtt ->
             NetworkTelemetry.record(this, event, bytes, rtt)
             runOnUiThread { renderTelemetry() }
