@@ -1,95 +1,73 @@
-# Canoe as the Native Browser for Venice.local
+# Canoe Android UDP Demo
 
-**Status:** architecture plan; implementation not yet claimed.
+A minimal native Android proof-of-concept for plaintext VCF-framed UDP on a shared Wi-Fi LAN.
 
-## Product decision
+## Canoe web browser
 
-Canoe is intended to be the native browser and resource navigator for the local Venice network. People should be able to open Canoe, discover nearby local services and resources, and navigate them while the network has no internet connection. Chrome is optional and is not the local-network control plane. This does not mean Canoe may silently install, launch, or change defaults on a device.
+The app includes a browser screen backed by Android System WebView. Open the app and tap **OPEN CANOE WEB BROWSER**, then enter a website or search term. It supports ordinary HTTP/HTTPS navigation, back, forward, reload, and a simple home page. It uses the phone's normal internet connection; it does not route web traffic through VCF/UDP, and it is not a full custom browser engine. Tap **SAVE OFFLINE** on an open HTTP/HTTPS page to create an app-private MHTML archive, then use **SAVED PAGES** to reopen it offline with JavaScript disabled. **SHARE SAVED PAGE POINTER** shares a `canoe://offline/<id>` reverse pointer and source URL as plain text. The pointer currently resolves only on the device that owns the archive. For device-to-device sharing, tap **FIND NEARBY CANOE PEERS** on both phones. The destination taps **RECEIVE PAGE**; it then advertises READY TO RECEIVE over a separate plaintext VCF-framed UDP status beacon on port 39016. The source can see which discovered peer is ready before sending. Manual LAN-IP entry remains available as a fallback. This transfers the MHTML archive over plaintext VCF-framed UDP port 39015, using stop-and-wait acknowledgements/retries and a SHA-256 integrity check. The receiving device assigns a new local page ID, so the received archive can be opened from SAVED PAGES and its own local reverse pointer. Both phones must be on a mutually reachable LAN and the receiver screen must remain open during transfer. The receiver accepts one page at a time, up to 20 MiB. This is not encrypted or authenticated; only share pages on a network you trust. Downloads, extensions, and tabs are not implemented.
 
-## Three separate layers
+## What it does
 
-1. **Browser and navigation UI:** address entry, history, saved pages, workspaces, content rendering, downloads, and clear offline/error states.
-2. **Local discovery:** mDNS/DNS-SD discovers explicitly advertised services on the current LAN. On Android, prefer the platform Network Service Discovery APIs. Discovery returns service metadata and endpoints; it does not transfer content or grant authority.
-3. **VCF transport and resource exchange:** the existing native UDP implementation carries its defined VCF messages. It remains separate from HTTP(S) page loading and mDNS/DNS-SD.
+- Opens a UDP listener on port 39013 (configurable).
+- Broadcasts plaintext node-presence beacons on UDP port 39014.
+- Discovers nearby Canoe peers on the same broadcast-capable LAN. The main UDP test screen can select a peer to fill its IP/data port; the browser can select a discovered peer directly when sending an offline page.
+- Stores a stable local node ID and a seven-day peer sighting directory in app-private SharedPreferences.
+- Runs the listener and discovery beacon in a user-started Android foreground service with an ongoing notification, so the Activity can close while the node remains active.
+- Sends test DATA frames to a selected or manually entered peer LAN IP and returns test ACK frames.
+- Shows live peer presence, TX/RX packet and byte counters, ACK count, estimated missing ACKs/delivery ratio, and average sender-side ACK RTT.
+- Persists aggregate telemetry counters locally across app restarts.
+- Writes TX/RX/ACK CSV events to the app's private files directory and shares them through Android's share sheet.
+- Offers a 100-packet test and a 300-packet / five-minute test.
+- Uses the existing 13-byte VCF header.
 
-Do not turn VCF into DNS, make mDNS carry page bodies, or route ordinary web browsing through the UDP demo.
+No encryption, TLS, DTLS, key exchange, WebRTC, cloud signaling, STUN or TURN is used. Page-transfer kinds `0x71`–`0x74`, receiver-readiness kind `0x75`, and benchmark DATA/ACK kinds `0x7D`/`0x7E` are experimental and not registered VCF kinds. The page-transfer SHA-256 digest detects accidental corruption only; it does not authenticate the sender or protect page contents.
 
-## Local navigation model
+## First test
 
-- venice.local is a friendly local entry point when the LAN's DNS/mDNS setup or a local landing service actually provides it.
-- Canoe must still show a useful local home screen when no gateway landing page exists.
-- Treat .local names as link-local/mDNS names, not globally routable internet domains.
-- Use DNS-SD service instances and metadata to discover named services. Resolve instances to reachable endpoints using platform APIs.
-- Show unavailable, lost, resolving, and unsupported service states; do not silently redirect to an unrelated internet destination.
-- Ordinary HTTP(S) navigation continues through the browser networking stack when a reachable destination exists.
-- VCF references are a separate target type handled by the native VCF adapter, not treated as HTTP URLs.
+1. Build and install this app on two Android phones.
+2. Connect both phones to the same Wi-Fi network.
+3. On each phone, tap START BACKGROUND NODE. Keep Canoe notifications enabled so the foreground-service status is visible.
+4. Wait for each phone to appear in SAVED / NEARBY PEERS. Tap the receiver peer on the sender.
+5. On the receiver, confirm the ongoing Canoe notification is present.
+6. On the sender, tap SEND 100 TEST PACKETS and check the logs/CSV.
+7. For the offline proof, leave both phones on the same Wi-Fi but disconnect the router's WAN/internet uplink. Repeat with RUN 5-MINUTE TEST.\n8. For page sharing, open Canoe Browser on both phones and tap FIND NEARBY CANOE PEERS on both. Wait for each phone to appear in the nearby list. On the destination, tap RECEIVE PAGE and leave it waiting. On the source, tap SEND PAGE, choose a saved page, then choose the destination from the discovered peer list. Manual IP entry remains available if broadcast discovery is blocked. The destination should report a verified receipt and open the page. Both phones must remain on the same reachable LAN; the receiver screen must remain open.
 
-## Android implementation boundary
+The foreground service is user-started and keeps the local listener/discovery active after the Activity closes. On Android 13+, if notification permission is denied, the service may be less visible in the notification drawer, although Android still tracks foreground services in its active-apps/task-manager UI. Android may still stop processes under extreme resource pressure, after force-stop, or due to manufacturer battery policies; this is not a guarantee of permanent background execution. Reopen the app and start the node again if Android stops it.
 
-The current app is Kotlin Android and uses Android System WebView for HTML rendering. It does not launch the Chrome browser app. System WebView is still a system-provided rendering component and may share Chromium technology with Chrome. Accurate current statement: **Chrome app is not a dependency; Android System WebView is currently the renderer dependency.**
+## Build
 
-For discovery, evaluate Android NSD (NsdManager) before writing a custom mDNS stack. The adapter should browse only declared service types, expose bounded service metadata, handle resolve/loss/network changes, and provide user-visible start/stop/refresh controls. Avoid broad network scanning or probing arbitrary hosts.
+Open this directory in Android Studio with JDK 17 and Android SDK 35 installed. Android Studio can generate the Gradle wrapper if one is not present. Then build the app debug variant and install it on both phones.
 
-Android multicast behavior may require WifiManager.MulticastLock. Acquire it only while discovery is active and release it on stop, lifecycle exit, or error. Never hold it permanently.
+The repository does not currently include a Gradle wrapper. Earlier Android Gradle builds passed in GitHub Actions runs [48162535247](https://github.com/abbotkinney/canoe-browser/actions/runs/48162535247) and [48167098047](https://github.com/abbotkinney/canoe-browser/actions/runs/48167098047). LAN discovery revision run [48168371750](https://github.com/abbotkinney/canoe-browser/actions/runs/48168371750) failed while Maven Central returned HTTP 429 for dependency downloads; it did not produce an APK. Re-run CI before treating the latest code as build-verified. Physical-device validation is separate.
 
-## Platform-neutral service model
+## Telemetry interpretation
 
-- serviceId: stable-within-discovery instance key, not a user identity;
-- instanceName and serviceType;
-- host and port;
-- bounded TXT metadata;
-- lastSeen;
-- availability: resolving, available, unavailable, or unsupported.
+- A peer is labelled ONLINE when its UDP presence beacon was seen within the last 15 seconds; otherwise it remains in the saved list as LAST SEEN.
+- TX/RX counts and bytes are measured from actual application datagrams in this app. ACK delivery is the cumulative ACK count divided by cumulative TX count; it is a simple benchmark indicator, not a production reliability score.
+- Average ACK RTT is measured at the sender using its monotonic clock. It is not a one-way delay measurement.
+- The peer-presence indicator is not proof that the peer's data port accepts packets. Use the DATA/ACK test for end-to-end UDP reachability.
 
-The Android NSD adapter owns platform callbacks. The browser UI consumes this model and does not depend directly on NsdManager. A service name, IP address, TXT record, VCF subject hash, or successful resolution is not authentication or permission.
+## CSV
 
-## Runtime and renderer options
+File: files/canoe-udp-events.csv in the app's private storage. Use SHARE CSV RESULTS to pass the CSV contents to a compatible app. Events use:
+event,seq,timestamp_ms,frame_bytes,payload_bytes,hop
 
-- **Now:** keep the existing Android app and WebView renderer while implementing local discovery and native navigation. This is not a Chrome-app dependency.
-- **Later:** if a requirement explicitly excludes the Android System WebView runtime, evaluate GeckoView or another embeddable engine as a separate decision. Do not switch engines merely to satisfy the phrase not Chrome.
-- **Linux field kit:** select a supported native runtime and embedded engine independently; do not make Luakit or a desktop browser a dependency of Android.
+The Android demo records elapsed realtime milliseconds. ACK RTT is calculated from sender-side elapsed realtime on the sender device; receiver one-way timing is not calculated.
 
-## Implementation sequence
+## Limitations
 
-### L0 — Architecture and contracts
-- Adopt this product boundary and define the discovery result model.
-- Keep VCF and ordinary web traffic separate.
+- LAN discovery uses IPv4 UDP broadcast on port 39014; access points that block client-to-client traffic or broadcast packets may prevent discovery. Browser page sending uses the discovered peer address but the fixed page-transfer port 39015 (the beacon's advertised data port 39013 is for the benchmark listener). Manual IP entry remains available.
+- Stable node IDs are locally generated and persisted; peer sightings are retained for seven days and are not authenticated.
+- Sender/receiver roles use source/destination labels 1 and 2 for the benchmark. Discovery node IDs are beacon metadata, not part of the 13-byte VCF frame header.
+- UDP is best-effort: loss, duplication and reordering are possible.
+- The five-minute test sends one packet per second and reports acknowledgements; it is a proof harness, not a reliable messaging protocol.
+- It demonstrates operation without internet only when both devices retain a shared reachable Wi-Fi LAN.
+- It does not make devices communicate across separate isolated networks or with Wi-Fi disabled.
 
-### L1 — Android local discovery
-- Add an NSD adapter with explicit start/stop.
-- Surface discovered services and lifecycle states in Canoe.
-- Test with two devices and a controlled LAN service advertisement.
-- Test with WAN disconnected while Wi-Fi LAN remains active.
 
-### L2 — Native local home and navigation
-- Add a local home screen with discovered services, saved pages, and clear empty/offline states.
-- Open supported local HTTP(S) services in the existing renderer.
-- Route VCF references to the native VCF adapter; do not silently send them to a search engine.
+## Physical validation
 
-### L3 — Venice.local landing integration
-- Define and implement the local landing/catalogue service separately.
-- Make venice.local available only when the LAN's DNS/mDNS setup actually supports it.
-- Provide a direct Canoe local-home fallback if no landing service exists.
-
-### L4 — Device integration (opt-in)
-- Document user-controlled default-link handling where supported.
-- Offer user-approved shortcuts or launch workflows.
-- Do not silently change defaults, auto-launch on arbitrary networks, or take over captive-portal behavior.
-
-### L5 — Field validation
-- Test discovery, service loss, network switching, WAN-off operation, unsupported types, and stale entries.
-- Record actual device/OS versions and distinguish CI from physical-device validation.
-
-## Explicit non-goals
-
-- Requiring Chrome to browse Venice.local.
-- Replacing Android System WebView in the first discovery milestone.
-- Turning Canoe into a general-purpose DNS server or network scanner.
-- Automatically installing Canoe, changing defaults, or launching without consent.
-- Treating mDNS/DNS-SD as secure identity.
-- Carrying ordinary HTTP(S) traffic over VCF UDP.
-- Adding encryption, TLS/DTLS, key exchange, or cryptographic enrollment to the current VCF V1 path.
-
-## Current status
-
-This document records intended architecture only. The repository has not yet implemented the NSD discovery adapter, local-service catalogue UI, or a venice.local landing service. Those remain implementation milestones.
+- **User-confirmed on two Android phones:** nearby Canoe peer discovery and discovered-recipient selection both worked in the browser flow.
+- **Previously user-confirmed:** cross-device offline-page transfer and opening the received saved page offline.
+- **Implementation status:** receiver readiness is now implemented as a separate plaintext VCF-framed UDP beacon on port 39016. CI and two-phone physical validation are pending for this new feature.
+- Packet-loss behavior and operation across Wi-Fi networks that block client broadcasts remain unverified.
