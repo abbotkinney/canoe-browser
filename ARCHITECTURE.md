@@ -1,106 +1,129 @@
 # Canoe Browser — Architecture
 
-## System boundary
+## Product direction
 
-Canoe Browser is the application that a person uses. Oscar-resolve is an optional reference-resolution component. Neither project should claim the other's capabilities.
+Canoe is the native browser and resource navigator for the local Venice network (for example, venice.local). It should let people discover and navigate local services, pages, music, and resources on a Wi-Fi LAN even when that LAN has no internet connection. Chrome is optional and is not the local-network control plane.
+
+Canoe also supports ordinary web navigation when connectivity exists. Local discovery, browser rendering, and VCF exchange are separate subsystems.
+
+## System boundaries
 
 ```text
 Person
   |
   v
 Canoe Browser UI
-  |-- Navigation controller (URL / local file / structured reference)
-  |-- Content viewer (safe rendering and download presentation)
-  |-- Workspace state (tabs, history, bookmarks)
-  |-- Offline library (explicitly saved resources and metadata)
-  |-- Network transport (separate, permissioned; not implemented yet)
+  |-- Navigation controller (web URL / local service / saved item / VCF reference)
+  |-- Content renderer (currently Android System WebView)
+  |-- Local home/catalogue
+  |       |
+  |       v
+  |   Discovery adapter (Android NSD / mDNS-DNS-SD)
   |
-  +---- Resolver adapter (narrow interface; not implemented yet)
-             |
-             v
-       Oscar-resolve
-       - parse structured references
-       - enforce capabilities and budgets
-       - verify registered local table/object digests
-       - return OK / DEFER / REFUSE
+  |-- VCF adapter (native UDP; separate from web traffic)
+  |
+  +-- Ordinary browser networking (HTTP/HTTPS; not tunneled through VCF)
 ```
 
-## Critical distinction
+## Four distinct responsibilities
 
-A browser answers: **How does a person navigate to, view, and manage content?**
+- **Browser:** human navigation, rendering, history/workspaces, saved content, downloads, and clear errors.
+- **Discovery:** which services advertise on this LAN and where they can be reached.
+- **Resolver:** whether a structured reference can be resolved under bounded registry/capability/budget rules.
+- **Transport:** how bytes move between endpoints.
 
-A resolver answers: **Given this structured reference, may this bounded resource be located and returned under the available registry, capability, and budget rules?**
+These responsibilities are complementary, not interchangeable. Oscar-resolve remains a separate optional component; its route records do not perform network connections. Digest verification checks content integrity against an expected digest, not publisher identity.
 
-Resolution is one operation a browser can use. It is not the whole browsing process.
+## Android renderer clarification
 
-Oscar-resolve currently handles local registered tables, rows, objects, and descriptive routes. Its route records do not perform network connections. Its digest verification checks content integrity against an expected digest, not who published the content. Human approval is a one-shot policy gate; the model cannot approve.
+The current Android app uses Android System WebView. It does not launch or require the Chrome browser app. Android System WebView is a system-provided rendering component and may share Chromium technology with Chrome. Accurate statement: Chrome app is not a dependency; Android System WebView is the renderer dependency.
 
-## Initial implementation sequence
+Keep WebView for the first local-discovery milestone. If a later requirement explicitly excludes the system WebView runtime, evaluate GeckoView or another embeddable engine separately.
 
-### Phase 0 — Product boundary (this commit)
-- Establish Canoe Browser as an offline-first browser project.
-- Document the separate resolver boundary.
-- Explicitly mark unimplemented features as unimplemented.
+## Local network behavior
 
-### Phase 1 — Browser shell
+- venice.local is a friendly local entry point only when the LAN's mDNS/DNS configuration or a local landing service provides it.
+- Canoe must still provide a useful local home screen when no landing service exists.
+- Treat .local as link-local/mDNS naming, not a globally routable internet domain.
+- Show resolving, available, unavailable, and unsupported service states.
+- Do not silently fall back from an unavailable local service to an unrelated internet search.
+- Discovery must be bounded and user-controllable; no background network scanning.
+- Acquire a Wi-Fi multicast lock only while discovery is active when required, and release it on stop, lifecycle exit, or error.
+
+## Navigation target types
+
+| Target | Handling |
+|---|---|
+| Ordinary HTTP(S) URL | Existing browser renderer/network stack |
+| Discovered local web service | Open its resolved local HTTP(S) endpoint |
+| Saved offline resource | Open from Canoe's offline library |
+| VCF structured reference | Route to native VCF adapter |
+| Unsupported/unavailable local service | Explain state; do not silently redirect |
+
+## Implementation sequence
+
+### Phase 0 — Product and interface boundaries
+- Keep browser UI, local discovery, VCF transport, ordinary web networking, storage, and optional resolver adapter separate.
+- Define a platform-neutral discovered-service model.
+- Preserve the open/plaintext VCF V1 decision.
+
+### Phase 1 — Browser shell and offline library
 - Address/navigation input with target classification.
-- Back, forward, reload, and a simple workspace/tab model.
-- Reader/viewer surface with clear loading, unavailable, and error states.
-- No claim of a full browser engine until HTML/CSS/JavaScript rendering is actually implemented.
+- Back, forward, reload, and workspace model as implemented.
+- Explicit save/import of local resources and honest offline states.
+- Make no claim of a full browser engine beyond the renderer actually used.
 
-### Phase 2 — Offline library
-- Explicit save/import of local resources.
-- Metadata, content digest, source/reference, and saved timestamp.
-- Browse saved items without a network connection.
-- Clear stale, missing, and integrity-failure states.
+### Phase 2 — Android local discovery
+- Implement an Android NSD adapter using platform APIs.
+- Browse only explicitly supported service types.
+- Bound result counts and TXT metadata; handle service loss and network changes.
+- Provide explicit start/stop/refresh controls.
+- Test on a LAN with WAN disconnected.
 
-### Phase 3 — Resolver adapter
-- Define a versioned request/response contract.
-- Send only supported structured references and bounded budgets.
+### Phase 3 — Native local home and navigation
+- Display discovered services, saved resources, and empty/offline states.
+- Open supported local HTTP(S) services in the existing renderer.
+- Route VCF references through the native VCF adapter.
+- Add a local landing/catalogue service only when implemented and tested.
+
+### Phase 4 — Optional resolver adapter
+- Define a versioned request/response contract and bounded budgets.
 - Preserve OK / DEFER / REFUSE distinctly.
 - Verify returned bytes before presentation.
 - Never interpret a resolved pointer as identity, permission, or executable code.
 
-### Phase 4 — Controlled network browsing
-- Add a transport layer only after selecting the target runtime and security model.
-- Explicit user controls for online access.
-- Origin isolation, safe content handling, download controls, and storage limits.
-- Do not proxy arbitrary destinations through Oscar-resolve.
+### Phase 5 — Opt-in device integration
+- Document user-controlled default-link handling where supported.
+- Offer user-approved shortcuts and launch workflows.
+- Do not silently change defaults, auto-launch on arbitrary networks, or take over captive-portal behavior.
 
-### Phase 5 — Field validation
-- Test offline behavior with airplane mode / disconnected network.
+### Phase 6 — Field validation
+- Test service discovery/loss, network switching, WAN-off operation, unsupported types, and stale entries.
+- Record device/OS versions and distinguish CI from physical-device results.
 - Test malformed references, missing objects, expired resources, and digest mismatches.
-- Test that a denied or deferred resolution cannot silently fall back to an unsafe action.
-- Publish measured results, not aspirational status.
 
-## Non-goals for the first milestone
-- Replacing Chrome, Firefox, or WebKit.
-- Building a general-purpose DNS resolver.
-- Crawling or scanning networks.
-- Treating a URL or content hash as proof of identity or authorization.
-- Bundling Phonecian Oscar's model client into the browser.
-- Sharing private machine addresses, credentials, or tokens in this public repository.
+## VCF architecture
 
-## Open implementation decision
+Canoe's shared protocol contract is documented in docs/VENETIAN_COMMON_FRAME_SPEC_V0.1.md. It is an architecture proposal, not a claim of implemented interoperability. The core exchange is point-first: ANNOUNCE (locator may be empty) → INQUIRE → LOCATE → TRANSFER. Forward and reverse are explicit point-traversal semantics. A pointer is not content, identity, authorization, or a transport.
 
-The repository has not yet selected a native application runtime or an embedded browser engine. That decision should be made before implementing a production page renderer. The architecture intentionally does not pretend that a static HTML mockup is a browser engine.
+The current 13-byte profile and Android UDP implementation are separate from mDNS/DNS-SD. The subject hash is a matching key, not a locator, identity proof, authorization token, or cryptographic digest.
 
-## Shared protocol architecture — Venetian Common Frame
+## Security and V1 constraints
 
-Canoe's shared protocol contract is documented in [docs/VENETIAN_COMMON_FRAME_SPEC_V0.1.md](docs/VENETIAN_COMMON_FRAME_SPEC_V0.1.md). It is an architecture proposal, not a claim of implemented interoperability.
+The current VCF V1 decision is OPEN plaintext: no encryption, TLS/DTLS, key exchange, or cryptographic enrollment; no sender identity proof. Checksums may detect accidental corruption but do not authenticate senders. Apply bounded parsing, size limits, expiry, duplicate suppression, and abuse controls where appropriate. Explain that open transport is observable and unauthenticated.
 
-The core exchange is point-first: ANNOUNCE (locator may be empty) → INQUIRE → LOCATE → TRANSFER. Forward and reverse are explicit point-traversal semantics. A pointer is not content, identity, authorization, or a transport.
+These V1 constraints do not remove the need for safe content rendering, explicit user controls, or clear warnings about untrusted local services.
 
-The spec is maintained in this repository only. Chirp Bridge, Phonecian Oscar, Venice Bridge, and other projects remain separate; this document does not modify them or enroll them automatically. The current Chirp 13-byte header is treated as an observed legacy frame, not silently redefined as the final VCF wire format. Sequence, expiry, empty-locator encoding, and registry IDs require a later tested wire profile.
+## Non-goals
 
-## Browser base decision
+- Requiring Chrome to browse Venice.local.
+- Replacing Android System WebView in the first discovery milestone.
+- Building a general-purpose DNS server or network scanner.
+- Automatically installing Canoe, changing browser defaults, or launching without consent.
+- Treating mDNS/DNS-SD as secure identity.
+- Proxying arbitrary browser traffic through VCF or Oscar-resolve.
+- Adding encryption to the current VCF V1 path.
 
-For the first Linux field prototype, use **Luakit as an installed upstream browser shell**, not as a copied or vendored codebase. It is a small WebKitGTK browser framework extensible in Lua and is packaged for Debian/Ubuntu. On a compatible graphical Linux machine with package repositories configured, the fastest smoke test is:
+## Current implementation status
 
-```sh
-sudo apt update
-sudo apt install luakit
-luakit
-```
-
-This is a quick way to get an existing browser running; it is not a five-minute guarantee on every machine, and it does not create a Canoe build or Android app. Keep the upstream browser separate while we prototype Canoe's offline point catalogue and VCF adapter. Before distributing modified Luakit code, review and comply with its upstream license and WebKitGTK security/update requirements.
+The repository currently contains a minimal Android browser shell using Android System WebView and a separate native UDP LAN proof app. The app has user-confirmed two-phone offline page-exchange milestones. The NSD discovery adapter, local-service catalogue UI, and venice.local landing service are not yet implemented. This document is a plan, not a claim that those features already work.
