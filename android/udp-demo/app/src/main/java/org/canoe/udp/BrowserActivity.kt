@@ -360,7 +360,7 @@ class BrowserActivity : Activity() {
     /** Fetch one explicitly selected publisher catalogue. */
     private fun loadVeniceCatalogue(endpoint: String) {
         val host = try { URL(endpoint).host } catch (_: Exception) { "unknown publisher" }
-        loadAllVeniceCatalogues(listOf(endpoint to host))
+        loadCatalogueEndpoints(listOf(endpoint to host))
     }
 
     /** Aggregate independent local publishers; no central catalogue server is assumed. */
