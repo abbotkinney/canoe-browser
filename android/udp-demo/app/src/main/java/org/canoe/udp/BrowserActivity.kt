@@ -360,7 +360,12 @@ class BrowserActivity : Activity() {
             registerReceiver(peersUpdatedReceiver, filter)
         }
         peersReceiverRegistered = true
-        registerReceiver(readinessUpdatedReceiver, IntentFilter(ReceiverReadiness.ACTION_UPDATED), Context.RECEIVER_NOT_EXPORTED)
+        if (Build.VERSION.SDK_INT >= 33) {
+            registerReceiver(readinessUpdatedReceiver, IntentFilter(ReceiverReadiness.ACTION_UPDATED), Context.RECEIVER_NOT_EXPORTED)
+        } else {
+            @Suppress("DEPRECATION")
+            registerReceiver(readinessUpdatedReceiver, IntentFilter(ReceiverReadiness.ACTION_UPDATED))
+        }
         readinessReceiverRegistered = true
         renderNearbyPeers()
     }
