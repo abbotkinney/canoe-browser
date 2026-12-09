@@ -129,6 +129,10 @@ object VeniceCatalogueClient {
         } catch (_: Exception) {
             temporary.delete()
         }
+        val cacheFiles = destination.parentFile?.listFiles { file ->
+            file.isFile && file.name.endsWith(".json")
+        }?.sortedByDescending { it.lastModified() }
+        cacheFiles?.drop(64)?.forEach { it.delete() }
     }
 
     private fun effectivePort(url: URL): Int =
