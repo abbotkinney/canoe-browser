@@ -2,10 +2,12 @@ package org.canoe.udp
 
 import org.json.JSONObject
 import java.io.ByteArrayOutputStream
+import java.io.File
 import java.net.HttpURLConnection
 import java.net.URL
+import java.security.MessageDigest
 
-/** Bounded parser/fetcher for user-selected Venice.local catalogue feeds. */
+/** Bounded parser/fetcher with an app-private last-known-good catalogue cache. */
 object VeniceCatalogueClient {
     data class Item(
         val id: String,
@@ -18,18 +20,25 @@ object VeniceCatalogueClient {
     data class Feed(
         val title: String,
         val publisherHost: String,
-        val items: List<Item>
+        val items: List<Item>,
+        val cached: Boolean = false
     )
 
     const val MAX_BYTES = 256 * 1024
     const val MAX_ITEMS = 200
     private val allowedTypes = setOf("website", "music", "event", "service", "document")
 
-    fun fetch(endpoint: String): Feed {
+    /**
+     * Network is always attempted first. On failure, only a previously validated
+     * feed for this exact endpoint may be returned from the app-private cache.
+     */
+    fun fetch(endpoint: String, cacheDir: File? = null): Feed {
         val source = URL(endpoint)
         require(source.protocol == "http" || source.protocol == "https") { "Catalogue must use HTTP or HTTPS" }
         require(source.host.isNotBlank() && source.userInfo == null) { "Invalid catalogue publisher address" }
+        val cacheFile = cacheDir?.let { File(it, cacheName(endpoint)) }
         var connection: HttpURLConnection? = null
+        var networkFailure: Exception? = null
         try {
             connection = (source.openConnection() as HttpURLConnection).apply {
                 connectTimeout = 5000
@@ -54,10 +63,23 @@ object VeniceCatalogueClient {
                 }
                 out.toByteArray()
             }
-            return parse(source, bytes)
+            val feed = parse(source, bytes)
+            cacheFile?.let { writeCacheAtomically(it, bytes) }
+            return feed
+        } catch (error: Exception) {
+            networkFailure = error
         } finally {
             connection?.disconnect()
         }
+
+        if (cacheFile != null && cacheFile.isFile && cacheFile.length() in 1..MAX_BYTES.toLong()) {
+            try {
+                return parse(source, cacheFile.readBytes()).copy(cached = true)
+            } catch (_: Exception) {
+                // A damaged or no-longer-valid cache is never served.
+            }
+        }
+        throw networkFailure ?: IllegalStateException("Catalogue unavailable")
     }
 
     fun parse(source: URL, bytes: ByteArray): Feed {
@@ -87,6 +109,26 @@ object VeniceCatalogueClient {
             items.add(Item(id, type, itemTitle, description, resolved.toString()))
         }
         return Feed(title, source.host, items)
+    }
+
+    private fun cacheName(endpoint: String): String {
+        val digest = MessageDigest.getInstance("SHA-256").digest(endpoint.toByteArray(Charsets.UTF_8))
+        return digest.joinToString("") { "%02x".format(it) } + ".json"
+    }
+
+    private fun writeCacheAtomically(destination: File, bytes: ByteArray) {
+        if (bytes.size > MAX_BYTES) return
+        destination.parentFile?.mkdirs()
+        val temporary = File(destination.parentFile, destination.name + ".tmp")
+        try {
+            temporary.writeBytes(bytes)
+            if (!temporary.renameTo(destination)) {
+                destination.delete()
+                if (!temporary.renameTo(destination)) temporary.delete()
+            }
+        } catch (_: Exception) {
+            temporary.delete()
+        }
     }
 
     private fun effectivePort(url: URL): Int =
