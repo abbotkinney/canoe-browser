@@ -365,7 +365,7 @@ class BrowserActivity : Activity() {
 
     /** Aggregate independent local publishers; no central catalogue server is assumed. */
     private fun loadAllVeniceCatalogues(services: List<LocalServiceDiscovery.Service>) {
-        val endpoints = services.mapNotNull { service ->
+        val endpoints = services.take(12).mapNotNull { service ->
             val scheme = if (service.serviceType.startsWith("_https")) "https" else "http"
             val host = if (service.host.contains(":")) "[${service.host.replace("%", "%25")}]" else service.host
             val path = service.txt["catalog"] ?: return@mapNotNull null
@@ -385,7 +385,7 @@ class BrowserActivity : Activity() {
                 try {
                     val feed = VeniceCatalogueClient.fetch(endpoint)
                     publisherNames.add("$name (${feed.publisherHost})")
-                    feed.items.forEach { item ->
+                    feed.items.take((500 - merged.size).coerceAtLeast(0)).forEach { item ->
                         merged.add(CatalogueItem(
                             id = "${feed.publisherHost}:${item.id}",
                             type = item.type,
