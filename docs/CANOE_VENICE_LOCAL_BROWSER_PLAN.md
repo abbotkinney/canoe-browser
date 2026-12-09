@@ -84,7 +84,7 @@ The Android demo records elapsed realtime milliseconds. ACK RTT is calculated fr
 
 **Implemented:** defined the Venice.local Catalogue v1 JSON contract and a sample feed. Canoe's discovered-service picker now recognizes DNS-SD TXT metadata `venice=1` plus `catalog=/path`, labels the service as a Venice catalogue, and opens that advertised same-host path. The path is constrained to a single-rooted relative path; URL schemes and hostnames are never accepted from the TXT record. IPv6 zone separators are percent-escaped when forming the URL.
 
-**Not yet implemented:** fetching/parsing the JSON into native catalogue cards, a publisher/admin tool, a hosted community server, catalogue refresh/cache, and a music index or media streaming. The current user-visible action opens the catalogue endpoint in the browser. No central server is assumed; multiple local publishers can coexist.
+**Implemented:** the Android client fetches and parses the JSON into native catalogue cards after the user selects a publisher. The fetch is bounded to 256 KiB and 200 entries, redirects are disabled, and item links must remain on the publisher's scheme, host, and port. A separate shared parser/fetcher is covered by unit tests. No central server is assumed; multiple local publishers can coexist.
 
 Reference contract: [VENICE_LOCAL_CATALOG_V1.md](VENICE_LOCAL_CATALOG_V1.md). Example: [examples/venice-catalog/index.json](../examples/venice-catalog/index.json).
 
@@ -94,3 +94,12 @@ Reference contract: [VENICE_LOCAL_CATALOG_V1.md](VENICE_LOCAL_CATALOG_V1.md). Ex
 **Implemented in Android:** when a user selects a discovered service advertising `venice=1` and a `catalog` path, Canoe fetches the JSON catalogue on a background thread and renders supported entries as native Android cards. It enforces the `venice.catalog.v1` schema, a 256 KiB response cap, a 200-item cap, bounded text fields, supported item types, and same-scheme/same-host/same-port URL validation. Redirects are disabled. Catalogue links open only HTTP(S) URLs that pass validation. The fetch is initiated only after the user selects the discovered publisher.
 
 **Still future work:** catalogue caching/refresh, publisher management UI, signed publisher identity, multi-catalogue aggregation, audio playback integration, and a deployed community host. Discovery remains unauthenticated and local HTTP is plaintext; show it as an unverified LAN publisher.
+
+
+## L4 — Multi-publisher local directory
+
+**Implemented in the Android browser flow:** when discovery finds more than one Venice-aware publisher, the service picker offers **OPEN ALL N VENICE CATALOGUES**. Canoe fetches each publisher independently on a background thread, merges valid entries into one native list, namespaces item IDs with the publisher host, and reports publishers that could not be reached. Individual publisher catalogues remain independently selectable. There is no central index, account, or internet dependency.
+
+**Trust boundary:** each publisher remains an unverified LAN source. A failed publisher does not prevent other catalogues from loading. The aggregate view does not imply that publishers endorse one another, and entries are not auto-opened or auto-downloaded.
+
+**Not yet implemented:** durable catalogue cache/refresh, user pinning/favorites, publisher identity verification, search/filter UI, and audio playback. Those are separate follow-on layers.
