@@ -4,7 +4,7 @@ A minimal native Android proof-of-concept for plaintext VCF-framed UDP on a shar
 
 ## Canoe web browser
 
-The app includes a browser screen backed by Android System WebView. Open the app and tap **OPEN CANOE WEB BROWSER**, then enter a website or search term. It supports ordinary HTTP/HTTPS navigation, back, forward, reload, and a simple home page. It uses the phone's normal internet connection; it does not route web traffic through VCF/UDP, and it is not a full custom browser engine. Tap **SAVE OFFLINE** on an open HTTP/HTTPS page to create an app-private MHTML archive, then use **SAVED PAGES** to reopen it offline with JavaScript disabled. **SHARE SAVED PAGE POINTER** shares a `canoe://offline/<id>` reverse pointer and source URL as plain text. The pointer currently resolves only on the device that owns the archive; transferring the archive and resolving pointers across VCF peers is a separate, not-yet-implemented step. Downloads, extensions, and tabs are not implemented.
+The app includes a browser screen backed by Android System WebView. Open the app and tap **OPEN CANOE WEB BROWSER**, then enter a website or search term. It supports ordinary HTTP/HTTPS navigation, back, forward, reload, and a simple home page. It uses the phone's normal internet connection; it does not route web traffic through VCF/UDP, and it is not a full custom browser engine. Tap **SAVE OFFLINE** on an open HTTP/HTTPS page to create an app-private MHTML archive, then use **SAVED PAGES** to reopen it offline with JavaScript disabled. **SHARE SAVED PAGE POINTER** shares a `canoe://offline/<id>` reverse pointer and source URL as plain text. The pointer currently resolves only on the device that owns the archive. For device-to-device sharing, use **RECEIVE PAGE** on the destination phone, then **SEND PAGE** on the source phone and enter the destination phone's LAN IP. This transfers the MHTML archive over plaintext VCF-framed UDP port 39015, using stop-and-wait acknowledgements/retries and a SHA-256 integrity check. The receiving device assigns a new local page ID, so the received archive can be opened from SAVED PAGES and its own local reverse pointer. Both phones must be on a mutually reachable LAN and the receiver screen must remain open during transfer. The receiver accepts one page at a time, up to 20 MiB. This is not encrypted or authenticated; only share pages on a network you trust. Downloads, extensions, and tabs are not implemented.
 
 ## What it does
 
@@ -20,7 +20,7 @@ The app includes a browser screen backed by Android System WebView. Open the app
 - Offers a 100-packet test and a 300-packet / five-minute test.
 - Uses the existing 13-byte VCF header.
 
-No encryption, TLS, DTLS, key exchange, WebRTC, cloud signaling, STUN or TURN is used. DATA/ACK kinds 0x7D and 0x7E are experimental benchmark-only values, not registered VCF kinds.
+No encryption, TLS, DTLS, key exchange, WebRTC, cloud signaling, STUN or TURN is used. Page-transfer kinds `0x71`–`0x74` and benchmark DATA/ACK kinds `0x7D`/`0x7E` are experimental and not registered VCF kinds. The page-transfer SHA-256 digest detects accidental corruption only; it does not authenticate the sender or protect page contents.
 
 ## First test
 
@@ -30,7 +30,7 @@ No encryption, TLS, DTLS, key exchange, WebRTC, cloud signaling, STUN or TURN is
 4. Wait for each phone to appear in SAVED / NEARBY PEERS. Tap the receiver peer on the sender.
 5. On the receiver, confirm the ongoing Canoe notification is present.
 6. On the sender, tap SEND 100 TEST PACKETS and check the logs/CSV.
-7. For the offline proof, leave both phones on the same Wi-Fi but disconnect the router's WAN/internet uplink. Repeat with RUN 5-MINUTE TEST.
+7. For the offline proof, leave both phones on the same Wi-Fi but disconnect the router's WAN/internet uplink. Repeat with RUN 5-MINUTE TEST.\n8. For page sharing, open Canoe Browser on both phones. On the destination, tap RECEIVE PAGE and leave it waiting. On the source, tap SEND PAGE, choose a saved page, enter the destination phone's LAN IP, and send. The destination should report a verified receipt and open the page. Both phones must remain on the same reachable LAN; the receiver screen must remain open.
 
 The foreground service is user-started and keeps the local listener/discovery active after the Activity closes. On Android 13+, if notification permission is denied, the service may be less visible in the notification drawer, although Android still tracks foreground services in its active-apps/task-manager UI. Android may still stop processes under extreme resource pressure, after force-stop, or due to manufacturer battery policies; this is not a guarantee of permanent background execution. Reopen the app and start the node again if Android stops it.
 
