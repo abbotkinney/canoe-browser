@@ -24,6 +24,9 @@ import android.widget.TextView
 import java.io.File
 import java.net.URLEncoder
 import java.util.UUID
+import org.json.JSONObject
+import java.net.HttpURLConnection
+import java.net.URL
 
 /** Canoe browser with app-private MHTML snapshots for offline reading. */
 class BrowserActivity : Activity() {
@@ -333,10 +336,167 @@ class BrowserActivity : Activity() {
                             !advertisedPath.startsWith("//") &&
                             !advertisedPath.contains("\\") &&
                             !advertisedPath.contains("..")) advertisedPath else "/"
-                        navigate("$scheme://$host:${service.port}$path")
+                        val endpoint = "$scheme://$host:${service.port}$path"
+                        if (service.txt["venice"] == "1" && !service.txt["catalog"].isNullOrBlank()) {
+                            loadVeniceCatalogue(endpoint)
+                        } else navigate(endpoint)
                     }.setNegativeButton("CLOSE", null).show()
             }
         } else localServicesView.setOnClickListener(null)
+    }
+
+
+    private data class CatalogueItem(
+        val id: String,
+        val type: String,
+        val title: String,
+        val description: String,
+        val url: String
+    )
+
+    /** Fetch a bounded, user-selected same-host catalogue and render entries as native Android controls. */
+    private fun loadVeniceCatalogue(endpoint: String) {
+        val source = try { URL(endpoint) } catch (_: Exception) {
+            status.text = "Invalid catalogue address."
+            return
+        }
+        if (source.protocol != "http" && source.protocol != "https") {
+            status.text = "Catalogue must use HTTP or HTTPS."
+            return
+        }
+        status.text = "Loading Venice.local catalogue from ${source.host}…"
+        Thread({
+            var connection: HttpURLConnection? = null
+            try {
+                connection = (source.openConnection() as HttpURLConnection).apply {
+                    connectTimeout = 5000
+                    readTimeout = 5000
+                    instanceFollowRedirects = false
+                    requestMethod = "GET"
+                    setRequestProperty("Accept", "application/json")
+                }
+                val code = connection.responseCode
+                if (code !in 200..299) throw IllegalStateException("HTTP $code")
+                val length = connection.contentLengthLong
+                if (length > 256 * 1024) throw IllegalStateException("Catalogue exceeds 256 KiB limit")
+                val bytes = connection.inputStream.use { input ->
+                    val out = java.io.ByteArrayOutputStream()
+                    val buffer = ByteArray(8192)
+                    var total = 0
+                    while (true) {
+                        val count = input.read(buffer)
+                        if (count < 0) break
+                        total += count
+                        if (total > 256 * 1024) throw IllegalStateException("Catalogue exceeds 256 KiB limit")
+                        out.write(buffer, 0, count)
+                    }
+                    out.toByteArray()
+                }
+                val json = JSONObject(String(bytes, Charsets.UTF_8))
+                if (json.optString("schema") != "venice.catalog.v1") {
+                    throw IllegalStateException("Unsupported catalogue schema")
+                }
+                val title = json.optString("title", "Venice.local").take(120)
+                val array = json.optJSONArray("items") ?: throw IllegalStateException("Missing items list")
+                if (array.length() > 200) throw IllegalStateException("Catalogue has more than 200 entries")
+                val items = ArrayList<CatalogueItem>()
+                for (i in 0 until array.length()) {
+                    val item = array.optJSONObject(i) ?: continue
+                    val id = item.optString("id")
+                    val type = item.optString("type")
+                    val itemTitle = item.optString("title").take(120)
+                    val description = item.optString("description").take(300)
+                    val rawUrl = item.optString("url")
+                    if (id.isBlank() || id.length > 80 || itemTitle.isBlank()) continue
+                    if (type !in setOf("website", "music", "event", "service", "document")) continue
+                    val resolved = try { URL(source, rawUrl) } catch (_: Exception) { null } ?: continue
+                    if (resolved.protocol != source.protocol || !resolved.host.equals(source.host, true) ||
+                        resolved.port != source.port || resolved.userInfo != null) continue
+                    items.add(CatalogueItem(id, type, itemTitle, description, resolved.toString()))
+                }
+                runOnUiThread {
+                    if (isFinishing || isDestroyed) return@runOnUiThread
+                    showNativeCatalogue(title, source.host, items)
+                }
+            } catch (e: Exception) {
+                runOnUiThread {
+                    if (!isFinishing && !isDestroyed) status.text = "Catalogue unavailable: ${e.message ?: "invalid response"}"
+                }
+            } finally {
+                connection?.disconnect()
+            }
+        }, "canoe-catalogue-fetch").start()
+    }
+
+    private fun showNativeCatalogue(title: String, publisher: String, items: List<CatalogueItem>) {
+        val scroll = android.widget.ScrollView(this)
+        val list = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(20, 12, 20, 12)
+        }
+        list.addView(TextView(this).apply {
+            text = "VENICE.LOCAL  •  $publisher"
+            textSize = 12f
+            setTextColor(android.graphics.Color.rgb(0, 121, 120))
+        })
+        list.addView(TextView(this).apply {
+            text = title
+            textSize = 24f
+            setPadding(0, 8, 0, 12)
+        })
+        if (items.isEmpty()) {
+            list.addView(TextView(this).apply {
+                text = "This catalogue has no supported entries."
+                textSize = 14f
+            })
+        } else {
+            items.forEach { item ->
+                val card = LinearLayout(this).apply {
+                    orientation = LinearLayout.VERTICAL
+                    setPadding(16, 12, 16, 12)
+                    setBackgroundColor(android.graphics.Color.rgb(235, 242, 247))
+                }
+                card.addView(TextView(this).apply {
+                    text = item.type.uppercase()
+                    textSize = 10f
+                    setTextColor(android.graphics.Color.rgb(0, 121, 120))
+                })
+                card.addView(TextView(this).apply {
+                    text = item.title
+                    textSize = 18f
+                })
+                if (item.description.isNotBlank()) card.addView(TextView(this).apply {
+                    text = item.description
+                    textSize = 13f
+                })
+                card.addView(Button(this).apply {
+                    text = "OPEN"
+                    setOnClickListener {
+                        loadUrlFromCatalogue(item.url)
+                    }
+                })
+                val params = LinearLayout.LayoutParams(
+                    ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT
+                ).apply { bottomMargin = 12 }
+                list.addView(card, params)
+            }
+        }
+        scroll.addView(list)
+        AlertDialog.Builder(this)
+            .setTitle("Community catalogue")
+            .setView(scroll)
+            .setPositiveButton("CLOSE", null)
+            .show()
+        status.text = "Catalogue loaded • ${items.size} entries • publisher: $publisher"
+    }
+
+    private fun loadUrlFromCatalogue(raw: String) {
+        val uri = Uri.parse(raw)
+        if ((uri.scheme == "http" || uri.scheme == "https") && !uri.host.isNullOrBlank()) {
+            navigate(raw)
+        } else {
+            status.text = "Catalogue entry rejected: unsupported URL."
+        }
     }
 
     private fun startPeerDiscovery() {
