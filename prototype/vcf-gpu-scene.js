@@ -43,6 +43,8 @@ export class VCFSceneGPU{
   this.texture=this.device.createTexture({size:{width:128,height:128,depthOrArrayLayers:MAX_THUMBS},dimension:"2d",format:"rgba8unorm",usage:GPUTextureUsage.TEXTURE_BINDING|GPUTextureUsage.COPY_DST});
   this.sampler=this.device.createSampler({magFilter:"linear",minFilter:"linear"});
   const module=this.device.createShaderModule({code:WGSL});
+  const compilation=await module.getCompilationInfo(),errors=compilation.messages.filter(m=>m.type==="error");
+  if(errors.length)throw new Error("VCF scene WGSL compile failed: "+errors.map(e=>e.message).join("; "));
   this.bindLayout=this.device.createBindGroupLayout({entries:[
    {binding:0,visibility:GPUShaderStage.VERTEX,buffer:{type:"read-only-storage"}},
    {binding:1,visibility:GPUShaderStage.VERTEX,buffer:{type:"read-only-storage"}},
