@@ -6,12 +6,18 @@ const status=document.querySelector("#status"),renderer=await new VCFSceneGPU({c
 function thumbnail(title,subtitle){const c=document.createElement("canvas");c.width=128;c.height=128;const x=c.getContext("2d");const g=x.createLinearGradient(0,0,128,128);g.addColorStop(0,"#174c52");g.addColorStop(1,"#111e2c");x.fillStyle=g;x.fillRect(0,0,128,128);x.fillStyle="#e9f6f1";x.font="bold 12px system-ui";x.fillText(title,10,52);x.fillStyle="#92c5ba";x.font="10px system-ui";x.fillText(subtitle,10,72);return createImageBitmap(c);}
 await renderer.uploadThumbnail(1,await thumbnail("VCF POINT","subject: 0x…cdef"));
 await renderer.uploadThumbnail(2,await thumbnail("LOCAL BLOB","digest checked"));
+const sampleBytes=new TextEncoder().encode("Canoe VCF GPU demo resource v1");
+const expectedDigest="ad99d5d7be51b926f8252ed05dd81d5b20a5803c99442183222f1b0ff6b4df8e";
+async function verify(bytes){const d=new Uint8Array(await crypto.subtle.digest("SHA-256",bytes));return [...d].map(x=>x.toString(16).padStart(2,"0")).join("")===expectedDigest;}
+const goodIntegrity=await verify(sampleBytes);
+const altered=sampleBytes.slice();altered[0]^=1;
+const failedIntegrity=await verify(altered);
 const nodes=[
-{x:-.76,y:.42,size:.095,integrity:1,textureIndex:1},
+{x:-.76,y:.42,size:.095,integrity:goodIntegrity?1:0,textureIndex:1},
 {x:-.27,y:.42,size:.075,integrity:1},
 {x:.22,y:.42,size:.075,integrity:1},
 {x:.72,y:.42,size:.095,integrity:1,textureIndex:2},
-{x:-.25,y:-.36,size:.08,integrity:2},
+{x:-.25,y:-.36,size:.08,integrity:failedIntegrity?0:2},
 {x:.25,y:-.36,size:.08,integrity:0}
 ];
 const edges=[
@@ -23,5 +29,5 @@ const edges=[
 {ax:-.25,ay:.32,bx:-.25,by:-.25,direction:"forward"},
 {ax:.25,ay:-.28,bx:.25,by:.32,direction:"forward"}
 ];
-renderer.setScene({nodes,edges});status.textContent="GPU scene active · 6 points · 7 directed references · thumbnail texture layers uploaded.";
+renderer.setScene({nodes,edges});status.textContent="GPU scene active · 6 points · 7 directed references · SHA-256 verified sample and intentionally altered sample shown.";
 </script></body></html>
