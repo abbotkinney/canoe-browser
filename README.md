@@ -78,3 +78,8 @@ A small dependency-free JavaScript codec is in [`prototype/vcf-wire.js`](prototy
 ## Optional WebGPU visualization
 
 [`prototype/webgpu-point-layer.js`](prototype/webgpu-point-layer.js) provides an optional offline point renderer. Its presentation-only contract and Canvas fallback requirements are described in [`docs/WEBGPU-RENDERING.md`](docs/WEBGPU-RENDERING.md). VCF wire semantics and trust decisions remain CPU-side.
+
+
+## VCF GPU resource graph
+
+The existing VCF wire codec, test vectors, and point-first simulator remain the CPU-side protocol reference. An optional WebGPU scene renderer is now available in [`prototype/vcf-gpu-scene.js`](prototype/vcf-gpu-scene.js), with a runnable [GPU graph demo](prototype/vcf-gpu-demo.html). It renders point nodes, explicit forward/reverse references, local thumbnail texture layers, and CPU-verified integrity states. See [`docs/WEBGPU-RENDERING.md`](docs/WEBGPU-RENDERING.md) for limits and trust boundaries. VCF remains a draft profile, not a ratified deployment.
