@@ -73,3 +73,8 @@ A dependency-free local prototype for the point-first exchange is available at [
 The proposed 13-byte profile, including exact header offsets, little-endian subject-hash encoding, message-kind proposals, TLV locator format, and canonical vectors, is documented in [`docs/VCF_13_BYTE_WIRE_PROFILE_DRAFT_0.1.md`](docs/VCF_13_BYTE_WIRE_PROFILE_DRAFT_0.1.md).
 
 A small dependency-free JavaScript codec is in [`prototype/vcf-wire.js`](prototype/vcf-wire.js). Open [`prototype/vcf-wire-tests.html`](prototype/vcf-wire-tests.html) in a browser to run the local test cases. These are draft-profile experiments, not a ratified standard or a deployed network implementation.
+
+
+## Optional WebGPU visualization
+
+[`prototype/webgpu-point-layer.js`](prototype/webgpu-point-layer.js) provides an optional offline point renderer. Its presentation-only contract and Canvas fallback requirements are described in [`docs/WEBGPU-RENDERING.md`](docs/WEBGPU-RENDERING.md). VCF wire semantics and trust decisions remain CPU-side.
