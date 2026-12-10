@@ -69,7 +69,7 @@ export class VCFSceneGPU{
   const oldNodes=this.nodeBuffer,oldEdges=this.edgeBuffer;
   this.nodeBuffer=this.device.createBuffer({size:nb.byteLength,usage:GPUBufferUsage.STORAGE|GPUBufferUsage.COPY_DST});this.edgeBuffer=this.device.createBuffer({size:eb.byteLength,usage:GPUBufferUsage.STORAGE|GPUBufferUsage.COPY_DST});
   this.device.queue.writeBuffer(this.nodeBuffer,0,nb);this.device.queue.writeBuffer(this.edgeBuffer,0,eb);this.nodes=nodes;this.edges=edges;
-  this.device.queue.onSubmittedWorkDone().then(()=>{oldNodes?.destroy();oldEdges?.destroy();});this.render();
+  this.device.queue.onSubmittedWorkDone().then(()=>{oldNodes?.destroy();oldEdges?.destroy();}).catch(()=>{oldNodes?.destroy();oldEdges?.destroy();});this.render();
  }
  async uploadThumbnail(layer,imageBitmap){
   if(!Number.isInteger(layer)||layer<1||layer>=MAX_THUMBS)throw new RangeError("thumbnail layer must be 1..63");
