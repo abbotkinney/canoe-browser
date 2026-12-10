@@ -59,24 +59,63 @@ pre{white-space:pre-wrap;overflow-wrap:anywhere;background:#0c141a;padding:12px;
 <pre id="frame">No frame emitted yet.</pre>
 </section>
 <section class="panel">
+<h2>4. GPU resource graph</h2>
+<p class="muted">The same WebGPU scene renderer used by Canoe's VCF graph view renders locally catalogued points and only explicit forward/reverse references. Integrity stays “unknown” unless a separate CPU verification step establishes it.</p>
+<canvas id="gpuGraph" width="1000" height="625"></canvas>
+<p class="muted" id="gpuGraphStatus">Initializing optional WebGPU scene…</p>
+</section>
+<section class="panel">
 <h2>Exchange log</h2>
 <div id="log" aria-live="polite"><p class="muted">Events will appear here.</p></div>
 </section>
 <p class="notice">Prototype limitation: hashes are entered as test identifiers. No hash algorithm, namespace, collision policy, authentication, expiry, transport, or cryptographic integrity profile is implemented here.</p>
 </main>
-<script>
-(() => {
+<script type="module">
+import { VCFSceneGPU } from "./vcf-gpu-scene.js";
+(async () => {
 "use strict";
 const $ = id => document.getElementById(id);
 const points = new Map();
 let selected = null, announced = false, inquired = false, located = false, delivered = false;
-let lastFrame = null, sequence = 0;
+let lastFrame = null, sequence = 0, gpuRenderer = null, graphRevision = 0;
+const thumbnailLayers = new Map();
 const validHash = h => /^[0-9a-fA-F]{16}$/.test(h);
 const log = (kind, message) => {
   const item = document.createElement("div"); item.className = "event";
   const title = document.createElement("strong"); title.textContent = kind + " · ";
   const body = document.createElement("span"); body.textContent = message;
   item.append(title, body); $("log").prepend(item);
+};
+const renderGraph = async () => {
+  const revision = ++graphRevision;
+  if (!gpuRenderer) return;
+  const items = [...points.values()], positions = new Map();
+  items.forEach((p,i) => {
+    const angle = items.length <= 1 ? 0 : (i / items.length) * Math.PI * 2;
+    positions.set(p.hash,{x:Math.cos(angle)*0.68,y:Math.sin(angle)*0.48});
+  });
+  const nodes = [];
+  for (let i=0;i<items.length;i++) {
+    const p=items[i],pos=positions.get(p.hash);
+    let textureIndex=thumbnailLayers.get(p.hash)||0;
+    if (!textureIndex && thumbnailLayers.size < 63) {
+      textureIndex=thumbnailLayers.size+1;
+      const thumb=document.createElement("canvas");thumb.width=128;thumb.height=128;
+      const c=thumb.getContext("2d");c.fillStyle="#153943";c.fillRect(0,0,128,128);
+      c.fillStyle="#e7f5f2";c.font="bold 12px system-ui";c.fillText(p.name.slice(0,17),8,46);
+      c.fillStyle="#9dd4c7";c.font="10px monospace";c.fillText(p.hash.slice(0,12),8,68);
+      const bitmap=await createImageBitmap(thumb);await gpuRenderer.uploadThumbnail(textureIndex,bitmap);bitmap.close?.();
+      thumbnailLayers.set(p.hash,textureIndex);
+    }
+    nodes.push({x:pos.x,y:pos.y,size:p.hash===selected?.hash?0.09:0.065,integrity:0,textureIndex});
+  }
+  const edges=[];
+  for (const p of items) for (const [target,direction] of [[p.forward,"forward"],[p.reverse,"reverse"]]) {
+    if (!target || !positions.has(target)) continue;
+    const a=positions.get(p.hash),b=positions.get(target);
+    if (Math.hypot(b.x-a.x,b.y-a.y)>0.001) edges.push({ax:a.x,ay:a.y,bx:b.x,by:b.y,direction});
+  }
+  if (revision===graphRevision) { gpuRenderer.setScene({nodes,edges}); $("gpuGraphStatus").textContent=nodes.length+" local points · "+edges.length+" explicit references · all integrity states unknown until CPU verification."; }
 };
 const frame = (kind, hash, payload, note) => {
   lastFrame = {source:"local-simulator",destination:"local-catalogue",subject_hash:hash,message_kind:kind,payload};
@@ -102,7 +141,7 @@ $("create").addEventListener("click", () => {
   if (!validHash(hash)) { alert("Enter exactly 16 hexadecimal characters for the 64-bit subject hash."); return; }
   const p = {hash,name:$("name").value.trim() || "Unnamed point",locator:$("locator").value.trim(),content:$("content").value,forward:$("forward").value.trim().toLowerCase(),reverse:$("reverse").value.trim().toLowerCase()};
   if ((p.forward && !validHash(p.forward)) || (p.reverse && !validHash(p.reverse))) { alert("Forward and reverse hashes must each be 16 hexadecimal characters."); return; }
-  points.set(hash,p); selectPoint(p); log("CATALOGUE","Created/updated local point " + p.name + ".");
+  points.set(hash,p); selectPoint(p); log("CATALOGUE","Created/updated local point " + p.name + "."); void renderGraph();
 });
 $("announce").addEventListener("click", () => {
   if (!selected) return; announced = true;
@@ -132,7 +171,7 @@ const follow = direction => {
   if (!target) { $("traversal").textContent = direction + " reference unavailable."; log(direction,"No explicit reference; no route invented."); return; }
   const next = points.get(target);
   if (!next) { $("traversal").textContent = direction + " target " + target + " is not in this local catalogue."; log(direction,"Target hash " + target + " not found locally."); return; }
-  const from = selected.hash; selectPoint(next);
+  const from = selected.hash; selectPoint(next); void renderGraph();
   $("traversal").textContent = direction + " traversal: " + from + " → " + next.hash + " (" + next.name + ").";
   frame(direction,next.hash,{from_subject_hash:from,to_subject_hash:next.hash},"Traversal follows an explicitly registered " + direction.toLowerCase() + " reference.");
 };
@@ -140,9 +179,15 @@ $("goForward").addEventListener("click", () => follow("FORWARD"));
 $("goReverse").addEventListener("click", () => follow("REVERSE"));
 $("reset").addEventListener("click", () => {
   points.clear(); selected=null; announced=inquired=located=delivered=false; lastFrame=null; sequence=0;
-  $("log").replaceChildren(); $("frame").textContent="No frame emitted yet."; $("pointState").textContent="No point selected."; $("traversal").textContent="No traversal yet."; setEnabled();
+  $("log").replaceChildren(); $("frame").textContent="No frame emitted yet."; $("pointState").textContent="No point selected."; $("traversal").textContent="No traversal yet."; setEnabled(); void renderGraph();
 });
 setEnabled();
+try {
+  gpuRenderer = await new VCFSceneGPU({canvas:$("gpuGraph"),onStatus:s=>$("gpuGraphStatus").textContent=s}).init();
+  await renderGraph();
+} catch (e) {
+  $("gpuGraphStatus").textContent="WebGPU unavailable: "+e.message+" · VCF protocol simulator remains usable.";
+}
 })();
 </script>
 </body></html>
