@@ -8,8 +8,8 @@ struct Edge { ax:f32, ay:f32, bx:f32, by:f32, direction:u32, pad0:u32, pad1:u32,
 @group(0) @binding(1) var<storage,read> edges:array<Edge>;
 @group(0) @binding(2) var thumbs:texture_2d_array<f32>;
 @group(0) @binding(3) var thumbSampler:sampler;
-struct NodeOut { @builtin(position) p:vec4<f32>, @location(0) uv:vec2<f32>, @location(1) integrity:u32, @location(2) textureIndex:u32, @location(3) color:vec4<f32> };
-struct EdgeOut { @builtin(position) p:vec4<f32>, @location(0) direction:u32 };
+struct NodeOut { @builtin(position) p:vec4<f32>, @location(0) uv:vec2<f32>, @location(1) @interpolate(flat) integrity:u32, @location(2) @interpolate(flat) textureIndex:u32, @location(3) color:vec4<f32> };
+struct EdgeOut { @builtin(position) p:vec4<f32>, @location(0) @interpolate(flat) direction:u32 };
 @vertex fn node_vs(@builtin(vertex_index) v:u32,@builtin(instance_index) i:u32)->NodeOut{
  let n=nodes[i];let c=array<vec2<f32>,6>(vec2(-1.0,-1.0),vec2(1.0,-1.0),vec2(-1.0,1.0),vec2(-1.0,1.0),vec2(1.0,-1.0),vec2(1.0,1.0));
  var o:NodeOut;o.p=vec4(n.x+c[v].x*n.size,n.y+c[v].y*n.size,0.0,1.0);o.uv=c[v];o.integrity=n.integrity;o.textureIndex=n.texture_index;o.color=vec4(0.4,0.7,0.8,1.0);return o;
@@ -61,7 +61,7 @@ export class VCFSceneGPU{
  setScene({nodes=[],edges=[]}){
   if(nodes.length>MAX_NODES||edges.length>MAX_EDGES)throw new RangeError("VCF scene exceeds configured limits");
   const nb=new ArrayBuffer(Math.max(16,nodes.length*32)),nv=new DataView(nb);
-  nodes.forEach((n,i)=>{if(!Number.isFinite(n.x)||!Number.isFinite(n.y)||Math.abs(n.x)>1||Math.abs(n.y)>1)throw new RangeError("node coordinates must be normalized to [-1,1]");if(![0,1,2].includes(n.integrity??0))throw new RangeError("integrity must be 0 unknown, 1 verified, or 2 failed");const o=i*32;nv.setFloat32(o,n.x,true);nv.setFloat32(o+4,n.y,true);nv.setFloat32(o+8,n.size??0.035,true);nv.setUint32(o+12,n.integrity??0,true);nv.setUint32(o+16,n.kind??0,true);nv.setUint32(o+20,n.textureIndex??0,true);});
+  nodes.forEach((n,i)=>{if(!Number.isFinite(n.x)||!Number.isFinite(n.y)||Math.abs(n.x)>1||Math.abs(n.y)>1)throw new RangeError("node coordinates must be normalized to [-1,1]");if(![0,1,2].includes(n.integrity??0))throw new RangeError("integrity must be 0 unknown, 1 verified, or 2 failed");if(!Number.isInteger(n.textureIndex??0)||(n.textureIndex??0)<0||(n.textureIndex??0)>=MAX_THUMBS)throw new RangeError("textureIndex must be 0..63");if(!Number.isFinite(n.size??0.035)||(n.size??0.035)<=0||(n.size??0.035)>0.25)throw new RangeError("node size must be in (0,0.25]");const o=i*32;nv.setFloat32(o,n.x,true);nv.setFloat32(o+4,n.y,true);nv.setFloat32(o+8,n.size??0.035,true);nv.setUint32(o+12,n.integrity??0,true);nv.setUint32(o+16,n.kind??0,true);nv.setUint32(o+20,n.textureIndex??0,true);});
   const eb=new ArrayBuffer(Math.max(16,edges.length*32)),ev=new DataView(eb);
   edges.forEach((e,i)=>{const vals=[e.ax,e.ay,e.bx,e.by];if(!vals.every(Number.isFinite)||vals.some(v=>Math.abs(v)>1)||Math.hypot(e.bx-e.ax,e.by-e.ay)<0.0001)throw new RangeError("edge endpoints must be distinct normalized coordinates");const o=i*32;vals.forEach((v,j)=>ev.setFloat32(o+j*4,v,true));ev.setUint32(o+16,e.direction==="reverse"?1:0,true);});
   this.nodeBuffer.destroy();this.edgeBuffer.destroy();
