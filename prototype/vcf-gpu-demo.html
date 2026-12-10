@@ -1,0 +1,27 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Canoe · VCF GPU resource graph</title>
+<style>body{margin:0;background:#0c171e;color:#e7f2f2;font:15px system-ui;padding:18px}main{max-width:1050px;margin:auto}.panel{background:#142630;border:1px solid #34505a;border-radius:14px;padding:16px}canvas{width:100%;height:auto;aspect-ratio:16/10;border:1px solid #34505a;border-radius:10px;background:#08131b;display:block}.muted{color:#9ab0b8}.legend{display:flex;gap:14px;flex-wrap:wrap;font-size:12px}.dot{display:inline-block;width:9px;height:9px;border-radius:50%;margin-right:5px}</style></head><body><main><h1>Canoe · VCF point-first GPU scene</h1><p class="muted">GPU-rendered point graph, explicit forward/reverse edges, local thumbnails and CPU-verified integrity states.</p><section class="panel"><canvas id="scene" width="1000" height="625"></canvas><p id="status" class="muted">Initializing WebGPU…</p><div class="legend"><span><i class="dot" style="background:#40e8a9"></i>Integrity verified</span><span><i class="dot" style="background:#ff4757"></i>Integrity failed</span><span><i class="dot" style="background:#f9ad52"></i>Reverse reference</span><span><i class="dot" style="background:#43c7d1"></i>Forward reference</span></div></section><p class="muted">The scene is presentation-only. VCF wire decoding, locator resolution, digest verification, trust, and authorization remain CPU-side.</p></main>
+<script type="module">
+import {VCFSceneGPU} from "./vcf-gpu-scene.js";
+const status=document.querySelector("#status"),renderer=await new VCFSceneGPU({canvas:document.querySelector("#scene"),onStatus:s=>status.textContent=s}).init();
+function thumbnail(title,subtitle){const c=document.createElement("canvas");c.width=128;c.height=128;const x=c.getContext("2d");const g=x.createLinearGradient(0,0,128,128);g.addColorStop(0,"#174c52");g.addColorStop(1,"#111e2c");x.fillStyle=g;x.fillRect(0,0,128,128);x.fillStyle="#e9f6f1";x.font="bold 12px system-ui";x.fillText(title,10,52);x.fillStyle="#92c5ba";x.font="10px system-ui";x.fillText(subtitle,10,72);return createImageBitmap(c);}
+await renderer.uploadThumbnail(1,await thumbnail("VCF POINT","subject: 0x…cdef"));
+await renderer.uploadThumbnail(2,await thumbnail("LOCAL BLOB","digest checked"));
+const nodes=[
+{x:-.76,y:.42,size:.095,integrity:1,textureIndex:1},
+{x:-.27,y:.42,size:.075,integrity:1},
+{x:.22,y:.42,size:.075,integrity:1},
+{x:.72,y:.42,size:.095,integrity:1,textureIndex:2},
+{x:-.25,y:-.36,size:.08,integrity:2},
+{x:.25,y:-.36,size:.08,integrity:0}
+];
+const edges=[
+{ax:-.66,ay:.42,bx:-.35,by:.42,direction:"forward"},
+{ax:-.18,ay:.42,bx:.13,by:.42,direction:"forward"},
+{ax:.31,ay:.42,bx:.62,by:.42,direction:"forward"},
+{ax:.62,ay:.34,bx:.31,by:-.28,direction:"reverse"},
+{ax:.13,ay:-.36,bx:-.16,by:-.36,direction:"reverse"},
+{ax:-.25,ay:.32,bx:-.25,by:-.25,direction:"forward"},
+{ax:.25,ay:-.28,bx:.25,by:.32,direction:"forward"}
+];
+renderer.setScene({nodes,edges});status.textContent="GPU scene active · 6 points · 7 directed references · thumbnail texture layers uploaded.";
+</script></body></html>
