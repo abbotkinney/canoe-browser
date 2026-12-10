@@ -66,9 +66,10 @@ export class VCFSceneGPU{
   nodes.forEach((n,i)=>{if(!Number.isFinite(n.x)||!Number.isFinite(n.y)||Math.abs(n.x)>1||Math.abs(n.y)>1)throw new RangeError("node coordinates must be normalized to [-1,1]");if(![0,1,2].includes(n.integrity??0))throw new RangeError("integrity must be 0 unknown, 1 verified, or 2 failed");if(!Number.isInteger(n.textureIndex??0)||(n.textureIndex??0)<0||(n.textureIndex??0)>=MAX_THUMBS)throw new RangeError("textureIndex must be 0..63");if(!Number.isFinite(n.size??0.035)||(n.size??0.035)<=0||(n.size??0.035)>0.25)throw new RangeError("node size must be in (0,0.25]");const o=i*32;nv.setFloat32(o,n.x,true);nv.setFloat32(o+4,n.y,true);nv.setFloat32(o+8,n.size??0.035,true);nv.setUint32(o+12,n.integrity??0,true);nv.setUint32(o+16,n.kind??0,true);nv.setUint32(o+20,n.textureIndex??0,true);});
   const eb=new ArrayBuffer(Math.max(16,edges.length*32)),ev=new DataView(eb);
   edges.forEach((e,i)=>{const vals=[e.ax,e.ay,e.bx,e.by];if(!vals.every(Number.isFinite)||vals.some(v=>Math.abs(v)>1)||Math.hypot(e.bx-e.ax,e.by-e.ay)<0.0001)throw new RangeError("edge endpoints must be distinct normalized coordinates");const o=i*32;vals.forEach((v,j)=>ev.setFloat32(o+j*4,v,true));ev.setUint32(o+16,e.direction==="reverse"?1:0,true);});
-  this.nodeBuffer.destroy();this.edgeBuffer.destroy();
+  const oldNodes=this.nodeBuffer,oldEdges=this.edgeBuffer;
   this.nodeBuffer=this.device.createBuffer({size:nb.byteLength,usage:GPUBufferUsage.STORAGE|GPUBufferUsage.COPY_DST});this.edgeBuffer=this.device.createBuffer({size:eb.byteLength,usage:GPUBufferUsage.STORAGE|GPUBufferUsage.COPY_DST});
-  this.device.queue.writeBuffer(this.nodeBuffer,0,nb);this.device.queue.writeBuffer(this.edgeBuffer,0,eb);this.nodes=nodes;this.edges=edges;this.render();
+  this.device.queue.writeBuffer(this.nodeBuffer,0,nb);this.device.queue.writeBuffer(this.edgeBuffer,0,eb);this.nodes=nodes;this.edges=edges;
+  this.device.queue.onSubmittedWorkDone().then(()=>{oldNodes?.destroy();oldEdges?.destroy();});this.render();
  }
  async uploadThumbnail(layer,imageBitmap){
   if(!Number.isInteger(layer)||layer<1||layer>=MAX_THUMBS)throw new RangeError("thumbnail layer must be 1..63");
