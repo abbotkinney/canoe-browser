@@ -1,0 +1,39 @@
+name: Canoe Browser CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: canoe-ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  vcf-and-renderer:
+    name: VCF protocol and renderer checks
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - name: Run VCF wire profile tests
+        run: npm run test:vcf
+      - name: Check JavaScript syntax
+        run: |
+          node --check prototype/vcf-wire.js
+          node --check prototype/vcf-gpu-scene.js
+      - name: Verify required prototype assets
+        run: |
+          test -s prototype/vcf-wire.js
+          test -s prototype/vcf-gpu-scene.js
+          test -s prototype/vcf-gpu-demo.html
+          test -s prototype/vcf-gpu-stress.html
