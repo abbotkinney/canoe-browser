@@ -35,7 +35,8 @@ struct EdgeOut { @builtin(position) p:vec4<f32>, @location(0) @interpolate(flat)
  if(i.direction==1u){return vec4(0.98,0.68,0.32,0.95);}return vec4(0.25,0.78,0.82,0.9);
 }
 `;
-const MAX_NODES=100000,MAX_EDGES=200000,MAX_THUMBS=64;\nlet sceneInstanceSequence=0;
+const MAX_NODES=100000,MAX_EDGES=200000,MAX_THUMBS=64;
+let sceneInstanceSequence=0;
 export class VCFSceneGPU{
  constructor({canvas,onStatus=()=>{},runtime=null,maxGpuBytes=128*1024*1024}={}){this.canvas=canvas;this.onStatus=onStatus;this.runtime=runtime||new LWebGPUContext({maxBytes:maxGpuBytes,onStatus});this.ownsRuntime=!runtime;this.resourceIds=new Set();this.sceneRevision=0;this.bindRevision=0;this.device=null;this.nodes=[];this.edges=[];this.nodeBuffer=null;this.edgeBuffer=null;this.nodeBufferId=null;this.edgeBufferId=null;this.thumbnailLayers=new Set();this.sceneAbiVersion=LWEB_SCENE_ABI_VERSION;this.instanceId=++sceneInstanceSequence;this.idPrefix="canoe-vcf-"+this.instanceId;}
  id(name){return this.idPrefix+"-"+name;}
