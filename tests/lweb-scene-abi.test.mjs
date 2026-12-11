@@ -1,5 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 import { packNodeRecords, packEdgeRecords, LWEB_SCENE_ABI_VERSION } from "../prototype/lweb-scene-abi-v1.js";
 import { LWebGPUContext } from "../vendor/lweb-gpu-runtime.js";
 import { VCFSceneGPU } from "../prototype/vcf-gpu-scene.js";
