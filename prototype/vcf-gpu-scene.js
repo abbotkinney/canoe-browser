@@ -6,7 +6,7 @@ import { packNodeRecords, packEdgeRecords, LWEB_SCENE_ABI_VERSION } from "./lweb
 
 const WGSL=`
 struct Node { x:f32, y:f32, size:f32, integrity:u32, kind:u32, texture_index:u32, pad0:u32, pad1:u32 };
-struct Edge { ax:f32, ay:f32, bx:f32, by:f32, direction:u32, pad0:u32, pad1:u32, pad2:u32 };
+struct Edge { ax:f32, ay:f32, bx:f32, by:f32, direction:u32, kind:u32, pad0:u32, pad1:u32 };
 @group(0) @binding(0) var<storage,read> nodes:array<Node>;
 @group(0) @binding(1) var<storage,read> edges:array<Edge>;
 @group(0) @binding(2) var thumbs:texture_2d_array<f32>;
