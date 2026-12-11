@@ -57,6 +57,7 @@ export function packEdgeRecords(edges) {
       throw new RangeError("edge endpoints must be normalized to [-1,1]");
     }
     if (Math.hypot(bx - ax, by - ay) < 0.0001) throw new RangeError("edge endpoints must be distinct");
+    if (![0, 1, "forward", "reverse"].includes(edge.direction ?? "forward")) throw new RangeError("edge direction must be forward/0 or reverse/1");
     const direction = edge.direction === "reverse" || edge.direction === 1 ? 1 : 0;
     const kind = u32(edge.kind ?? 0, "edge.kind");
     view.setFloat32(offset, ax, true);
