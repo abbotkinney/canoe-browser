@@ -4,7 +4,7 @@ Canoe's optional VCF WebGPU renderer consumes the LWeb resource-manager API thro
 
 - Upstream repository: abbotkinney/lweb
 - Upstream branch at import: feat/webgpu-receiver-acceleration
-- Pinned upstream commit: 2758246fa97a2ac175501b414670316a9f62b19c
+- Pinned upstream commit: c61d725f525eb58ea5d13a9222907ea56a0f01c2
 - Local snapshot: vendor/lweb-gpu-runtime.js
 - Shared scene contract: LWeb webgpu/SCENE-ABI-V1.md
 
