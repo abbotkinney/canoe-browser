@@ -1,0 +1,44 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Canoe · WebGPU stress test</title>
+<style>
+:root{color-scheme:dark}body{margin:0;background:#0c171e;color:#e7f2f2;font:15px system-ui;padding:18px}
+main{max-width:1100px;margin:auto}.panel{background:#142630;border:1px solid #34505a;border-radius:14px;padding:16px;margin:12px 0}
+canvas{width:100%;height:auto;aspect-ratio:16/10;border:1px solid #34505a;border-radius:10px;background:#08131b;display:block}
+.controls{display:flex;gap:8px;flex-wrap:wrap}button{background:#1d4650;color:#e7f2f2;border:1px solid #47717a;border-radius:9px;padding:10px 14px;font:inherit}button:disabled{opacity:.45}
+.muted{color:#9ab0b8}.stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:10px}.stat{background:#0d2028;border-radius:9px;padding:10px}.value{font-size:22px;font-weight:650}
+</style></head><body><main><h1>Canoe · WebGPU stress test</h1>
+<p class="muted">Synthetic presentation-only graph load. This measures local GPU submission and frame cadence; it does not benchmark VCF parsing, network transfer, or firmware.</p>
+<section class="panel"><div class="controls">
+<button data-count="6">6 · baseline</button><button data-count="1000">1K</button><button data-count="10000">10K</button><button data-count="50000">50K</button><button data-count="100000">100K max nodes</button><button id="stop">Stop FPS sampling</button>
+</div><p id="status" class="muted">Requesting WebGPU…</p>
+<div class="stats"><div class="stat"><div class="muted">Nodes</div><div id="nodes" class="value">—</div></div><div class="stat"><div class="muted">Edges</div><div id="edges" class="value">—</div></div><div class="stat"><div class="muted">Upload + draw</div><div id="draw" class="value">—</div></div><div class="stat"><div class="muted">Frame rate</div><div id="fps" class="value">—</div></div><div class="stat"><div class="muted">GPU max storage binding</div><div id="limit" class="value">—</div></div></div>
+<canvas id="scene" width="1000" height="625"></canvas></section>
+<p class="muted">Green nodes are marked integrity-verified, red nodes integrity-failed, gray nodes unknown. Edges alternate forward and reverse. All graph records are generated in-browser and are not transmitted.</p></main>
+<script type="module">
+import {VCFSceneGPU} from "./vcf-gpu-scene.js";
+const $=s=>document.querySelector(s),status=$("#status");
+let renderer=null,raf=0,last=performance.now(),frames=0,sampling=true;
+function fpsLoop(now){if(!sampling)return;frames++;if(now-last>=1000){$("#fps").textContent=Math.round(frames*1000/(now-last));frames=0;last=now;}raf=requestAnimationFrame(fpsLoop);}
+function makeGraph(count){
+ const nodes=new Array(count),edges=new Array(Math.min(count*2,200000));
+ for(let i=0;i<count;i++){const angle=i*2.399963229728653,r=.12+.78*Math.sqrt((i%count)/count);
+  nodes[i]={x:Math.cos(angle)*r,y:Math.sin(angle)*r,size:count>10000?.006:count>1000?.012:.045,integrity:i%17===0?2:i%3===0?1:0};}
+ for(let i=0;i<edges.length;i++){const a=i%count,b=(i+1+(i%11))%count;
+  edges[i]={ax:nodes[a].x,ay:nodes[a].y,bx:nodes[b].x,by:nodes[b].y,direction:i%2?"reverse":"forward"};}
+ return {nodes,edges};
+}
+try{
+ renderer=await new VCFSceneGPU({canvas:$("#scene"),onStatus:s=>status.textContent=s}).init();
+ $("#limit").textContent=(renderer.device.limits.maxStorageBufferBindingSize/1048576).toFixed(0)+" MB";
+ requestAnimationFrame(fpsLoop);
+}catch(e){status.textContent="WebGPU initialization failed: "+e.message;document.querySelectorAll("button[data-count]").forEach(b=>b.disabled=true);}
+document.querySelectorAll("button[data-count]").forEach(button=>button.addEventListener("click",()=>{
+ if(!renderer)return;const count=Number(button.dataset.count),graph=makeGraph(count),start=performance.now();
+ try{renderer.setScene(graph);const ms=performance.now()-start;
+ $("#nodes").textContent=graph.nodes.length.toLocaleString();$("#edges").textContent=graph.edges.length.toLocaleString();$("#draw").textContent=ms.toFixed(1)+" ms";
+ status.textContent="Rendered "+count.toLocaleString()+" nodes and "+graph.edges.length.toLocaleString()+" edges. Local synthetic workload; watch for device loss or tab instability.";
+ }catch(e){status.textContent="Load rejected: "+e.message;}
+}));
+$("#stop").addEventListener("click",()=>{sampling=false;cancelAnimationFrame(raf);$("#fps").textContent="stopped";});
+</script></body></html>
