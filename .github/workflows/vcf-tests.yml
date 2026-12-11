@@ -14,7 +14,7 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: "20"
-      - name: Check GPU scene module syntax
-        run: node --check prototype/vcf-gpu-scene.js
-      - name: Run VCF wire profile tests
-        run: node --test tests/vcf-wire.test.mjs
+      - name: Check shared GPU module syntax
+        run: node --check prototype/vcf-gpu-scene.js && node --check prototype/lweb-scene-abi-v1.js && node --check vendor/lweb-gpu-runtime.js
+      - name: Run VCF and LWeb scene tests
+        run: node --test tests/*.test.mjs

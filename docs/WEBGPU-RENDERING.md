@@ -14,16 +14,23 @@ These are draft/prototype artifacts, not a ratified or deployed interoperable VC
 
 ## GPU scene renderer
 
-`prototype/vcf-gpu-scene.js` adds `VCFSceneGPU`, a presentation-only renderer for already-resolved VCF resource graphs.
+`prototype/vcf-gpu-scene.js` adds `VCFSceneGPU`, a presentation-only renderer for already-resolved VCF resource graphs. It now routes GPU allocations, memory accounting, resource IDs, bind groups, pipelines, and command submission through the pinned LWebGPUContext compatibility snapshot in `vendor/lweb-gpu-runtime.js`. A Canoe scene can also receive an already-initialized shared LWebGPUContext instance.
 
-- Point records are packed into aligned 32-byte storage records.
-- Forward and reverse references are packed into edge storage records and drawn as instanced GPU quads.
+- Point records are packed by the CPU adapter into the LWeb common scene ABI v1: aligned 32-byte node records.
+- Forward and reverse references are packed into 32-byte directed-edge records using the same ABI v1 offsets and drawn as instanced GPU quads.
+- The ABI version is independent of VCF and RP13 protocol versions; reserved words are zero-filled and covered by tests.
 - Nodes are instanced circles or thumbnail cards.
 - Thumbnail images are uploaded as layers of a 128×128 texture array. The caller supplies locally decoded images; no remote thumbnail fetch is required.
 - Integrity state is visibly encoded: 0 unknown, 1 verified, 2 failed. Verified/failed status must be computed by the CPU resolver before scene upload.
 - The renderer supports up to 100,000 nodes, 200,000 edges, and 63 thumbnail layers within the declared demo limits.
 
 Open `prototype/vcf-gpu-demo.html` from a local HTTP server to see a sample point-first graph.
+
+## Shared architecture with LWeb and RP13
+
+- Scene ABI definition: `prototype/lweb-scene-abi-v1.js` is Canoe's CPU-side implementation of LWeb scene ABI v1. It packs the canonical 32-byte node and directed-edge records, including zeroed reserved words.
+- Resource lifecycle: `vendor/lweb-gpu-runtime.js` is pinned to the LWeb runtime commit documented in `docs/LWEB-GPU-RUNTIME-PIN.md`. It supplies bounded allocation, unique resource IDs, explicit release, and centralized device/queue ownership.
+- Canoe's VCF renderer uses that runtime rather than making untracked GPU allocations directly. The renderer's protocol parsing, locator resolution, digest checks, and authority decisions remain outside the GPU runtime.
 
 ## Shared architecture with RP13
 
