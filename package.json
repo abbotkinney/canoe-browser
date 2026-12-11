@@ -3,6 +3,6 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "test:vcf": "node --test tests/vcf-wire.test.mjs"
+    "test:vcf": "node --test tests/*.test.mjs"
   }
 }
