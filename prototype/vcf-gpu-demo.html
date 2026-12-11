@@ -29,5 +29,5 @@ const edges=[
 {ax:-.25,ay:.32,bx:-.25,by:-.25,direction:"forward"},
 {ax:.25,ay:-.28,bx:.25,by:.32,direction:"forward"}
 ];
-renderer.setScene({nodes,edges});status.textContent="GPU scene active · 6 points · 7 directed references · SHA-256 verified sample and intentionally altered sample shown.";
+renderer.setScene({nodes,edges});status.textContent=(renderer.isFallback?"Canvas fallback active":"WebGPU scene active")+" · 6 points · 7 directed references · SHA-256 verified sample and intentionally altered sample shown.";
 </script></body></html>
