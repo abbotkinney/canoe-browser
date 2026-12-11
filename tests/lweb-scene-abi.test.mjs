@@ -72,3 +72,10 @@ test("VCF scene exposes the shared ABI version before GPU initialization", () =>
 test("scene ABI rejects unknown edge direction values", () => {
   assert.throws(()=>packEdgeRecords([{ax:0,ay:0,bx:0.5,by:0,direction:"sideways"}]),/edge direction/);
 });
+
+test("vendored LWeb runtime pin matches the current upstream integration baseline", async () => {
+  const vendor = await readFile(new URL("../vendor/lweb-gpu-runtime.js", import.meta.url), "utf8");
+  const pin = await readFile(new URL("../docs/LWEB-GPU-RUNTIME-PIN.md", import.meta.url), "utf8");
+  assert.ok(vendor.includes("c61d725f525eb58ea5d13a9222907ea56a0f01c2"));
+  assert.ok(pin.includes("c61d725f525eb58ea5d13a9222907ea56a0f01c2"));
+});
