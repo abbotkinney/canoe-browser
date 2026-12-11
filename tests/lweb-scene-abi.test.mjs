@@ -2,6 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { packNodeRecords, packEdgeRecords, LWEB_SCENE_ABI_VERSION } from "../prototype/lweb-scene-abi-v1.js";
 import { LWebGPUContext } from "../vendor/lweb-gpu-runtime.js";
+import { VCFSceneGPU } from "../prototype/vcf-gpu-scene.js";
 
 test("Canoe emits the LWeb scene ABI v1 node layout", () => {
   assert.equal(LWEB_SCENE_ABI_VERSION, 1);
@@ -57,4 +58,17 @@ test("LWeb runtime keeps protocol adapter validation on the CPU", () => {
   });
   assert.equal(runtime.decodeAndPack(key,new Uint8Array(13)).length,13);
   assert.throws(()=>runtime.decodeAndPack(key,new Uint8Array(12)),/rejected/);
+});
+
+test("VCF scene exposes the shared ABI version before GPU initialization", () => {
+  const scene = new VCFSceneGPU({canvas:{}});
+  assert.equal(scene.sceneAbiVersion, 1);
+  assert.equal(scene.report().state, "uninitialized");
+  assert.equal(scene.report().nodeCount, 0);
+  assert.equal(scene.report().edgeCount, 0);
+  scene.destroy();
+});
+
+test("scene ABI rejects unknown edge direction values", () => {
+  assert.throws(()=>packEdgeRecords([{ax:0,ay:0,bx:0.5,by:0,direction:"sideways"}]),/edge direction/);
 });
