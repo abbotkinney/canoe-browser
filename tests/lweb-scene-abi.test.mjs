@@ -40,7 +40,7 @@ test("scene ABI packers reject invalid trust and texture values", () => {
 test("pinned LWeb runtime enforces memory budget and releases tracked resources", () => {
   const runtime = new LWebGPUContext({maxBytes:16});
   runtime.state = "ready";
-  runtime.device = {createBuffer:({size})=>({size,destroy(){this.destroyed=true;}})};
+  runtime.device = {features:new Set(),createBuffer:({size})=>({size,destroy(){this.destroyed=true;}})};
   const resource = runtime.createBuffer({id:"test-buffer",size:16,usage:0});
   assert.equal(runtime.report().allocatedBytes,16);
   assert.throws(()=>runtime.createBuffer({id:"over-budget",size:4,usage:0}),/memory cap/);
