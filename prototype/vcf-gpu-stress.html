@@ -30,7 +30,7 @@ function makeGraph(count){
 }
 try{
  renderer=await new VCFSceneGPU({canvas:$("#scene"),onStatus:s=>status.textContent=s}).init();
- $("#limit").textContent=(renderer.device.limits.maxStorageBufferBindingSize/1048576).toFixed(0)+" MB";
+ $("#limit").textContent=renderer.isFallback?"Canvas 2D · CPU":(renderer.device.limits.maxStorageBufferBindingSize/1048576).toFixed(0)+" MB";if(renderer.isFallback){document.querySelectorAll("button[data-count]").forEach(b=>{if(Number(b.dataset.count)>10000)b.disabled=true;});status.textContent="Canvas fallback active · 6K/1K/10K tests available; larger GPU-only loads disabled."; }
  requestAnimationFrame(fpsLoop);
 }catch(e){status.textContent="WebGPU initialization failed: "+e.message;document.querySelectorAll("button[data-count]").forEach(b=>b.disabled=true);}
 document.querySelectorAll("button[data-count]").forEach(button=>button.addEventListener("click",()=>{
