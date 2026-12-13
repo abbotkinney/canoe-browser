@@ -77,10 +77,14 @@ export function projectDirectory(observations, now) {
   const entries = observations.map(item => projectObservation(item, now));
   return {
     valid: true,
-    entries: entries.sort((a, b) =>
-      String(a.network_id ?? "").localeCompare(String(b.network_id ?? "")) ||
-      String(a.source ?? "").localeCompare(String(b.source ?? ""))
-    )
+    entries: entries.sort((a, b) => {
+      const leftNetwork = String(a.network_id ?? "");
+      const rightNetwork = String(b.network_id ?? "");
+      if (leftNetwork !== rightNetwork) return leftNetwork < rightNetwork ? -1 : 1;
+      const leftSource = String(a.source ?? "");
+      const rightSource = String(b.source ?? "");
+      return leftSource === rightSource ? 0 : leftSource < rightSource ? -1 : 1;
+    })
   };
 }
 
