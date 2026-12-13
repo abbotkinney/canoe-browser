@@ -1,0 +1,21 @@
+name: Venice Connect stateless core
+on:
+  push:
+    branches: ["**"]
+    paths: ["venice-connect/**", ".github/workflows/venice-connect-ci.yml"]
+  pull_request:
+    branches: [main]
+    paths: ["venice-connect/**", ".github/workflows/venice-connect-ci.yml"]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  stateless-core:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - run: node --check venice-connect/core/stateless.js
+      - run: node --test venice-connect/tests/stateless.test.mjs
