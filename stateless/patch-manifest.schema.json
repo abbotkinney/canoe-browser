@@ -1,0 +1,27 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://canoe-stateless.onrender.com/patch-manifest.schema.json",
+  "title": "Canoe Patch Manifest",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schema", "version", "channel", "minShell", "notes", "assets"],
+  "properties": {
+    "schema": {"const": "canoe.patch.v1"},
+    "version": {"type": "string", "pattern": "^\\d+\\.\\d+\\.\\d+$"},
+    "channel": {"enum": ["stable", "preview"]},
+    "minShell": {"type": "string", "pattern": "^\\d+\\.\\d+\\.\\d+$"},
+    "notes": {"type": "string", "maxLength": 2000},
+    "assets": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["path", "sha256"],
+        "properties": {
+          "path": {"type": "string", "pattern": "^\\./(?!.*\\.\\.)[a-zA-Z0-9._/-]+$"},
+          "sha256": {"type": "string", "pattern": "^[a-f0-9]{64}$"}
+        }
+      }
+    }
+  }
+}
