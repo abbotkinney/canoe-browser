@@ -97,3 +97,16 @@ The Venice.local home screen includes **LoRa & mesh field guide**. It opens a cu
 The directory is a set of direct HTTPS links, not a proxy or a LoRa gateway. It keeps Meshtastic/MeshCore mesh networking distinct from LoRaWAN infrastructure. The Meshtastic web client may open normally but radio connection features depend on the embedded browser's Web Bluetooth/Web Serial support; USB Serial is primarily a desktop-browser path, so use the official Android Meshtastic app for dependable direct phone-to-radio control. Open a resource while online, then use **SAVE OFFLINE** to keep an MHTML copy in Canoe. The offline archive can be transferred to another Canoe phone over a mutually reachable LAN; ordinary web traffic and full web pages are not sent over LoRa.
 
 The Android WebView uses the phone's regular internet connection for HTTP/HTTPS navigation. Google Safe Browsing remains enabled by the Android WebView default where supported. This initial build does not add tabs, extension support, or downloads.
+
+## Native Canoe runtime adapter
+
+The app-owned Venice.local home screen now exposes the shared Canoe Runtime Contract through a native host bridge. The bridge is attached only to that app-owned home page and removed before ordinary HTTP/HTTPS navigation or offline archive viewing. It is not exposed to arbitrary Internet pages.
+
+The home page includes controls to request permission for:
+- `network.discovery`: start, stop and list the explicitly advertised local HTTP/HTTPS DNS-SD services.
+- `transport.udp`: start/stop the existing foreground UDP Canoe node and list recently seen Canoe peers.
+- `device.identity`: read the locally persisted node ID (a local identifier, not authenticated identity).
+
+Each capability has a separate in-app approval prompt. Grants last only for the current BrowserActivity session. UDP remains plaintext and unauthenticated.
+
+The bridge does not claim LoRa or generic USB/serial support. `transport.lora` and device serial capabilities are not advertised until an actual local driver is installed. The hosted stateless page cannot call this private native bridge; it remains a portable web shell. Full contract and trust-boundary notes: [CANOE_NATIVE_HOST_ADAPTER_V1.md](../../docs/CANOE_NATIVE_HOST_ADAPTER_V1.md).
