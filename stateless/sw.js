@@ -1,5 +1,5 @@
-const CACHE='canoe-shell-v1.0.0';
-const ASSETS=['./','./index.html','./manifest.webmanifest','./patch-manifest.json'];
+const CACHE='canoe-shell-v1.1.0';
+const ASSETS=['./','./index.html','./runtime.js','./manifest.webmanifest','./patch-manifest.json'];
 self.addEventListener('install',event=>event.waitUntil(caches.open(CACHE).then(c=>c.addAll(ASSETS))));
 self.addEventListener('activate',event=>event.waitUntil((async()=>{for(const k of await caches.keys())if(k.startsWith('canoe-shell-')&&k!==CACHE)await caches.delete(k);await self.clients.claim()})()));
 self.addEventListener('message',event=>{if(event.data?.type==='SKIP_WAITING')self.skipWaiting()});
