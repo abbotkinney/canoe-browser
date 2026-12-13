@@ -1,9 +1,9 @@
 package org.canoe.udp
 
-import java.net.URL
 import java.io.ByteArrayInputStream
 import java.io.IOException
 import java.net.HttpURLConnection
+import java.net.URL
 import java.nio.file.Files
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -64,13 +64,8 @@ class VeniceCatalogueClientTest {
                 override fun getInputStream() = ByteArrayInputStream(json)
             }
         }
-        try {
-            val fresh = VeniceCatalogueClient.fetch(endpoint, cache, onlineFactory)
-            assertEquals(false, fresh.cached)
-        } finally {
-            // The default connection factory now sees an unavailable endpoint;
-            // the client must return only the validated last-known-good cache.
-        }
+        val fresh = VeniceCatalogueClient.fetch(endpoint, cache, onlineFactory)
+        assertEquals(false, fresh.cached)
         val offline = VeniceCatalogueClient.fetch(endpoint, cache) { throw IOException("publisher offline") }
         assertEquals(true, offline.cached)
         assertEquals("Cached Venice", offline.title)
