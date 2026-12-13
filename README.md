@@ -4,6 +4,19 @@
 
 Canoe Browser is the browser project. It is not the resolver itself, and it is not a skate-rhythm game. This repository establishes the product boundary and architecture so implementation can grow without confusing the browser with Phonecian Oscar's separate resolver.
 
+## Android app — first usable browser build
+
+The repository now includes a native Android WebView browser shell:
+
+- Address/search bar with URL navigation.
+- Back, Home, and Reload controls.
+- Built-in home screen that opens without a network connection.
+- HTTPS and HTTP page loading, including legacy captive-portal pages.
+- JavaScript and DOM storage for modern websites.
+- Android system handling for mailto: and tel: links.
+
+**Build:** GitHub Actions workflow [Canoe Android APK](.github/workflows/android-apk.yml) builds a debug APK and uploads it as the `canoe-android-debug` workflow artifact. Open the workflow run and download its artifact. This is an early 0.1.0 browser shell, not yet a full Chromium replacement: tabs, downloads, bookmarks, private browsing, and RP13E transport integration are not implemented yet.
+
 ## What we are building
 
 A lightweight browser experience for opening, inspecting, saving, and revisiting resources when connectivity is limited or unavailable. It should make the difference between a resource, a reference to that resource, and permission to retrieve it visible to the user.
@@ -60,11 +73,11 @@ The resolver must remain a component with a narrow interface. Browser navigation
 
 ## Current repository status
 
-This repository currently contains the project charter and architecture boundary. It does **not yet contain a working browser engine, page renderer, network stack, offline cache, or resolver integration**. Those are implementation milestones, not completed features.
+The Android 0.1.0 shell now provides basic browsing and an offline home screen. It is an early usable browser foundation, not yet a full browser product. The captive-portal gateway adapter is source-level integration only and has not been installed on a live Venice gateway. RP13E transport integration remains future work.
 
 The resolver remains in its own repository: [Oscar-resolve](https://github.com/abbotkinney/oscar-resolve).
 
-See [ARCHITECTURE.md](ARCHITECTURE.md) for the initial component map and implementation sequence.
+See [ARCHITECTURE.md](ARCHITECTURE.md) for the component map and implementation sequence.
 
 ## Shared frame architecture
 
@@ -72,11 +85,9 @@ Canoe's transport-neutral point/reference protocol proposal is recorded in [docs
 
 For the first lightweight Linux browser smoke test, see the [architecture and Luakit decision](ARCHITECTURE.md#browser-base-decision).
 
-
 ## Local VCF simulator
 
 A dependency-free local prototype for the point-first exchange is available at [prototype/vcf-simulator.html](prototype/vcf-simulator.html). See [prototype/README.md](prototype/README.md) for run instructions and limitations. It demonstrates ANNOUNCE → empty-payload INQUIRE (subject hash in header) → LOCATE → TRANSFER, plus explicit forward/reverse traversal. It is not a networked or finalized wire implementation.
-
 
 ## VCF wire profile draft
 
@@ -84,11 +95,9 @@ The proposed 13-byte profile, including exact header offsets, little-endian subj
 
 A small dependency-free JavaScript codec is in [prototype/vcf-wire.js](prototype/vcf-wire.js). Open [prototype/vcf-wire-tests.html](prototype/vcf-wire-tests.html) in a browser to run the local test cases. These are draft-profile experiments, not a ratified standard or a deployed network implementation.
 
-
 ## Optional WebGPU visualization
 
 [prototype/webgpu-point-layer.js](prototype/webgpu-point-layer.js) provides an optional offline point renderer. Its presentation-only contract and Canvas fallback requirements are described in [docs/WEBGPU-RENDERING.md](docs/WEBGPU-RENDERING.md). VCF wire semantics and trust decisions remain CPU-side.
-
 
 ## VCF GPU resource graph
 
