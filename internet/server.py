@@ -9,6 +9,13 @@ FRAME_SIZE = 13
 MAX_CLIENTS = 32
 MAX_RATE = 20
 
+def validate_frame(message):
+    if not isinstance(message, bytes) or len(message) != FRAME_SIZE:
+        raise ValueError("expected exactly one 13-byte binary RP13 frame")
+    if message[0] >> 4 not in (1, 2, 3):
+        raise ValueError("unsupported RP13 mode")
+    return message
+
 class Relay:
     def __init__(self):
         self.clients = set()
@@ -22,12 +29,11 @@ class Relay:
         self.last_send[ws] = 0.0
         try:
             async for message in ws:
-                if not isinstance(message, bytes) or len(message) != FRAME_SIZE:
-                    await ws.close(code=1003, reason="expected exactly one 13-byte binary RP13 frame")
-                    break
-                mode = message[0] >> 4
-                if mode not in (1, 2, 3):
-                    await ws.close(code=1008, reason="unsupported RP13 mode")
+                try:
+                    validate_frame(message)
+                except ValueError as exc:
+                    code = 1003 if not isinstance(message, bytes) or len(message) != FRAME_SIZE else 1008
+                    await ws.close(code=code, reason=str(exc))
                     break
                 now = time.monotonic()
                 if now - self.last_send[ws] < 1.0 / MAX_RATE:
