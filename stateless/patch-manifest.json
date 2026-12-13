@@ -1,0 +1,6 @@
+{
+  "version": "1.0.0",
+  "channel": "stable",
+  "minShell": "1.0.0",
+  "notes": "Initial Canoe Stateless release. Shell, resource directory, local bookmarks, import/export, and offline cache."
+}
