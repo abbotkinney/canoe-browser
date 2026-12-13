@@ -50,7 +50,7 @@ The resolver must remain a component with a narrow interface. Browser navigation
 
 ## Current repository status
 
-This repository currently contains the project charter and architecture boundary. It does **not yet contain a working browser engine, page renderer, network stack, offline cache, or resolver integration**. Those are implementation milestones, not completed features.
+This repository now includes an initial native Android Canoe browser proof-of-concept using Android System WebView. It opens ordinary HTTP/HTTPS websites through the phone's normal internet connection, provides a Venice.local home directory and curated LoRa/mesh resource guide, discovers explicitly advertised local HTTP/HTTPS services, saves MHTML pages for offline reading, and shares saved pages with nearby Canoe phones over a separate plaintext VCF-framed UDP LAN transport. This is an initial browser shell, not a full Chrome replacement: tabs, extensions, and downloads are not implemented. Ordinary web traffic is not tunneled over VCF or LoRa. See [Android app instructions](android/udp-demo/README.md).
 
 The resolver remains in its own repository: [Oscar-resolve](https://github.com/abbotkinney/oscar-resolve).
 
