@@ -1,0 +1,12 @@
+<?xml version="1.0" standalone='no'?><!-- Avahi DNS-SD service definition -->
+<!DOCTYPE service-group SYSTEM "avahi-service.dtd">
+<service-group>
+  <name replace-wildcards="yes">Venice.local Catalogue on %h</name>
+  <service>
+    <type>_http._tcp</type>
+    <port>8080</port>
+    <txt-record>venice=1</txt-record>
+    <txt-record>catalog=/index.json</txt-record>
+    <txt-record>version=1</txt-record>
+  </service>
+</service-group>
