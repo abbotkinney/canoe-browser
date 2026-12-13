@@ -17,7 +17,17 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 20
-      - name: Syntax-check all runtime modules
+      - name: Build standalone static portal bundle
+        run: node venice-connect/build-portal.mjs
+      - name: Verify generated bundle files
+        run: |
+          test -s venice-connect/portal/core/stateless.js
+          test -s venice-connect/portal/atlas/atlas.js
+          test -s venice-connect/portal/adapters/android.js
+          test -s venice-connect/portal/adapters/passpoint.js
+          test -s venice-connect/portal/adapters/openroaming.js
+          test -s venice-connect/portal/demo-feed.json
+      - name: Syntax-check runtime modules
         run: |
           node --check venice-connect/core/stateless.js
           node --check venice-connect/atlas/atlas.js
@@ -25,6 +35,7 @@ jobs:
           node --check venice-connect/adapters/passpoint.js
           node --check venice-connect/adapters/openroaming.js
           node --check venice-connect/portal/portal.js
+          node --check venice-connect/build-portal.mjs
       - name: Run Venice Connect tests
         run: npm run test:venice-connect
       - name: Run existing VCF regression tests

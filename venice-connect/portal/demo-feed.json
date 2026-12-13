@@ -1,0 +1,35 @@
+{
+  "schema": "venice-connect.atlas/1",
+  "publisher": "Venice Connect demonstration fixture — synthetic data only",
+  "published_at": "2026-12-12T00:00:00.000Z",
+  "observations": [
+    {
+      "schema": "venice-connect.observation/1",
+      "network_id": "demo.operator.invalid:venice-example",
+      "source": "demo-fixture",
+      "observed_at": "2026-12-12T00:00:00.000Z",
+      "expires_at": "2027-01-12T00:00:00.000Z",
+      "claim": "advertised",
+      "transport": "passpoint",
+      "confidence": 0.25,
+      "attributes": {
+        "operator": "Example community operator (demo)",
+        "description": "Synthetic listing used to demonstrate the Atlas interface. Not a real hotspot."
+      }
+    },
+    {
+      "schema": "venice-connect.observation/1",
+      "network_id": "demo.mesh.invalid:venice-local",
+      "source": "demo-fixture",
+      "observed_at": "2026-12-12T00:00:00.000Z",
+      "expires_at": "2027-01-12T00:00:00.000Z",
+      "claim": "local_only",
+      "transport": "mesh",
+      "confidence": 0.25,
+      "attributes": {
+        "operator": "Example local mesh (demo)",
+        "description": "Synthetic local-only listing. No live mesh has been detected."
+      }
+    }
+  ]
+}
