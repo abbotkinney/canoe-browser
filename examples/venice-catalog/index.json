@@ -1,0 +1,35 @@
+{
+  "schema": "venice.catalog.v1",
+  "title": "Venice.local Community",
+  "updated": "2026-12-09T20:00:00Z",
+  "items": [
+    {
+      "id": "welcome",
+      "type": "website",
+      "title": "Welcome to Venice.local",
+      "description": "Local community home and information.",
+      "url": "/"
+    },
+    {
+      "id": "music-room",
+      "type": "music",
+      "title": "Local music room",
+      "description": "A host-published index of music shared on this network.",
+      "url": "/music/"
+    },
+    {
+      "id": "events-board",
+      "type": "event",
+      "title": "Community events",
+      "description": "Local meetups and happenings.",
+      "url": "/events/"
+    },
+    {
+      "id": "shared-library",
+      "type": "document",
+      "title": "Shared resources",
+      "description": "Documents and pages intentionally published by this host.",
+      "url": "/library/"
+    }
+  ]
+}
