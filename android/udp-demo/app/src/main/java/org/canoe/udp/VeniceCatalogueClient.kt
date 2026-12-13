@@ -32,7 +32,7 @@ object VeniceCatalogueClient {
      * Network is always attempted first. On failure, only a previously validated
      * feed for this exact endpoint may be returned from the app-private cache.
      */
-    fun fetch(endpoint: String, cacheDir: File? = null): Feed {
+    fun fetch(\n        endpoint: String,\n        cacheDir: File? = null,\n        connectionFactory: (URL) -> HttpURLConnection = { it.openConnection() as HttpURLConnection }\n    ): Feed {
         val source = URL(endpoint)
         require(source.protocol == "http" || source.protocol == "https") { "Catalogue must use HTTP or HTTPS" }
         require(source.host.isNotBlank() && source.userInfo == null) { "Invalid catalogue publisher address" }
@@ -40,7 +40,7 @@ object VeniceCatalogueClient {
         var connection: HttpURLConnection? = null
         var networkFailure: Exception? = null
         try {
-            connection = (source.openConnection() as HttpURLConnection).apply {
+            connection = connectionFactory(source).apply {
                 connectTimeout = 5000
                 readTimeout = 5000
                 instanceFollowRedirects = false
