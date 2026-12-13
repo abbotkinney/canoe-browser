@@ -38,6 +38,7 @@ class BrowserActivity : Activity() {
     private var localDiscovery: LocalServiceDiscovery? = null
     private var localDiscoveryButton: Button? = null
     private var localDiscoveryActive = false
+    private var runtimeBridge: CanoeRuntimeBridge? = null
     private var peersReceiverRegistered = false
     private var readinessReceiverRegistered = false
     private val readinessUpdatedReceiver = object : BroadcastReceiver() {
@@ -123,6 +124,8 @@ class BrowserActivity : Activity() {
                     handleHomeAction(request.url.lastPathSegment ?: "")
                     return true
                 }
+                if ((s == "http" || s == "https") && !request.url.host.equals("venice.local", ignoreCase = true)) detachRuntimeBridge()
+                if ((s == "http" || s == "https") && !uri.host.equals("venice.local", ignoreCase = true)) detachRuntimeBridge()
                 return s != "http" && s != "https" && s != "file"
             }
             @Suppress("DEPRECATION")
@@ -136,6 +139,7 @@ class BrowserActivity : Activity() {
                 return s != "http" && s != "https" && s != "file"
             }
             override fun onPageStarted(view: WebView, url: String, favicon: android.graphics.Bitmap?) {
+                if ((url.startsWith("http://") || url.startsWith("https://")) && !Uri.parse(url).host.equals("venice.local", ignoreCase = true)) detachRuntimeBridge()
                 if (url.startsWith("http://") || url.startsWith("https://")) address.setText(url)
                 status.text = if (offlineMode) "Opening saved offline page…" else "Loading…"
             }
@@ -166,7 +170,8 @@ class BrowserActivity : Activity() {
     private fun showVeniceHome() {
         offlineMode = false
         web.settings.allowFileAccess = false
-        web.settings.javaScriptEnabled = false
+        web.settings.javaScriptEnabled = true
+        attachRuntimeBridge()
         address.setText("venice.local")
         status.text = "VENICE.LOCAL • local directory"
         val html = """
@@ -186,7 +191,31 @@ class BrowserActivity : Activity() {
             <a class="card" href="canoe://action/saved"><b>Offline library</b><span>Open pages saved on this device or received from another Canoe user.</span></a>
             <a class="card" href="canoe://action/receive"><b>Receive a page</b><span>Make this device ready to receive a shared offline page.</span></a>
             <a class="card" href="canoe://action/send"><b>Share a page</b><span>Send a saved page to a nearby Canoe peer.</span></a>
+            <section class="card"><b>Canoe Runtime • native host</b><span id="runtime-info">Checking host adapter…</span>
+              <p><button onclick="runRuntime('network.discovery','start')">Allow &amp; start local service discovery</button></p>
+              <p><button onclick="runRuntime('network.discovery','list')">List discovered web services</button></p>
+              <p><button onclick="runRuntime('transport.udp','start')">Allow &amp; start UDP peer node</button></p>
+              <p><button onclick="runRuntime('transport.udp','peers')">List nearby Canoe peers</button></p>
+              <p><button onclick="runRuntime('transport.udp','stop')">Stop UDP peer node</button></p>
+              <pre id="runtime-result" style="white-space:pre-wrap;overflow-wrap:anywhere;color:#b9c6d8"></pre>
+            </section>
             <p class="foot">Local-first • No account required • No internet required for this home screen</p>
+            <script>
+            (function(){
+              var pending={},seq=0;
+              window.CanoeRuntimeHost={_resolve:function(id,result){if(pending[id]){pending[id](result);delete pending[id];}}};
+              function call(method,args){return new Promise(function(resolve){var id='c'+(++seq);pending[id]=resolve;args.push(id);window.CanoeNative[method].apply(window.CanoeNative,args);});}
+              window.CANOE_HOST_RUNTIME={
+                getInfo:async function(){return JSON.parse(CanoeNative.getInfo());},
+                listCapabilities:async function(){return JSON.parse(CanoeNative.listCapabilities());},
+                requestCapability:async function(name){var r=await call('requestCapability',[name]);if(!r.ok)throw Error(r.error||'Capability request failed');return r.data===true;},
+                invoke:async function(capability,operation,payload){var r=await call('invoke',[capability,operation,JSON.stringify(payload||{})]);if(!r.ok)throw Error(r.error||'Native operation failed');return r.data;}
+              };
+              window.CanoeRuntime={contractVersion:'1.0.0',mode:'android-host-adapter',getInfo:window.CANOE_HOST_RUNTIME.getInfo,listCapabilities:window.CANOE_HOST_RUNTIME.listCapabilities,requestCapability:window.CANOE_HOST_RUNTIME.requestCapability,invoke:window.CANOE_HOST_RUNTIME.invoke};
+              window.CANOE_HOST_RUNTIME.getInfo().then(function(i){document.getElementById('runtime-info').textContent=i.name+' v'+i.version+' • '+i.trust+' • contract '+i.contractVersion;}).catch(function(e){document.getElementById('runtime-info').textContent=e.message;});
+              window.runRuntime=async function(cap,op){var out=document.getElementById('runtime-result');try{var allowed=await CanoeRuntime.requestCapability(cap);if(!allowed){out.textContent='Permission denied: '+cap;return;}var data=await CanoeRuntime.invoke(cap,op,{});out.textContent=JSON.stringify(data,null,2);}catch(e){out.textContent='Runtime error: '+e.message;}};
+            })();
+            </script>
             </body></html>
         """.trimIndent()
         web.loadDataWithBaseURL("https://venice.local/", html, "text/html", "UTF-8", null)
@@ -194,6 +223,7 @@ class BrowserActivity : Activity() {
 
     /** Curated Internet directory for LoRa and mesh-network research. */
     private fun showLoraDirectory() {
+        detachRuntimeBridge()
         offlineMode = false
         web.settings.allowFileAccess = false
         web.settings.javaScriptEnabled = false
@@ -246,6 +276,7 @@ class BrowserActivity : Activity() {
     }
 
     private fun navigate(raw: String) {
+        detachRuntimeBridge()
         val target = raw.trim()
         if (target.isEmpty()) return
         offlineMode = false
@@ -303,6 +334,7 @@ class BrowserActivity : Activity() {
     }
 
     private fun openOffline(page: SavedPage) {
+        detachRuntimeBridge()
         offlineMode = true
         web.settings.javaScriptEnabled = false
         web.settings.allowFileAccess = true
@@ -518,6 +550,32 @@ class BrowserActivity : Activity() {
         }
     }
 
+    private fun attachRuntimeBridge() {
+        detachRuntimeBridge()
+        runtimeBridge = CanoeRuntimeBridge(
+            activity = this,
+            webView = web,
+            startLocalDiscovery = { if (!localDiscoveryActive) localDiscoveryButton?.let { toggleLocalServiceDiscovery(it) } },
+            stopLocalDiscovery = { if (localDiscoveryActive) localDiscoveryButton?.let { toggleLocalServiceDiscovery(it) } },
+            localServices = { localDiscovery?.snapshot().orEmpty() },
+            startUdpNode = { startPeerDiscovery() },
+            stopUdpNode = { stopPeerDiscovery() },
+            peers = { PeerDirectory.load(this) },
+            nodeId = { PeerDirectory.stableNodeId(this) }
+        )
+        web.addJavascriptInterface(runtimeBridge!!, "CanoeNative")
+    }
+
+    private fun detachRuntimeBridge() {
+        if (::web.isInitialized) web.removeJavascriptInterface("CanoeNative")
+        runtimeBridge = null
+    }
+
+    private fun stopPeerDiscovery() {
+        startService(Intent(this, CanoeTransportService::class.java).setAction(CanoeTransportService.ACTION_STOP))
+        status.text = "Canoe UDP node stop requested."
+    }
+
     private fun startPeerDiscovery() {
         val intent = Intent(this, CanoeTransportService::class.java)
             .setAction(CanoeTransportService.ACTION_START)
@@ -675,6 +733,7 @@ class BrowserActivity : Activity() {
     }
 
     override fun onStop() {
+        detachRuntimeBridge()
         if (readinessReceiverRegistered) {
             try { unregisterReceiver(readinessUpdatedReceiver) } catch (_: IllegalArgumentException) { }
             readinessReceiverRegistered = false
