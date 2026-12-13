@@ -124,8 +124,8 @@ class BrowserActivity : Activity() {
                     handleHomeAction(request.url.lastPathSegment ?: "")
                     return true
                 }
-                if ((s == "http" || s == "https") && !request.url.host.equals("venice.local", ignoreCase = true)) detachRuntimeBridge()
-                if ((s == "http" || s == "https") && !uri.host.equals("venice.local", ignoreCase = true)) detachRuntimeBridge()
+                if (s == "http" || s == "https") detachRuntimeBridge()
+                if (s == "http" || s == "https") detachRuntimeBridge()
                 return s != "http" && s != "https" && s != "file"
             }
             @Suppress("DEPRECATION")
@@ -139,7 +139,7 @@ class BrowserActivity : Activity() {
                 return s != "http" && s != "https" && s != "file"
             }
             override fun onPageStarted(view: WebView, url: String, favicon: android.graphics.Bitmap?) {
-                if ((url.startsWith("http://") || url.startsWith("https://")) && !Uri.parse(url).host.equals("venice.local", ignoreCase = true)) detachRuntimeBridge()
+                if (url != "https://venice.local/") detachRuntimeBridge()
                 if (url.startsWith("http://") || url.startsWith("https://")) address.setText(url)
                 status.text = if (offlineMode) "Opening saved offline page…" else "Loading…"
             }
