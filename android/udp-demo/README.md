@@ -94,6 +94,6 @@ The Venice.local home screen includes **LoRa & mesh field guide**. It opens a cu
 - The Things Network
 - LoRa Alliance developer resources
 
-The directory is a set of direct HTTPS links, not a proxy or a LoRa gateway. It keeps Meshtastic/MeshCore mesh networking distinct from LoRaWAN infrastructure. Open a resource while online, then use **SAVE OFFLINE** to keep an MHTML copy in Canoe. The offline archive can be transferred to another Canoe phone over a mutually reachable LAN; ordinary web traffic and full web pages are not sent over LoRa.
+The directory is a set of direct HTTPS links, not a proxy or a LoRa gateway. It keeps Meshtastic/MeshCore mesh networking distinct from LoRaWAN infrastructure. The Meshtastic web client may open normally but radio connection features depend on the embedded browser's Web Bluetooth/Web Serial support; USB Serial is primarily a desktop-browser path, so use the official Android Meshtastic app for dependable direct phone-to-radio control. Open a resource while online, then use **SAVE OFFLINE** to keep an MHTML copy in Canoe. The offline archive can be transferred to another Canoe phone over a mutually reachable LAN; ordinary web traffic and full web pages are not sent over LoRa.
 
 The Android WebView uses the phone's regular internet connection for HTTP/HTTPS navigation. Google Safe Browsing remains enabled by the Android WebView default where supported. This initial build does not add tabs, extension support, or downloads.
