@@ -10,6 +10,12 @@ A lightweight browser experience for opening, inspecting, saving, and revisiting
 
 The browser is the user-facing application. It owns navigation, tabs or workspaces, rendering, local history, saved/offline content, and the interaction model.
 
+## Captive portal — current implementation focus
+
+The Canoe captive portal is the front door for the Venice local network. Open the [Canoe captive portal preview](captive-portal/index.html) or read its [integration notes](captive-portal/README.md).
+
+The selected gateway engine is [openNDS](https://github.com/openNDS/openNDS). Canoe owns the portal experience; openNDS handles captive detection, network gating, and session authorization. The portal preview is not yet connected to a live gateway, and its Continue action deliberately fails closed.
+
 ## Relationship to Oscar-resolve
 
 The existing public project [abbotkinney/oscar-resolve](https://github.com/abbotkinney/oscar-resolve) is a separate, reusable resolution and policy component. Canoe Browser may call it through a defined adapter; it should not copy its implementation or silently absorb its authority model.
