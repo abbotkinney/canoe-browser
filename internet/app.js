@@ -9,7 +9,7 @@
   if(!Number.isInteger(field)||field<0||field>65535) throw Error('Row/tick must fit u16.');
   const p=$('payload').value.trim().replace(/\s+/g,'');
   if(!/^[0-9a-fA-F]{20}$/.test(p)) throw Error('Payload must be exactly 10 bytes (20 hex characters).');
-  const bytes=new Uint8Array(13); bytes[0]=(mode<<4)|node; bytes[1]=field>>8; bytes[2]=field&255;
+  const bytes=new Uint8Array(13); bytes[0]=(mode<<4)|node; if(mode===3){bytes[1]=field>>8;bytes[2]=field&255;} // Mode 1 reserves bytes 1–2.
   for(let i=0;i<10;i++) bytes[i+3]=parseInt(p.slice(i*2,i*2+2),16);
   if(mode===1){
    const view=new DataView(bytes.buffer); const lat=view.getInt32(3,false),lon=view.getInt32(7,false);
