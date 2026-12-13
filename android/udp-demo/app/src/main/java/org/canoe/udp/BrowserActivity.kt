@@ -125,7 +125,6 @@ class BrowserActivity : Activity() {
                     return true
                 }
                 if (s == "http" || s == "https") detachRuntimeBridge()
-                if (s == "http" || s == "https") detachRuntimeBridge()
                 return s != "http" && s != "https" && s != "file"
             }
             @Suppress("DEPRECATION")
@@ -136,6 +135,7 @@ class BrowserActivity : Activity() {
                     handleHomeAction(uri.lastPathSegment ?: "")
                     return true
                 }
+                if (s == "http" || s == "https") detachRuntimeBridge()
                 return s != "http" && s != "https" && s != "file"
             }
             override fun onPageStarted(view: WebView, url: String, favicon: android.graphics.Bitmap?) {
