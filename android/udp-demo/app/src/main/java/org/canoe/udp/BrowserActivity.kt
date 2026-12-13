@@ -224,7 +224,7 @@ class BrowserActivity : Activity() {
             <a class="card" href="https://lora-alliance.org/lorawan-for-developers/"><b>LoRa Alliance</b><span>LoRaWAN standards and developer resources.</span></a>
             <h2>Use Canoe with these resources</h2>
             <p>Open a page while online, then tap <b>SAVE OFFLINE</b> to keep an MHTML copy in Canoe. Saved pages can be reopened offline and shared with another Canoe phone on the same reachable LAN. This does not send ordinary web pages over LoRa.</p>
-            <p><a class="back" href="https://venice.local/">← Back to Venice.local</a></p>
+            <p><a class="back" href="canoe://action/home">← Back to Venice.local</a></p>
             </body></html>
         """.trimIndent()
         web.loadDataWithBaseURL("https://venice.local/lora/", html, "text/html", "UTF-8", null)
@@ -240,6 +240,7 @@ class BrowserActivity : Activity() {
             "receive" -> receivePage()
             "send" -> showSendPage()
             "lora" -> showLoraDirectory()
+            "home" -> showVeniceHome()
             else -> status.text = "Unknown Venice.local action."
         }
     }
