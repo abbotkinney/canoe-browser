@@ -1,6 +1,25 @@
 {
-  "version": "1.0.0",
+  "schema": "canoe.patch.v1",
+  "version": "1.1.0",
   "channel": "stable",
-  "minShell": "1.0.0",
-  "notes": "Initial Canoe Stateless release. Shell, resource directory, local bookmarks, import/export, and offline cache."
+  "minShell": "1.1.0",
+  "notes": "Canoe runtime contract v1.0, capability-aware browser fallback, and integrity-checked patch manager.",
+  "assets": [
+    {
+      "path": "./index.html",
+      "sha256": "0373f4a27eb576b15b38db3f2913f37fbda7ce9e19de1b846007ba72eb6ff6b6"
+    },
+    {
+      "path": "./runtime.js",
+      "sha256": "51a56cf3266afa02507b93b405c80740217c60b391a2ad5e647969e6e6f5fe4c"
+    },
+    {
+      "path": "./sw.js",
+      "sha256": "0308729e51384b94df49fe624cbfcbec01f9a0894a52d9659a1c9f1d64980667"
+    },
+    {
+      "path": "./manifest.webmanifest",
+      "sha256": "bc1ee549ba2e9d13ab596411937b333de25178f242c034f7624d976d0dac775e"
+    }
+  ]
 }
