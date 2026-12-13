@@ -1,23 +1,25 @@
 import unittest
-from server import FRAME_SIZE, Relay
+from server import FRAME_SIZE, validate_frame
 
 class FrameValidationTests(unittest.TestCase):
-    def test_frame_size_constant(self):
-        self.assertEqual(FRAME_SIZE, 13)
-
-    def test_all_supported_modes(self):
+    def test_accepts_all_documented_modes_unchanged(self):
         for mode in (1, 2, 3):
             frame = bytes([(mode << 4) | 1]) + bytes(12)
-            self.assertEqual(len(frame), 13)
-            self.assertIn(frame[0] >> 4, (1, 2, 3))
+            self.assertIs(validate_frame(frame), frame)
 
-    def test_reject_unknown_mode(self):
-        frame = bytes([0x41]) + bytes(12)
-        self.assertNotIn(frame[0] >> 4, (1, 2, 3))
-
-    def test_reject_wrong_lengths(self):
+    def test_rejects_wrong_lengths_including_nineteen(self):
         for size in (0, 12, 14, 19):
-            self.assertNotEqual(size, FRAME_SIZE)
+            with self.subTest(size=size):
+                with self.assertRaises(ValueError):
+                    validate_frame(bytes(size))
+
+    def test_rejects_text_frames(self):
+        with self.assertRaises(ValueError):
+            validate_frame("RP13")
+
+    def test_rejects_unknown_mode(self):
+        with self.assertRaises(ValueError):
+            validate_frame(bytes([0x41]) + bytes(12))
 
 if __name__ == "__main__":
     unittest.main()
