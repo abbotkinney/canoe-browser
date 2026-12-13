@@ -81,3 +81,19 @@ The Canoe Browser screen now includes **FIND LOCAL WEB SERVICES** / **STOP LOCAL
 ## Venice.local home directory (L2)
 
 The browser's **HOME** button now opens a built-in Venice.local directory rendered from local app content; it does not fetch a website, require DNS, or require an internet connection. The directory links to local HTTP/HTTPS service discovery, the saved/offline page library, receiving a page, and sharing a saved page with a nearby Canoe peer. The local action links are intercepted by Canoe and routed to the existing native flows. This is an initial local directory shell: it does not yet provide a hosted community catalogue, music index, user profiles, or automatic service metadata aggregation. Those require separately advertised local services and a later catalogue format.
+
+
+## LoRa and mesh Internet directory
+
+The Venice.local home screen includes **LoRa & mesh field guide**. It opens a curated directory of external documentation and clients over the phone's ordinary Wi-Fi/mobile internet connection:
+
+- Meshtastic documentation and web client
+- MeshCore
+- Reticulum Network Stack
+- ChirpStack
+- The Things Network
+- LoRa Alliance developer resources
+
+The directory is a set of direct HTTPS links, not a proxy or a LoRa gateway. It keeps Meshtastic/MeshCore mesh networking distinct from LoRaWAN infrastructure. Open a resource while online, then use **SAVE OFFLINE** to keep an MHTML copy in Canoe. The offline archive can be transferred to another Canoe phone over a mutually reachable LAN; ordinary web traffic and full web pages are not sent over LoRa.
+
+The Android WebView uses the phone's regular internet connection for HTTP/HTTPS navigation. Google Safe Browsing remains enabled by the Android WebView default where supported. This initial build does not add tabs, extension support, or downloads.
