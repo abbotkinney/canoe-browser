@@ -1,0 +1,93 @@
+import { projectDirectory, validateObservation } from "../core/stateless.js";
+import { createNetworkAtlas } from "../atlas/atlas.js";
+import { createAndroidAdapter } from "../adapters/android.js";
+import { createPasspointAdapter } from "../adapters/passpoint.js";
+import { createOpenRoamingAdapter } from "../adapters/openroaming.js";
+
+const $ = selector => document.querySelector(selector);
+const atlas = createNetworkAtlas();
+const android = createAndroidAdapter();
+const passpoint = createPasspointAdapter(android);
+const openroaming = createOpenRoamingAdapter();
+
+const esc = value => String(value ?? "").replace(/[&<>"']/g, c => ({
+  "&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"
+}[c]));
+
+function renderAtlas() {
+  const result = projectDirectory(atlas.observations, Date.now());
+  const entries = result.entries.filter(item => item.state !== "expired" && item.state !== "invalid");
+  $("#feed-status").textContent = atlas.observations.length
+    ? `${entries.length} current / ${atlas.observations.length} observations`
+    : "No feed loaded";
+  if (!entries.length) {
+    $("#network-list").innerHTML = '<div class="empty"><strong>No current network claims.</strong><span>Import a network feed. The Atlas will not invent nearby networks or mistake sample data for live coverage.</span></div>';
+    return;
+  }
+  $("#network-list").innerHTML = entries.map(item => {
+    const original = atlas.observations.find(x => x.network_id === item.network_id && x.source === item.source);
+    const label = item.state.replaceAll("_", " ");
+    const operator = original?.attributes?.operator ?? "Operator not specified";
+    const detail = original?.attributes?.description ?? "No additional operator information.";
+    return `<article class="network-card"><header><div><h3>${esc(operator)}</h3><p>${esc(detail)}</p></div><span class="state">${esc(label)}</span></header><div class="meta"><span>${esc(item.transport)}</span><span>Source: ${esc(item.source)}</span><span>Expires: ${esc(new Date(item.expires_at).toLocaleString())}</span></div></article>`;
+  }).join("");
+}
+
+async function importFeedText(text) {
+  const result = atlas.importText(text);
+  if (!result.ok) throw new Error(result.error);
+  renderAtlas();
+}
+
+$("#feed-file").addEventListener("change", async event => {
+  const file = event.target.files?.[0];
+  if (!file) return;
+  try {
+    if (file.size > 1024 * 1024) throw new Error("Feed exceeds the 1 MiB import limit.");
+    await importFeedText(await file.text());
+  } catch (error) {
+    $("#feed-status").textContent = error.message;
+  }
+  event.target.value = "";
+});
+
+$("#load-demo").addEventListener("click", async () => {
+  try {
+    const response = await fetch("../atlas/demo-feed.json", { cache: "no-store" });
+    if (!response.ok) throw new Error("Demo feed could not be loaded from this location.");
+    await importFeedText(await response.text());
+    $("#feed-status").textContent = "Demonstration data · not live coverage";
+  } catch (error) { $("#feed-status").textContent = error.message; }
+});
+
+$("#clear-atlas").addEventListener("click", () => { atlas.clear(); renderAtlas(); });
+
+$("#wifi-settings").addEventListener("click", async () => {
+  const result = await android.openWifiSettings();
+  $("#android-status").textContent = result.message;
+});
+
+$("#passpoint-start").addEventListener("click", async () => {
+  const url = $("#passpoint-url").value.trim();
+  const result = await passpoint.beginEnrollment({ enrollmentUrl: url, userRequested: true });
+  $("#passpoint-status").textContent = result.message;
+  if (result.url) window.open(result.url, "_blank", "noopener,noreferrer");
+});
+
+$("#openroaming-start").addEventListener("click", async () => {
+  const result = openroaming.beginProvisioning({
+    portalUrl: $("#openroaming-url").value.trim(),
+    userRequested: true
+  });
+  $("#openroaming-status").textContent = result.message;
+  if (result.url) window.open(result.url, "_blank", "noopener,noreferrer");
+});
+
+async function showHostCapabilities() {
+  const result = await android.capabilities();
+  $("#android-status").textContent = result.available
+    ? `Canoe native host detected. Capabilities: ${result.capabilities.join(", ") || "none reported"}.`
+    : result.message;
+}
+showHostCapabilities();
+renderAtlas();

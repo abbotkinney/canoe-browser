@@ -1,0 +1,81 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="theme-color" content="#10211f">
+  <meta name="description" content="Canoe's offline-first community connectivity portal.">
+  <title>Venice Connect · Canoe</title>
+  <link rel="stylesheet" href="./portal.css">
+</head>
+<body>
+  <header class="topbar">
+    <a class="brand" href="./index.html" aria-label="Venice Connect home"><span class="brand-mark">V</span><span>VENICE CONNECT<small>by Canoe Browser</small></span></a>
+    <span class="mode"><i></i> Local-first portal</span>
+  </header>
+  <main>
+    <section class="hero">
+      <p class="eyebrow">ONE PORTAL · MANY NETWORK OWNERS</p>
+      <h1>Your doorway to<br><em>the connected city.</em></h1>
+      <p class="lede">Find participating networks, understand what is actually available, and continue through the network owner's authorized sign-in.</p>
+      <div class="hero-actions">
+        <a class="button primary" href="#atlas">Explore Network Atlas</a>
+        <a class="button secondary" href="#connect">Connection options</a>
+      </div>
+      <p class="notice">No central account required. No network access is claimed until the device or operator confirms it.</p>
+    </section>
+
+    <section id="atlas" class="section">
+      <div class="section-heading"><div><p class="eyebrow">01 / NETWORK ATLAS</p><h2>What can we see?</h2></div><span id="feed-status" class="status">No feed loaded</span></div>
+      <div class="toolbar">
+        <label class="file-button">Import a network feed<input id="feed-file" type="file" accept="application/json,.json"></label>
+        <button id="load-demo" class="button secondary" type="button">Show demo data</button>
+        <button id="clear-atlas" class="text-button" type="button">Clear view</button>
+      </div>
+      <p class="hint">Feeds are read on this device and held in memory for this page session only. Importing a feed does not connect to a network.</p>
+      <div id="network-list" class="network-list" aria-live="polite"><div class="empty"><strong>Your Atlas starts here.</strong><span>Import a signed or operator-published JSON feed, or view clearly marked demo entries.</span></div></div>
+      <details class="feed-help"><summary>What do these network states mean?</summary><p><b>Advertised</b> means a source says a network exists. <b>Reachable</b> means a current device observation can see it. <b>Authenticated</b> means the operator or OS confirmed access. <b>Internet verified</b> means a recent connectivity probe succeeded. <b>Local only</b> means local resources may work without internet. Expired evidence is never shown as current.</p></details>
+    </section>
+
+    <section id="connect" class="section connect-section">
+      <div class="section-heading"><div><p class="eyebrow">02 / CONNECTION OPTIONS</p><h2>Use the network's front door.</h2></div></div>
+      <div class="connect-grid">
+        <article class="connect-card">
+          <span class="number">A</span><h3>Android Wi-Fi</h3>
+          <p>Ask the Android host for supported network capabilities. If this portal is running in an ordinary browser, use Android's own Wi-Fi settings.</p>
+          <button id="wifi-settings" class="button primary" type="button">Open Wi-Fi settings</button>
+          <p id="android-status" class="small-status" aria-live="polite">Checking for Canoe's native Android bridge…</p>
+        </article>
+        <article class="connect-card">
+          <span class="number">B</span><h3>Passpoint</h3>
+          <p>Use an authorized provider's profile-enrollment flow. Android installs and manages Passpoint profiles; this page never handles EAP passwords or private keys.</p>
+          <label for="passpoint-url">Provider enrollment URL</label>
+          <input id="passpoint-url" class="url-input" type="url" placeholder="https://provider.example/enroll">
+          <button id="passpoint-start" class="button secondary" type="button">Continue to provider</button>
+          <p id="passpoint-status" class="small-status" aria-live="polite">Profile installation requires a supported native host and a participating provider.</p>
+        </article>
+        <article class="connect-card">
+          <span class="number">C</span><h3>OpenRoaming</h3>
+          <p>OpenRoaming federation is operated by participating network providers and identity providers. Canoe can hand you to their authorized provisioning portal.</p>
+          <label for="openroaming-url">Operator / identity-provider portal</label>
+          <input id="openroaming-url" class="url-input" type="url" placeholder="https://operator.example/openroaming">
+          <button id="openroaming-start" class="button secondary" type="button">Open authorized portal</button>
+          <p id="openroaming-status" class="small-status" aria-live="polite">No federation membership or credentials are assumed.</p>
+        </article>
+      </div>
+    </section>
+
+    <section class="section principles">
+      <p class="eyebrow">03 / THE VENICE CONNECT MODEL</p>
+      <h2>Federated, not centralized.</h2>
+      <div class="principle-grid">
+        <div><b>Operators keep authority</b><span>Authentication, accounting, consent, and revocation stay with their owners.</span></div>
+        <div><b>Evidence has an expiry</b><span>A network listing is not a promise that the network is reachable or usable.</span></div>
+        <div><b>Offline is a real mode</b><span>The portal and local resource catalogue remain useful without internet access.</span></div>
+      </div>
+    </section>
+  </main>
+  <footer><span>VENICE CONNECT · CANOE</span><span>Stateless coordinator · local-first interface</span></footer>
+  <script type="module" src="./portal.js"></script>
+</body>
+</html>
