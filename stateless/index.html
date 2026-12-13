@@ -1,0 +1,57 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#101b20">
+<meta name="description" content="Canoe — a portable, local-first resource navigator for the open internet and Venice network.">
+<link rel="manifest" href="./manifest.webmanifest">
+<title>Canoe — Stateless</title>
+<style>
+:root{color-scheme:dark;--bg:#101b20;--panel:#19282e;--line:#30434b;--ink:#edf4f3;--muted:#a9b9b9;--accent:#9bd6bc}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 system-ui,sans-serif}header,main,footer{max-width:900px;margin:auto;padding:20px}header{padding-top:calc(22px + env(safe-area-inset-top));display:flex;justify-content:space-between;align-items:center;gap:12px}h1{font-size:1.8rem;margin:0;letter-spacing:.02em}h2{font-size:1.05rem;margin:0 0 12px}p{color:var(--muted);margin:.4rem 0}.eyebrow{color:var(--accent);font-size:.78rem;letter-spacing:.13em;text-transform:uppercase}.panel{background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:18px;margin:14px 0}.search{display:flex;gap:8px;margin-top:14px}.search input{flex:1;min-width:0}input,button{font:inherit;border-radius:10px;border:1px solid var(--line);padding:12px;background:#0d171b;color:var(--ink)}button{cursor:pointer;background:#29433d;border-color:#45685d}a{color:var(--accent);text-decoration:none}a:hover{text-decoration:underline}.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:10px}.tile{display:block;background:#132127;border:1px solid var(--line);border-radius:12px;padding:14px;min-height:88px}.tile strong{display:block;margin-bottom:4px}.small{font-size:.86rem;color:var(--muted)}.status{display:flex;gap:8px;flex-wrap:wrap}.pill{border:1px solid var(--line);border-radius:999px;padding:5px 10px;font-size:.78rem;color:var(--muted)}#update{display:none}footer{padding-bottom:calc(28px + env(safe-area-inset-bottom));color:var(--muted);font-size:.82rem}
+</style>
+</head>
+<body>
+<header><div><div class="eyebrow">Venice · portable resource navigator</div><h1>CANOE</h1><p>One address. Your resources. Your runtime.</p></div><span class="pill">Stateless shell</span></header>
+<main>
+<section class="panel">
+<h2>Go somewhere</h2><p>Open an ordinary website, a LoRa resource, or a local Venice address reachable from this network.</p>
+<form class="search" id="nav"><input id="address" type="text" inputmode="url" autocomplete="url" placeholder="https://example.org or venice.local" aria-label="Address"><button>Open</button></form>
+<p class="small">Canoe opens destinations directly. It does not proxy your traffic or claim access to private networks.</p>
+</section>
+<section class="panel"><h2>Runtime capabilities</h2><div class="status" id="caps"><span class="pill">Checking environment…</span></div><p class="small" id="runtime-note">The web shell reports browser capabilities. A future Canoe OS runtime can provide additional adapters through the same interface.</p></section>
+<section class="panel"><h2>LoRa & mesh field directory</h2><div class="grid">
+<a class="tile" href="https://meshtastic.org/docs/" target="_blank" rel="noopener"><strong>Meshtastic</strong><span class="small">Mesh radio documentation</span></a>
+<a class="tile" href="https://meshcore.co.uk/" target="_blank" rel="noopener"><strong>MeshCore</strong><span class="small">Mesh networking project</span></a>
+<a class="tile" href="https://reticulum.network/" target="_blank" rel="noopener"><strong>Reticulum</strong><span class="small">Network stack and interfaces</span></a>
+<a class="tile" href="https://www.chirpstack.io/docs/" target="_blank" rel="noopener"><strong>ChirpStack</strong><span class="small">LoRaWAN network server</span></a>
+<a class="tile" href="https://www.thethingsnetwork.org/docs/" target="_blank" rel="noopener"><strong>The Things Network</strong><span class="small">LoRaWAN community network</span></a>
+<a class="tile" href="https://lora-alliance.org/" target="_blank" rel="noopener"><strong>LoRa Alliance</strong><span class="small">Standards and ecosystem</span></a>
+</div></section>
+<section class="panel"><h2>Your local Canoe state</h2><p>Saved references stay in this browser profile. They are not uploaded to Canoe's host.</p><form class="search" id="save"><input id="bookmark" type="url" placeholder="https://… to save" aria-label="Reference to save"><button>Save</button></form><ul id="saved"></ul><button id="export" type="button">Export local state</button> <button id="import" type="button">Import state</button><input id="import-file" type="file" accept="application/json" hidden></section>
+<section class="panel"><h2>Update channel</h2><div class="status"><span class="pill" id="version">Shell v1.0.0</span><span class="pill" id="patch">Patch manifest: checking</span></div><p class="small" id="update-note">Canoe checks for its own published shell updates. Updates replace Canoe assets only; they do not grant extra browser permissions or silently install device code.</p><button id="update" type="button">Apply Canoe update</button></section>
+</main>
+<footer>Open implementation · no account · no tracking · no server-side user session.<br>Browser security boundaries remain in force. Hardware access belongs to a trusted Canoe runtime and its explicit permission model.</footer>
+<script>
+const KEY='canoe.stateless.state.v1'; const VERSION='1.0.0';
+const $=id=>document.getElementById(id);
+let state={bookmarks:[]};
+try{state=Object.assign(state,JSON.parse(localStorage.getItem(KEY)||'{}'))}catch{}
+function persist(){localStorage.setItem(KEY,JSON.stringify(state));renderSaved()}
+function renderSaved(){$('saved').replaceChildren();(state.bookmarks||[]).forEach((u,i)=>{const li=document.createElement('li'),a=document.createElement('a'),b=document.createElement('button');a.href=u;a.textContent=u;a.target='_blank';a.rel='noopener';b.textContent=' Remove';b.type='button';b.onclick=()=>{state.bookmarks.splice(i,1);persist()};li.append(a,b);$('saved').append(li)})}
+renderSaved(); $('version').textContent='Shell v'+VERSION;
+$('nav').addEventListener('submit',e=>{e.preventDefault();let v=$('address').value.trim();if(!v)return;if(!/^[a-zA-Z][a-zA-Z0-9+.-]*:/.test(v))v='https://'+v;try{const u=new URL(v);if(!['http:','https:'].includes(u.protocol))throw Error();location.href=u.href}catch{$('address').setCustomValidity('Use an http:// or https:// address.');$('address').reportValidity();$('address').setCustomValidity('')}});
+$('save').addEventListener('submit',e=>{e.preventDefault();try{const u=new URL($('bookmark').value);if(!['http:','https:'].includes(u.protocol))return;if(!state.bookmarks.includes(u.href))state.bookmarks.push(u.href);persist();$('bookmark').value=''}catch{}});
+$('export').onclick=()=>{const blob=new Blob([JSON.stringify({format:'canoe-state-v1',...state},null,2)],{type:'application/json'});const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download='canoe-state.json';a.click();URL.revokeObjectURL(a.href)};
+$('import').onclick=()=>$('import-file').click();
+$('import-file').onchange=async e=>{const f=e.target.files[0];if(!f)return;try{const d=JSON.parse(await f.text());if(d.format!=='canoe-state-v1'||!Array.isArray(d.bookmarks))throw Error();state.bookmarks=[...new Set(d.bookmarks.filter(x=>typeof x==='string'&&/^https?:\/\//.test(x)))];persist()}catch{alert('That file is not a valid Canoe state export.')}e.target.value=''};
+function reportCaps(){const caps=['HTTP/HTTPS navigation','Local browser storage','Offline shell cache'];if('serviceWorker'in navigator)caps.push('Service worker updates');if('bluetooth'in navigator)caps.push('Web Bluetooth API (permission required)');if('usb'in navigator)caps.push('WebUSB API (permission required)');if('serial'in navigator)caps.push('Web Serial API (permission required)');$('caps').replaceChildren(...caps.map(c=>{const s=document.createElement('span');s.className='pill';s.textContent=c;return s}));}
+reportCaps();
+let waitingWorker=null;
+async function checkPatch(){try{const r=await fetch('./patch-manifest.json',{cache:'no-store'});if(!r.ok)throw Error();const m=await r.json();$('patch').textContent='Patch '+m.version+' · '+m.channel;$('update-note').textContent=(m.notes||'Canoe shell update available.')+' Updates do not bypass browser or operating-system permission boundaries.';if(m.version!==VERSION){$('update').style.display='inline-block';$('update').onclick=async()=>{if(waitingWorker){waitingWorker.postMessage({type:'SKIP_WAITING'});return}if(registration)await registration.update();location.reload()}}}catch{$('patch').textContent='Patch manifest unavailable (offline)'}}
+let registration=null;
+if('serviceWorker'in navigator){navigator.serviceWorker.register('./sw.js').then(async reg=>{registration=reg;await reg.update();if(reg.waiting){waitingWorker=reg.waiting;$('update').style.display='inline-block'}reg.addEventListener('updatefound',()=>{const w=reg.installing;w?.addEventListener('statechange',()=>{if(w.state==='installed'&&navigator.serviceWorker.controller){waitingWorker=w;$('update').style.display='inline-block';$('update-note').textContent='A Canoe update is ready. Choose Apply Canoe update to reload.'}})});navigator.serviceWorker.addEventListener('controllerchange',()=>location.reload())}).catch(()=>{});}
+checkPatch();
+</script>
+</body></html>
