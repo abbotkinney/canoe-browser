@@ -1,15 +1,16 @@
-name: Canoe Android UDP demo
+name: Canoe Android browser build
 
 on:
   push:
     paths:
       - "android/udp-demo/**"
-      - ".github/workflows/canoe-android-udp.yml"
-      - ".github/workflows/vcf-prototype-tests.yml"
   pull_request:
     paths:
       - "android/udp-demo/**"
-      - ".github/workflows/canoe-android-udp.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
 
 jobs:
   android-build:
@@ -31,6 +32,7 @@ jobs:
       - name: Upload debug APK
         uses: actions/upload-artifact@v4
         with:
-          name: canoe-udp-demo-debug
+          name: canoe-android-debug
           path: android/udp-demo/app/build/outputs/apk/debug/app-debug.apk
           if-no-files-found: error
+          retention-days: 30
