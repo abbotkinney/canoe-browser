@@ -1,9 +1,9 @@
 package org.canoe.udp
 
 import java.net.URL
-import java.net.InetSocketAddress
+import java.net.InetAddress
+import java.net.ServerSocket
 import java.nio.file.Files
-import com.sun.net.httpserver.HttpServer
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -51,19 +51,32 @@ class VeniceCatalogueClientTest {
         val json = """{"schema":"venice.catalog.v1","title":"Cached Venice","items":[
             {"id":"home","type":"website","title":"Home","url":"/"}
         ]}""".toByteArray()
-        val server = HttpServer.create(InetSocketAddress("127.0.0.1", 0), 0)
-        server.createContext("/catalog.json") { exchange ->
-            exchange.sendResponseHeaders(200, json.size.toLong())
-            exchange.responseBody.use { it.write(json) }
-        }
-        server.start()
-        val endpoint = "http://127.0.0.1:" + server.address.port + "/catalog.json"
+        // Use only java.net APIs available to the Android local unit-test runtime.
+        // A one-shot loopback HTTP response avoids the JDK-only jdk.httpserver module.
+        val server = ServerSocket(0, 1, InetAddress.getByName("127.0.0.1"))
+        val serveOnce = Thread {
+            server.accept().use { socket ->
+                val reader = socket.getInputStream().bufferedReader()
+                while (true) {
+                    val line = reader.readLine() ?: break
+                    if (line.isEmpty()) break
+                }
+                val header = "HTTP/1.1 200 OK\\r\\nContent-Type: application/json\\r\\nContent-Length: ${json.size}\\r\\nConnection: close\\r\\n\\r\\n"
+                socket.getOutputStream().apply {
+                    write(header.toByteArray(Charsets.ISO_8859_1))
+                    write(json)
+                    flush()
+                }
+            }
+        }.apply { isDaemon = true; start() }
+        val endpoint = "http://127.0.0.1:" + server.localPort + "/catalog.json"
         val cache = Files.createTempDirectory("canoe-catalogue-test").toFile()
         try {
             val fresh = VeniceCatalogueClient.fetch(endpoint, cache)
             assertEquals(false, fresh.cached)
         } finally {
-            server.stop(0)
+            server.close()
+            serveOnce.join(1000)
         }
         val offline = VeniceCatalogueClient.fetch(endpoint, cache)
         assertEquals(true, offline.cached)
