@@ -1,0 +1,14 @@
+{
+  "id": "./",
+  "name": "Venice Connect by Canoe",
+  "short_name": "Venice Connect",
+  "description": "Canoe's local-first connectivity portal.",
+  "start_url": "./index.html",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#0d1716",
+  "theme_color": "#10211f",
+  "icons": [
+    { "src": "./icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any maskable" }
+  ]
+}

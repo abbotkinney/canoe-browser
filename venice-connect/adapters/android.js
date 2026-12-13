@@ -1,16 +1,23 @@
-/** Browser-to-native Android host boundary.
- * A normal web page cannot scan, associate, or install Passpoint profiles.
- * The Canoe Android shell may expose the documented bridge below.
+/** Android connectivity adapter. Native Canoe bridge is preferred.
+ * Android browsers fall back to the OS Internet panel on explicit user action.
+ * A web page cannot scan, associate, or install Passpoint profiles.
  */
-export function createAndroidAdapter(host = globalThis.CanoeNative) {
+export const ANDROID_INTERNET_PANEL_INTENT = "intent:#Intent;action=android.settings.panel.action.INTERNET_CONNECTIVITY;end";
+export const ANDROID_WIFI_SETTINGS_INTENT = "intent:#Intent;action=android.settings.WIFI_SETTINGS;end";
+
+export function createAndroidAdapter(host = globalThis.CanoeNative, environment = globalThis) {
   const bridge = host?.connectivity;
+  const isAndroid = /Android/i.test(environment.navigator?.userAgent ?? "");
   return {
     async capabilities() {
       if (!bridge || typeof bridge.capabilities !== "function") {
         return {
           available: false,
           capabilities: [],
-          message: "This page is running without Canoe's Android system bridge. Android owns Wi-Fi access; open Settings to choose a network."
+          platform: isAndroid ? "android-browser" : "browser",
+          message: isAndroid
+            ? "Android phone detected. This browser can request the system Wi-Fi panel, but has no Canoe native bridge."
+            : "No Canoe native Android bridge is present. Use your device's Wi-Fi settings."
         };
       }
       try {
@@ -18,30 +25,40 @@ export function createAndroidAdapter(host = globalThis.CanoeNative) {
         return {
           available: true,
           capabilities: Array.isArray(result?.capabilities) ? result.capabilities.filter(x => typeof x === "string") : [],
-          message: "Native capability response received."
+          platform: "canoe-android",
+          message: "Canoe Android host responded."
         };
       } catch {
-        return { available: false, capabilities: [], message: "Android connectivity bridge did not respond." };
+        return { available: false, capabilities: [], platform: "canoe-android", message: "Canoe's Android connectivity bridge did not respond." };
       }
     },
     async openWifiSettings() {
-      if (typeof bridge?.openWifiSettings !== "function") {
-        return {
-          opened: false,
-          message: "This browser cannot open Android system settings directly. On your phone, open Settings → Network & internet → Internet / Wi-Fi."
-        };
+      if (typeof bridge?.openWifiSettings === "function") {
+        try {
+          await bridge.openWifiSettings();
+          return { requested: true, method: "native-bridge", message: "Requested Android's Internet / Wi-Fi panel from the Canoe host." };
+        } catch {
+          return { requested: false, method: "native-bridge", message: "Canoe could not open Android's Wi-Fi controls. Open Settings → Network & internet → Internet / Wi-Fi." };
+        }
       }
-      try {
-        await bridge.openWifiSettings();
-        return { opened: true, message: "Requested Android Wi-Fi settings from the Canoe host." };
-      } catch {
-        return { opened: false, message: "The Canoe host could not open Wi-Fi settings." };
+      if (isAndroid && typeof environment.location?.assign === "function") {
+        try {
+          environment.location.assign(ANDROID_INTERNET_PANEL_INTENT);
+          return { requested: true, method: "android-intent", message: "Requested Android's Internet panel. Android decides whether to open it; choose Wi-Fi there, then return to Canoe." };
+        } catch {
+          return { requested: false, method: "manual", message: "Android did not accept the settings handoff. Open Settings → Network & internet → Internet / Wi-Fi." };
+        }
       }
+      return {
+        requested: false,
+        method: "manual",
+        message: "Open your phone's Settings → Network & internet → Internet / Wi-Fi to choose a network."
+      };
     },
     async provisionPasspointProfile(request) {
       if (!request?.userRequested) return { outcome: "refuse", message: "User action is required." };
       if (typeof bridge?.passpoint?.provisionProfile !== "function") {
-        return { outcome: "unavailable", message: "Passpoint enrollment requires a Canoe Android host with the native Passpoint adapter. No profile was installed." };
+        return { outcome: "unavailable", message: "AT&T or another participating provider must authorize and supply the Passpoint profile. Android installs and manages it; Canoe cannot create an operator profile." };
       }
       try {
         return await bridge.passpoint.provisionProfile({ enrollmentUrl: request.enrollmentUrl });

@@ -95,6 +95,31 @@ $("#openroaming-start").addEventListener("click", async () => {
   showHandoff("#openroaming-status", result);
 });
 
+let installPrompt = null;
+window.addEventListener("beforeinstallprompt", event => {
+  event.preventDefault();
+  installPrompt = event;
+  $("#install-app").hidden = false;
+});
+$("#install-app").addEventListener("click", async () => {
+  if (!installPrompt) {
+    $("#install-status").textContent = "Use your browser menu → Install app / Add to Home screen.";
+    return;
+  }
+  installPrompt.prompt();
+  const choice = await installPrompt.userChoice;
+  $("#install-status").textContent = choice.outcome === "accepted"
+    ? "Venice Connect installation accepted by Android."
+    : "Installation was not accepted. You can still use the portal in this browser.";
+  installPrompt = null;
+  $("#install-app").hidden = true;
+});
+if ("serviceWorker" in navigator && location.protocol.startsWith("http")) {
+  navigator.serviceWorker.register("./sw.js").catch(() => {
+    $("#install-status").textContent = "Offline caching is unavailable in this browser session.";
+  });
+}
+
 async function showHostCapabilities() {
   const result = await android.capabilities();
   $("#android-status").textContent = result.available

@@ -1,13 +1,14 @@
-# Venice Connect implementation status
+# Implementation status
 
-This increment adds the first user-facing portal and the first client-side integration surfaces.
+This increment makes the Android phone the first-class target for Venice Connect.
 
-| Workstream | Included now | Still requires |
+| Area | Implemented | Boundary |
 |---|---|---|
-| Canoe portal | Responsive static portal, feed import, visible connection handoffs | Embedding in Canoe's eventual native browser shell |
-| Android adapter | Browser-side bridge contract, capability detection, Wi-Fi settings handoff | Native Android host implementation; repository has no Android project |
-| Passpoint | Adapter and provider HTTPS enrollment handoff | Android Passpoint API host + participating provider profile |
-| OpenRoaming | Client provisioning handoff + operator deployment boundary | Operator AAA, RadSec/IdP, federation trust and credentials |
-| Network Atlas | Stateless feed parser, merge, expiry-aware display, synthetic fixture | Signed publisher verification and real operator feeds |
+| Android phone handoff | Android-browser detection and explicit intent request for Android's Internet / Wi-Fi panel | Android may reject browser intent handoff; manual Settings path remains available |
+| Installable portal | PWA manifest, home-screen install affordance, service worker, offline shell cache | First visit needs internet; dynamic network data is not fabricated or cached as live |
+| Android native host | Existing capability bridge detection retained | Repository still has no Android Gradle app module; native bridge can be wired when that source is available |
+| AT&T / Passpoint | Phone-facing explanation and authorized provider enrollment handoff | AT&T must provision an eligible profile; Android manages installed profiles |
+| OpenRoaming | User-authorized HTTPS IdP/operator handoff | Operator AAA, RadSec, federation trust and credentials remain external |
+| Network Atlas | Stateless feed import, provenance and expiry-aware display | Real operator feeds and signed publisher trust still required |
 
-The portal is a usable static prototype. It does not scan the environment, join networks, install profiles, authenticate against OpenRoaming, or claim real coverage. No user testing is required for this development milestone; checks are automated in CI.
+The portal requests Android system settings only after a user taps the button. It does not silently change Wi-Fi, scan, read saved credentials, or install operator profiles.

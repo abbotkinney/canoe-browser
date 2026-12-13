@@ -4,6 +4,9 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <meta name="theme-color" content="#10211f">
+  <link rel="manifest" href="./manifest.webmanifest">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="description" content="Canoe's offline-first community connectivity portal.">
   <title>Venice Connect · Canoe</title>
   <link rel="stylesheet" href="./portal.css">
@@ -11,7 +14,7 @@
 <body>
   <header class="topbar">
     <a class="brand" href="./index.html" aria-label="Venice Connect home"><span class="brand-mark">V</span><span>VENICE CONNECT<small>by Canoe Browser</small></span></a>
-    <span class="mode"><i></i> Local-first portal</span>
+    <span class="mode"><i></i> Android-ready · local-first</span>
   </header>
   <main>
     <section class="hero">
@@ -41,18 +44,20 @@
       <div class="section-heading"><div><p class="eyebrow">02 / CONNECTION OPTIONS</p><h2>Use the network's front door.</h2></div></div>
       <div class="connect-grid">
         <article class="connect-card">
-          <span class="number">A</span><h3>Android Wi-Fi</h3>
-          <p>Ask the Android host for supported network capabilities. If this portal is running in an ordinary browser, use Android's own Wi-Fi settings.</p>
-          <button id="wifi-settings" class="button primary" type="button">Open Wi-Fi settings</button>
+          <span class="number">A</span><h3>Android phone Wi-Fi</h3>
+          <p>Open your phone's Android Internet panel to choose Wi-Fi. Android keeps control of network selection and saved profiles.</p>
+          <button id="wifi-settings" class="button primary" type="button">Open Android Internet / Wi-Fi settings</button>
           <p id="android-status" class="small-status" aria-live="polite">Checking for Canoe's native Android bridge…</p>
+          <button id="install-app" class="button secondary" type="button" hidden>Install Venice Connect</button>
+          <p id="install-status" class="small-status" aria-live="polite">You can add this portal to your phone home screen from the browser menu.</p>
         </article>
         <article class="connect-card">
-          <span class="number">B</span><h3>Passpoint</h3>
-          <p>Use an authorized provider's profile-enrollment flow. Android installs and manages Passpoint profiles; this page never handles EAP passwords or private keys.</p>
-          <label for="passpoint-url">Provider enrollment URL</label>
+          <span class="number">B</span><h3>AT&T / Passpoint</h3>
+          <p>Passpoint is a Wi-Fi roaming standard. If AT&T has provisioned an eligible profile for your phone/account, Android manages it and can connect at matching participating hotspots. Canoe cannot create that entitlement.</p>
+          <label for="passpoint-url">Optional provider enrollment URL</label>
           <input id="passpoint-url" class="url-input" type="url" placeholder="https://provider.example/enroll">
           <button id="passpoint-start" class="button secondary" type="button">Continue to provider</button>
-          <p id="passpoint-status" class="small-status" aria-live="polite">Profile installation requires a supported native host and a participating provider.</p>
+          <p id="passpoint-status" class="small-status" aria-live="polite">Already have an AT&T Passpoint profile? Android manages it in Wi-Fi settings. If not, use AT&T's authorized enrollment flow; Canoe cannot create the profile.</p>
         </article>
         <article class="connect-card">
           <span class="number">C</span><h3>OpenRoaming</h3>

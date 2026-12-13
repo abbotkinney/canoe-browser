@@ -20,6 +20,11 @@ Venice Connect is Canoe's portal-first, stateless-first connectivity coordinatio
 - No silent access, portal bypass, credential scraping, or background scanning.
 - Atlas feed imports are held in page memory and cleared when the page is closed/refreshed.
 
+## Android phone use
+
+- [Android phone integration guide](ANDROID_PHONE.md)
+- [Android host contract](ANDROID_HOST_CONTRACT.md)
+
 ## Key documents
 
 - [Architecture](ARCHITECTURE.md)
