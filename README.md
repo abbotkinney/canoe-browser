@@ -56,6 +56,8 @@ The resolver remains in its own repository: [Oscar-resolve](https://github.com/a
 
 See [ARCHITECTURE.md](ARCHITECTURE.md) for the initial component map and implementation sequence.
 
+The Android Venice.local home screen includes a **LoRa & mesh field guide** with direct links to Meshtastic, MeshCore, Reticulum, ChirpStack, The Things Network, and LoRa Alliance resources. These are opened as ordinary HTTPS pages over the phone's internet connection; VCF/UDP remains a separate LAN/offline page-sharing transport. See the [Android app guide](android/udp-demo/README.md#lora-and-mesh-internet-directory).
+
 ## Shared frame architecture
 
 Canoe's transport-neutral point/reference protocol proposal is recorded in [docs/VENETIAN_COMMON_FRAME_SPEC_V0.1.md](docs/VENETIAN_COMMON_FRAME_SPEC_V0.1.md). It defines the point-first ANNOUNCE → INQUIRE → LOCATE → TRANSFER model, including explicit forward and reverse pointing. It is a proposal pending a tested wire profile; no other project repository is changed by this document.
