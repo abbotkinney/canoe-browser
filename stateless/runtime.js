@@ -14,7 +14,6 @@
   const host = window.CANOE_HOST_RUNTIME;
   const validHost = !!host && REQUIRED.every(k => typeof host[k] === 'function');
   const browserCaps = ['network.http', 'storage.local'];
-  const denied = new Set(['transport.udp', 'transport.lora', 'device.identity', 'device.usb', 'device.serial', 'device.bluetooth', 'filesystem.private']);
   const runtime = {
     contractVersion: '1.0.0',
     mode: validHost ? 'host-adapter' : 'browser',
@@ -36,7 +35,7 @@
     },
     async invoke(capability, operation, payload = {}) {
       if (typeof capability !== 'string' || typeof operation !== 'string') throw new TypeError('Invalid runtime operation');
-      if (!validHost || denied.has(capability)) throw new Error('Capability unavailable in this browser runtime');
+      if (!validHost) throw new Error('Capability unavailable in this browser runtime');
       const allowed = await runtime.listCapabilities();
       if (!allowed.includes(capability)) throw new Error('Capability not advertised by the host runtime');
       return host.invoke(capability, operation, payload);
