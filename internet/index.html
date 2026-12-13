@@ -1,0 +1,52 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#102b2b"><title>Canoe Internet Link — RP13</title>
+<link rel="stylesheet" href="./style.css">
+</head>
+<body>
+<header><div class="eyebrow">CANOE · INTERNET TRANSPORT LAB</div><h1>One protocol. Different paths.</h1><p>Live binary RP13 frames over a standard WebSocket connection. The 13-byte payload stays intact.</p></header>
+<main>
+<section class="status-grid">
+ <article><span class="label">PROTOCOL PAYLOAD</span><strong>13 bytes</strong><small>RP13 v1 · unchanged</small></article>
+ <article><span class="label">INTERNET CARRIAGE</span><strong>WebSocket</strong><small>ws:// LAN · wss:// public internet</small></article>
+ <article><span class="label">RP13E</span><strong class="pending">Not enabled</strong><small>19-byte security profile awaits byte-exact implementation</small></article>
+</section>
+<section class="panel">
+ <div class="panel-head"><div><span class="kicker">01 / CONNECTION</span><h2>Connect to a Canoe relay</h2></div><span id="connectionState" class="pill off">OFFLINE</span></div>
+ <label for="endpoint">WebSocket endpoint</label>
+ <div class="connect-row"><input id="endpoint" value="ws://canoe.lan:8765" autocomplete="url" spellcheck="false"><button id="connect">Connect</button></div>
+ <p class="hint">Use your local DNS name on your offline network. For public internet, use a TLS reverse proxy and <code>wss://</code>. This demo relay is a lab echo/broadcast service, not an authenticated public service.</p>
+</section>
+<section class="panel">
+ <div class="panel-head"><div><span class="kicker">02 / LIVE FRAME</span><h2>Build and send a real RP13 frame</h2></div><span class="pill">BINARY · BIG-ENDIAN</span></div>
+ <div class="controls">
+  <div><label for="mode">Frame mode</label><select id="mode"><option value="3">0x3 · XOR scanline</option><option value="1">0x1 · GPS keyframe</option></select></div>
+  <div><label for="node">Node ID (0–15)</label><input id="node" type="number" min="0" max="15" value="1"></div>
+  <div><label for="row">Row / tick</label><input id="row" type="number" min="0" max="65535" value="7"></div>
+ </div>
+ <label for="payload">10-byte payload (hex, 20 characters)</label>
+ <input id="payload" value="80000000000000000001" spellcheck="false" autocapitalize="off">
+ <div class="button-row"><button id="build" class="secondary">Build frame</button><button id="send" disabled>Send binary frame</button></div>
+ <div class="frame-box"><div class="frame-title"><span>13-BYTE FRAME</span><span id="frameLength">NOT BUILT</span></div><code id="frameHex">—</code><div class="byte-strip" id="byteStrip"></div></div>
+ <div class="metrics"><div><span>Sent</span><strong id="sentCount">0</strong></div><div><span>Received</span><strong id="receivedCount">0</strong></div><div><span>Last RTT</span><strong id="rtt">—</strong></div></div>
+ <p id="message" class="hint" aria-live="polite">Build a frame, connect, then send. The relay returns the same 13 binary bytes.</p>
+</section>
+<section class="panel">
+ <div class="panel-head"><div><span class="kicker">03 / WHAT CHANGES?</span><h2>LoRa vs normal internet</h2></div></div>
+ <div class="compare">
+  <div><h3>RP13 over LoRa</h3><strong>13 B</strong><p>One compact frame per radio payload, subject to radio limits and airtime.</p></div>
+  <div><h3>RP13 over WebSocket</h3><strong>13 B</strong><p>Same binary payload inside a WebSocket binary message. TCP/TLS/WebSocket add transport overhead outside the RP13 frame.</p></div>
+ </div>
+ <div class="note"><b>Security distinction:</b> RP13 itself remains plaintext and unauthenticated. WSS protects the connection in transit, but does not turn RP13 into an end-to-end authenticated frame. RP13E must provide its own verified security semantics before it is advertised as such.</div>
+</section>
+<section class="panel">
+ <div class="panel-head"><div><span class="kicker">04 / SECURITY PROFILE</span><h2>RP13E integration status</h2></div><span class="pill pending-pill">CONFORMANCE PENDING</span></div>
+ <p>The RP13E repository currently contains draft profile documents and vectors, but its interoperability matrix marks authentication, replay protection, anti-downgrade, and cross-runtime conformance as not run. Canoe will not manufacture a 19-byte packet or label a checksum as encryption.</p>
+ <p>Once the RP13E byte layout and reference vectors are executable, this panel becomes the live side-by-side 13-byte / 19-byte comparison.</p>
+</section>
+</main>
+<footer>Canoe Internet Link · experimental integration · no sensitive data · protocol frames are not text messages</footer>
+<script src="./app.js"></script>
+</body></html>
