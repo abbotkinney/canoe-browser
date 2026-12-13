@@ -14,7 +14,7 @@ See [runtime-contract.md](./runtime-contract.md). The browser shell exposes `win
 
 - `patch-manifest.json` follows `patch-manifest.schema.json`.
 - The shell checks schema marker, minimum-shell compatibility, and SHA-256 hashes for every listed same-origin asset using Web Crypto.
-- The service worker stages the new shell; the user activates a waiting worker with the install button.
+- The service worker installs the new shell and automatically activates it after its precache succeeds. The open page reloads when the new worker takes control.
 - Increment the shell version in `index.html`, cache name in `sw.js`, and manifest version together for each release.
 - The manifest hashes detect corruption or mismatched assets. They are **not a digital signature** and do not prove who published a release. Trust currently comes from the HTTPS origin and repository/deployment controls. A later signed-release design can pin an Ed25519 public key in the shell; the private key must never be stored in this repository or frontend.
 - The patch manager updates Canoe's own static assets only. It never evaluates downloaded JavaScript, installs OS code, or expands browser permissions.
