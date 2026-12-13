@@ -11,7 +11,7 @@
     },
     {
       "path": "./runtime.js",
-      "sha256": "51a56cf3266afa02507b93b405c80740217c60b391a2ad5e647969e6e6f5fe4c"
+      "sha256": "4a48e0a3bb5970b7804d1c5aa0de47d6c72d7f808cb3c1bdf0d6c6fd32dc19b5"
     },
     {
       "path": "./sw.js",
