@@ -61,7 +61,7 @@ class VeniceCatalogueClientTest {
                     val line = reader.readLine() ?: break
                     if (line.isEmpty()) break
                 }
-                val header = "HTTP/1.1 200 OK\\r\\nContent-Type: application/json\\r\\nContent-Length: ${json.size}\\r\\nConnection: close\\r\\n\\r\\n"
+                val header = "HTTP/1.1 200 OK\r\nContent-Type: application/json\r\nContent-Length: ${json.size}\r\nConnection: close\r\n\r\n"
                 socket.getOutputStream().apply {
                     write(header.toByteArray(Charsets.ISO_8859_1))
                     write(json)
