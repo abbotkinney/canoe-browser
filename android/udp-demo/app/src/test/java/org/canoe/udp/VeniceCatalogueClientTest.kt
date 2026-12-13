@@ -1,8 +1,9 @@
 package org.canoe.udp
 
 import java.net.URL
-import java.net.InetAddress
-import java.net.ServerSocket
+import java.io.ByteArrayInputStream
+import java.io.IOException
+import java.net.HttpURLConnection
 import java.nio.file.Files
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -51,34 +52,26 @@ class VeniceCatalogueClientTest {
         val json = """{"schema":"venice.catalog.v1","title":"Cached Venice","items":[
             {"id":"home","type":"website","title":"Home","url":"/"}
         ]}""".toByteArray()
-        // Use only java.net APIs available to the Android local unit-test runtime.
-        // A one-shot loopback HTTP response avoids the JDK-only jdk.httpserver module.
-        val server = ServerSocket(0, 1, InetAddress.getByName("127.0.0.1"))
-        val serveOnce = Thread {
-            server.accept().use { socket ->
-                val reader = socket.getInputStream().bufferedReader()
-                while (true) {
-                    val line = reader.readLine() ?: break
-                    if (line.isEmpty()) break
-                }
-                val header = "HTTP/1.1 200 OK\r\nContent-Type: application/json\r\nContent-Length: ${json.size}\r\nConnection: close\r\n\r\n"
-                socket.getOutputStream().apply {
-                    write(header.toByteArray(Charsets.ISO_8859_1))
-                    write(json)
-                    flush()
-                }
-            }
-        }.apply { isDaemon = true; start() }
-        val endpoint = "http://127.0.0.1:" + server.localPort + "/catalog.json"
+        val endpoint = "http://127.0.0.1:8080/catalog.json"
         val cache = Files.createTempDirectory("canoe-catalogue-test").toFile()
+        val onlineFactory: (URL) -> HttpURLConnection = { url ->
+            object : HttpURLConnection(url) {
+                override fun connect() {}
+                override fun disconnect() {}
+                override fun usingProxy() = false
+                override fun getResponseCode() = 200
+                override fun getContentLengthLong() = json.size.toLong()
+                override fun getInputStream() = ByteArrayInputStream(json)
+            }
+        }
         try {
-            val fresh = VeniceCatalogueClient.fetch(endpoint, cache)
+            val fresh = VeniceCatalogueClient.fetch(endpoint, cache, onlineFactory)
             assertEquals(false, fresh.cached)
         } finally {
-            server.close()
-            serveOnce.join(1000)
+            // The default connection factory now sees an unavailable endpoint;
+            // the client must return only the validated last-known-good cache.
         }
-        val offline = VeniceCatalogueClient.fetch(endpoint, cache)
+        val offline = VeniceCatalogueClient.fetch(endpoint, cache) { throw IOException("publisher offline") }
         assertEquals(true, offline.cached)
         assertEquals("Cached Venice", offline.title)
         assertEquals(1, offline.items.size)
