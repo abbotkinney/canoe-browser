@@ -182,6 +182,7 @@ class BrowserActivity : Activity() {
             <div class="tag">CANOE • VENICE BEACH</div><h1>Venice.local</h1>
             <p>Your local network, your local directory. Find people, pages, music and services hosted nearby — even when the internet is down.</p>
             <a class="card" href="canoe://action/discover"><b>Find local websites</b><span>Discover services explicitly advertised on this Wi-Fi network.</span></a>
+            <a class="card" href="canoe://action/lora"><b>LoRa &amp; mesh field guide</b><span>Open Meshtastic, MeshCore, Reticulum, LoRaWAN and radio-network resources over the internet.</span></a>
             <a class="card" href="canoe://action/saved"><b>Offline library</b><span>Open pages saved on this device or received from another Canoe user.</span></a>
             <a class="card" href="canoe://action/receive"><b>Receive a page</b><span>Make this device ready to receive a shared offline page.</span></a>
             <a class="card" href="canoe://action/send"><b>Share a page</b><span>Send a saved page to a nearby Canoe peer.</span></a>
@@ -189,6 +190,44 @@ class BrowserActivity : Activity() {
             </body></html>
         """.trimIndent()
         web.loadDataWithBaseURL("https://venice.local/", html, "text/html", "UTF-8", null)
+    }
+
+    /** Curated Internet directory for LoRa and mesh-network research. */
+    private fun showLoraDirectory() {
+        offlineMode = false
+        web.settings.allowFileAccess = false
+        web.settings.javaScriptEnabled = false
+        address.setText("canoe://lora")
+        status.text = "LORA FIELD GUIDE • links open over the phone's normal internet connection"
+        val html = """
+            <!doctype html><html><head><meta name="viewport" content="width=device-width,initial-scale=1">
+            <style>
+            body{font-family:system-ui,sans-serif;background:#101827;color:#f4f7fb;margin:0;padding:22px}
+            .tag{color:#79d8d0;letter-spacing:.16em;font-size:12px;font-weight:700}
+            h1{font-size:30px;margin:8px 0}h2{font-size:17px;margin:22px 0 8px;color:#79d8d0}
+            p{color:#b9c6d8;line-height:1.5}.card{display:block;text-decoration:none;color:#f4f7fb;background:#1c2b40;border:1px solid #344760;border-radius:14px;padding:15px;margin:10px 0}
+            .card b{display:block;font-size:16px;margin-bottom:5px}.card span{color:#b9c6d8;font-size:13px;line-height:1.4}
+            .note{background:#172235;border-left:3px solid #79d8d0;padding:12px;border-radius:8px;color:#c8d4e3;font-size:13px;line-height:1.5}
+            a.back{color:#79d8d0;text-decoration:none}
+            </style></head><body>
+            <div class="tag">CANOE • INTERNET DIRECTORY</div><h1>LoRa &amp; mesh field guide</h1>
+            <p>Research radio networks, firmware, clients, gateways and community deployments. These links open as ordinary HTTPS websites using your phone's internet connection.</p>
+            <div class="note"><b>Keep the network types straight:</b> Meshtastic and MeshCore are independent LoRa mesh ecosystems. Reticulum is a broader networking stack that can use LoRa and other transports. ChirpStack and The Things Network are LoRaWAN infrastructure, not Meshtastic/MeshCore mesh networks. A shared radio band does not make their protocols interoperable.</div>
+            <h2>LoRa mesh networks</h2>
+            <a class="card" href="https://meshtastic.org/docs/introduction/"><b>Meshtastic documentation</b><span>Off-grid LoRa messaging, network concepts, supported devices and setup.</span></a>
+            <a class="card" href="https://client.meshtastic.org/"><b>Meshtastic web client</b><span>Browser-based interface for a supported connected Meshtastic device.</span></a>
+            <a class="card" href="https://meshcore.co.uk/"><b>MeshCore</b><span>Independent LoRa mesh firmware and ecosystem.</span></a>
+            <a class="card" href="https://reticulum.network/"><b>Reticulum Network Stack</b><span>Transport-independent networking designed to work across constrained links, including LoRa.</span></a>
+            <h2>LoRaWAN networks</h2>
+            <a class="card" href="https://www.chirpstack.io/docs/"><b>ChirpStack</b><span>Open-source LoRaWAN network server documentation for gateways, devices and integrations.</span></a>
+            <a class="card" href="https://www.thethingsnetwork.org/"><b>The Things Network</b><span>Community LoRaWAN network and learning resources.</span></a>
+            <a class="card" href="https://lora-alliance.org/lorawan-for-developers/"><b>LoRa Alliance</b><span>LoRaWAN standards and developer resources.</span></a>
+            <h2>Use Canoe with these resources</h2>
+            <p>Open a page while online, then tap <b>SAVE OFFLINE</b> to keep an MHTML copy in Canoe. Saved pages can be reopened offline and shared with another Canoe phone on the same reachable LAN. This does not send ordinary web pages over LoRa.</p>
+            <p><a class="back" href="https://venice.local/">← Back to Venice.local</a></p>
+            </body></html>
+        """.trimIndent()
+        web.loadDataWithBaseURL("https://venice.local/lora/", html, "text/html", "UTF-8", null)
     }
 
     private fun handleHomeAction(action: String) {
@@ -200,6 +239,7 @@ class BrowserActivity : Activity() {
             "saved" -> showSavedPages()
             "receive" -> receivePage()
             "send" -> showSendPage()
+            "lora" -> showLoraDirectory()
             else -> status.text = "Unknown Venice.local action."
         }
     }
