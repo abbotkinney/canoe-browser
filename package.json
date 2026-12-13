@@ -3,6 +3,8 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "test:vcf": "node --test tests/vcf-wire.test.mjs"
+    "test:vcf": "node --test tests/vcf-wire.test.mjs",
+    "test:venice-connect": "node --test venice-connect/tests/*.test.mjs",
+    "test": "npm run test:vcf && npm run test:venice-connect"
   }
 }

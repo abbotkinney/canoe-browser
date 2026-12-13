@@ -1,30 +1,31 @@
 # Implementation roadmap
 
-## Delivered in this foundation
+## Implemented in this branch
 
-- Stateless-first architecture and authority boundaries.
-- Versioned observation contract and deterministic state projection.
-- Adapter metadata/operation contract.
-- Credential-reference and consent rules.
-- Optional continuity queue contract.
-- Dependency-free reference tests.
+- Portal-first responsive Canoe connectivity page.
+- Local Atlas feed import, bounded JSON parsing, provenance-preserving merge, expiry-aware projection.
+- Synthetic fixture clearly labelled as demo data, never real coverage.
+- Android browser-side bridge adapter and native host contract.
+- Passpoint provider enrollment handoff with HTTPS-only URL validation.
+- OpenRoaming provisioning handoff and operator-side deployment requirements.
+- Dependency-free tests and CI syntax/regression checks.
+- No external dependencies vendored and no mandatory central service.
 
-## Next implementation slices
+## Remaining platform / operator work
 
-1. **Canoe portal surface:** network directory, evidence/freshness labels, operator portal handoff, consent summary, connection status.
-2. **Android adapter:** capability detection and user-mediated system intents/profile provisioning; no promise of silent association or background scanning.
-3. **Passpoint adapter:** consume OS-supported Passpoint profiles; test against participating OpenWrt APs.
-4. **OpenRoaming integration:** operator-side FreeRADIUS/RadSecProxy/IdP connector deployed by a participating operator; Canoe remains a client.
-5. **Discovery feeds:** signed static feed format and multi-source merge with provenance.
-6. **Mesh/LWeb adapter:** bridge local-only resources and RP13/RP13E/R-LINK through separate documented contracts; do not alter their wire formats here.
-7. **Continuity queue:** local bounded queue only after portal/transport boundaries are stable.
+1. Add the native Android bridge inside Canoe's Android host when that host project exists.
+2. Connect Passpoint enrollment to an authorized provider profile and supported Android APIs.
+3. A participating operator must deploy and configure OpenRoaming AAA, RadSec, IdP trust, certificates, policy, and accounting.
+4. Add publisher signatures and trust roots before treating Atlas feeds as authenticated.
+5. Add real operator-published feeds; do not substitute synthetic or crowd-sourced listings for current reachability evidence.
+6. Later, add RP13/RP13E/R-LINK and LWeb adapters under their existing wire and governance boundaries.
 
 ## Dependency selection
 
-- OpenWrt Passpoint: reference/configuration for participating OpenWrt access points and station support.
-- WBA OpenRoaming connector: operator-side federation reference, not bundled into Canoe.
-- Wi-Fi Provisioning Toolkit: profile provisioning reference; verify platform support and current license before adoption.
-- WBA portal: UX/operator management reference only; its server stack is not a Canoe dependency.
-- WiGLE-derived trackers: optional seed data only, never live reachability proof.
+- OpenWrt Passpoint: participating AP and station configuration reference.
+- WBA OpenRoaming connector: operator-side federation reference.
+- Wi-Fi Provisioning Toolkit: profile provisioning reference; evaluate platform support and license before adoption.
+- WBA portal: operator UX/API reference, not a Canoe runtime dependency.
+- WiGLE-derived trackers: optional discovery seed data only, never live reachability proof.
 
-No external dependency is vendored in this foundation. Pin versions and perform license/security review before adding any library or binary.
+No production identity provider, operator secret, RADIUS certificate, or user credential is included in this repository.
