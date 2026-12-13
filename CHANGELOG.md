@@ -38,3 +38,12 @@ Compatibility-affecting changes are recorded with the frozen baseline hash they 
 - Adds JVM regression tests for chunk sequencing and fixed reliability/port settings.
 - **Compatibility:** no VCF header, message-kind, or UDP-port changes; plaintext behavior is unchanged.
 - **Validation:** implementation and tests are committed; Android CI run [48395285707](https://github.com/abbotkinney/canoe-browser/actions/runs/48395285707) is still running. Packet-loss and abrupt-disconnect behavior still require physical testing after a successful APK build.
+
+
+## 2026-12-13 — LoRa Internet resource directory
+
+- Added a LoRa and mesh-network field guide to the Android Canoe browser's Venice.local home screen.
+- Added direct HTTPS links to Meshtastic documentation/client, MeshCore, Reticulum, ChirpStack, The Things Network, and LoRa Alliance resources.
+- Kept ordinary Internet browsing separate from VCF/UDP LAN page transfer; no full-web tunneling over LoRa is claimed.
+- Documented that saved web pages can be read offline and transferred between Canoe phones on a mutually reachable LAN.
+- Updated architecture and Android usage documentation. Android build/CI confirmation for this latest commit remains pending.
