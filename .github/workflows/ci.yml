@@ -31,9 +31,21 @@ jobs:
         run: |
           node --check prototype/vcf-wire.js
           node --check prototype/vcf-gpu-scene.js
+          node --check internet/app.js
+      - name: Check openNDS ThemeSpec shell syntax
+        run: sh -n captive-portal/opennds/theme_canoe.sh
       - name: Verify required prototype assets
         run: |
           test -s prototype/vcf-wire.js
           test -s prototype/vcf-gpu-scene.js
           test -s prototype/vcf-gpu-demo.html
           test -s prototype/vcf-gpu-stress.html
+          test -s captive-portal/opennds/theme_canoe.sh
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Install internet relay dependency
+        run: python -m pip install -r internet/requirements.txt
+      - name: Run RP13 relay validation tests
+        run: PYTHONPATH=internet python -m unittest discover -s internet/tests -v

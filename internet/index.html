@@ -1,0 +1,47 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#102b2b"><title>Canoe — RP13E</title>
+<link rel="stylesheet" href="./style.css">
+</head>
+<body>
+<header><div class="eyebrow">CANOE · NATIVE PROTOCOL</div><h1>One browser. One protocol.</h1><p>Canoe is being built around RP13E as its native protocol profile. There is no RP13 fallback or user-facing security-mode switch.</p></header>
+<main>
+<section class="status-grid">
+ <article><span class="label">NATIVE PROFILE</span><strong>RP13E v2</strong><small>Selected for all Canoe protocol traffic</small></article>
+ <article><span class="label">TRANSPORTS</span><strong>LoRa · Wi-Fi · IP</strong><small>Same protocol identity across transports</small></article>
+ <article><span class="label">SESSION STATE</span><strong class="pending">Integration gate</strong><small>Secure codec and conformance required</small></article>
+</section>
+<section class="panel">
+ <div class="panel-head"><div><span class="kicker">01 / CANOE PROTOCOL</span><h2>RP13E is the default, not an option</h2></div><span class="pill pending-pill">CODEC GATE</span></div>
+ <p>Canoe will use one RP13E session path for browser-to-gateway and peer communication. The browser will not offer a plaintext RP13 mode, automatic downgrade, or a user-selectable encryption switch.</p>
+ <p>Transport adapters (WebSocket/IP, Wi-Fi, USB, and radio gateways) carry the same RP13E protocol messages. A transport change must not silently change the protocol or its security properties.</p>
+</section>
+<section class="panel">
+ <div class="panel-head"><div><span class="kicker">02 / SECURITY BEHAVIOR</span><h2>Fail closed; never downgrade</h2></div></div>
+ <ul>
+  <li>Authenticate and validate the RP13E envelope before processing an inner message.</li>
+  <li>Enforce replay protection, peer identity, capability policy, and anti-downgrade at the protocol boundary.</li>
+  <li>Keep keys and peer authorization in the trusted runtime/gateway, not in page JavaScript or URL parameters.</li>
+  <li>Reject unknown, malformed, unauthenticated, or unsupported profiles. Do not fall back to RP13.</li>
+  <li>Keep the UI focused on connection identity, trust state, transport health, and available actions—not cryptographic mode selection.</li>
+ </ul>
+</section>
+<section class="panel">
+ <div class="panel-head"><div><span class="kicker">03 / IMPLEMENTATION GATE</span><h2>Why live connections are not enabled yet</h2></div><span class="pill pending-pill">NOT CONFORMANT</span></div>
+ <p>The current RP13E repository describes itself as a workbench with draft profile documents, registry data, and example vectors. Its interoperability matrix marks authentication, replay protection, anti-downgrade, and runtime conformance as NOT RUN. The security-peer-table document also says the runtime patch and CI are not installed.</p>
+ <p>So this page deliberately does not fabricate a packet length, MAC, encryption algorithm, or “secure” connection. The RP13E adapter becomes active only after it consumes the protocol repository’s authoritative byte layout, executable reference codec, key/session contract, and passing golden vectors.</p>
+</section>
+<section class="panel">
+ <div class="panel-head"><div><span class="kicker">04 / DELIVERY ORDER</span><h2>Build once, then connect every transport</h2></div></div>
+ <ol>
+  <li>Finish and freeze the RP13E envelope, crypto, counter/replay, and anti-downgrade contract in the RP13E repository.</li>
+  <li>Produce a reference codec and golden vectors; verify browser JavaScript and gateway/runtime parity against them.</li>
+  <li>Integrate the same RP13E adapter into Canoe’s local portal and internet transport. No alternate plaintext path.</li>
+  <li>Wire identity, capability, privilege, and attention policy into the gateway so the browser presents authority without becoming the authority.</li>
+ </ol>
+</section>
+</main>
+<footer>Canoe · RP13E-native architecture · no RP13 fallback · secure transport integration gated on conformance</footer>
+</body></html>
