@@ -215,7 +215,7 @@ class BrowserActivity : Activity() {
             <div class="note"><b>Keep the network types straight:</b> Meshtastic and MeshCore are independent LoRa mesh ecosystems. Reticulum is a broader networking stack that can use LoRa and other transports. ChirpStack and The Things Network are LoRaWAN infrastructure, not Meshtastic/MeshCore mesh networks. A shared radio band does not make their protocols interoperable.</div>
             <h2>LoRa mesh networks</h2>
             <a class="card" href="https://meshtastic.org/docs/introduction/"><b>Meshtastic documentation</b><span>Off-grid LoRa messaging, network concepts, supported devices and setup.</span></a>
-            <a class="card" href="https://client.meshtastic.org/"><b>Meshtastic web client</b><span>Browser-based interface for a supported connected Meshtastic device.</span></a>
+            <a class="card" href="https://client.meshtastic.org/"><b>Meshtastic web client</b><span>Browser interface for supported radio connections. Bluetooth and USB support depend on the browser and platform; USB Serial is mainly a desktop-browser path.</span></a>
             <a class="card" href="https://meshcore.co.uk/"><b>MeshCore</b><span>Independent LoRa mesh firmware and ecosystem.</span></a>
             <a class="card" href="https://reticulum.network/"><b>Reticulum Network Stack</b><span>Transport-independent networking designed to work across constrained links, including LoRa.</span></a>
             <h2>LoRaWAN networks</h2>
