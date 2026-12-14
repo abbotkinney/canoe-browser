@@ -65,7 +65,8 @@ test('local SHA-256 implementation matches standard SHA-256 vectors',()=>{
 
 test('inline browser shell script is syntactically valid',()=>{
  const html=readFileSync(new URL('../index.html',import.meta.url),'utf8');
- const match=html.match(/<script>\\s*([\\s\\S]*?)<\\/script>/);
- assert.ok(match,'inline script exists');
- assert.doesNotThrow(()=>new Function(match[1]));
+ const start=html.indexOf("const KEY='canoe.stateless.state.v1'");
+ const end=html.indexOf('</script>',start);
+ assert.ok(start>=0&&end>start,'inline script exists');
+ assert.doesNotThrow(()=>new Function(html.slice(start,end)));
 });
