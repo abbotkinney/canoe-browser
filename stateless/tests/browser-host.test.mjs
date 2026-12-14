@@ -1,17 +1,41 @@
 import test from "node:test";
 import assert from "node:assert/strict";
+import {webcrypto} from "node:crypto";
 import {provisionBrowserIdentity,createBrowserNodeHost,createBrowserLWebNode} from "../browser-host.js";
 import {readFileSync} from "node:fs";
 const fixture=JSON.parse(readFileSync(new URL("../lweb-spec-v1.json",import.meta.url),"utf8"));
-
-const supported=!!globalThis.indexedDB&&!!globalThis.crypto?.subtle;
+const crypto=webcrypto;
 const tableHash=0xed5de7e1,dictCrc32=0x0cbef5b8;
+const fakeIndexedDB=(()=>{
+  const databases=new Map();
+  class FakeDatabase {
+    constructor(name){this.name=name;this.stores=new Map();this.objectStoreNames={contains:n=>this.stores.has(n)};}
+    createObjectStore(name){this.stores.set(name,new Map());}
+    transaction(name){
+      const db=this,tx={error:null,oncomplete:null,onerror:null,onabort:null,_scheduled:false,_aborted:false};
+      const map=db.stores.get(name);
+      const complete=()=>{if(tx._scheduled)return;tx._scheduled=true;setTimeout(()=>{if(!tx._aborted)tx.oncomplete?.()},0);};
+      tx.abort=()=>{tx._aborted=true;setTimeout(()=>tx.onabort?.(),0);};
+      tx.objectStore=()=>({
+        get(key){const request={};setTimeout(()=>{request.result=map.get(key);request.onsuccess?.();complete();},0);return request;},
+        put(value,key){map.set(key,value);complete();return {};},
+        add(value,key){if(map.has(key)){tx.error=new Error("ConstraintError");tx.abort();}else{map.set(key,value);complete();}return {};}
+      });
+      return tx;
+    }
+    close(){}
+  }
+  return {
+    open(name){const request={};setTimeout(()=>{let db=databases.get(name);const fresh=!db;if(!db){db=new FakeDatabase(name);databases.set(name,db);}request.result=db;if(fresh)request.onupgradeneeded?.();request.onsuccess?.();},0);return request;},
+    deleteDatabase(name){const request={};setTimeout(()=>{databases.delete(name);request.onsuccess?.();},0);return request;}
+  };
+})();
 
 test("browser host provisions a non-extractable Ed25519 identity and persists epoch/sequence state",{
   skip:!supported&&"Node runtime lacks IndexedDB or WebCrypto Ed25519 support"
 },async()=>{
   await new Promise(resolve=>{
-    const request=indexedDB.deleteDatabase("canoe-lweb-node-v1");
+    const request=fakeIndexedDB.deleteDatabase("canoe-lweb-node-v1");
     request.onsuccess=request.onerror=request.onblocked=()=>resolve();
   });
   const provisioned=await provisionBrowserIdentity({
