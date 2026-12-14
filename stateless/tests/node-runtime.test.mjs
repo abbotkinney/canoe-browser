@@ -69,7 +69,7 @@ test("transport hub treats frames as opaque, deduplicates across adapters, and b
  assert.equal(hub.accept(frame13),true);assert.equal(hub.accept(new Uint8Array(13).fill(1)),true);
  assert.equal(hub.queue.length,2);assert.equal(hub.dequeue().frame[0],0x24);
  await hub.send(frame19);assert.deepEqual(received,[["loopback",19],["mesh",19]]);
- const counters=hub.snapshotCounters();assert.equal(counters.mesh.app_rx_bytes,19);assert.equal(counters.mesh.phy_overhead_rx_bytes,40);assert.equal(counters.loopback.app_tx_bytes,19);assert.equal(counters.loopback.adapter_overhead_tx_bytes,4);assert.equal(counters.loopback.phy_overhead_tx_bytes,12);assert.equal(counters.loopback.ack_tx_bytes,2);assert.equal(counters.loopback.retries_tx,1);
+ const counters=hub.snapshotCounters();assert.equal(counters.mesh.app_rx_bytes,19);assert.equal(counters.mesh.phy_overhead_rx_bytes,40);assert.equal(counters.backhaul.app_rx_bytes,19);assert.equal(counters.loopback.app_tx_bytes,19);assert.equal(counters.loopback.adapter_overhead_tx_bytes,4);assert.equal(counters.loopback.phy_overhead_tx_bytes,12);assert.equal(counters.loopback.ack_tx_bytes,2);assert.equal(counters.loopback.retries_tx,1);
  await assert.rejects(()=>hub.send(new Uint8Array(20)),e=>e.code==="ERR_FRAME_LENGTH");
  now=60001;assert.equal(hub.accept(frame19),true);
 });
