@@ -1,9 +1,9 @@
 {
   "schema": "canoe.patch.v1",
-  "version": "1.2.1",
+  "version": "1.2.2",
   "channel": "stable",
   "minShell": "1.2.0",
-  "notes": "Canoe local LWeb node with verified Venice cartridge, host-injected identity/publication/transport contracts, offline resolution, and explicit external navigation.",
+  "notes": "Canoe local LWeb node with explicit WebCrypto Ed25519 identity provisioning, persistent IndexedDB epochs and publication replay guards, offline resolution, and opaque transport adapters.",
   "assets": [
     {
       "path": "./index.html",
@@ -15,7 +15,7 @@
     },
     {
       "path": "./sw.js",
-      "sha256": "c0dc97a011a24e05465da4acbc3798f4b8ad7efde1bb37db8d8748c83ad3186c"
+      "sha256": "15a18e6d2e5185eaca9a3b27fd57a74e035ae106be4bdb9064425f460608d5e0"
     },
     {
       "path": "./manifest.webmanifest",
@@ -39,7 +39,19 @@
     },
     {
       "path": "./node-runtime.js",
-      "sha256": "bec2e182530a8cf108920da5b497b4a9f5d3228f9123f083b483b4ab6ba175b3"
+      "sha256": "bb00b5b2d57323fce9ac3ec0bea1d1e25f5a75b505c487da87b7accf7066aa73"
+    },
+    {
+      "path": "./browser-host.js",
+      "sha256": "9eb1903dfee6798bf8f4b7e67e823f587890050166908a607a9d01468662b039"
+    },
+    {
+      "path": "./package.json",
+      "sha256": "0711cfd455ea8a56f56b00bea0b4869968547acfa35a5fc0720604ea364e0cae"
+    },
+    {
+      "path": "./NODE_RUNTIME.md",
+      "sha256": "06187fcc1353a00435422e35d6c744b4ff9f438359982ab19a800352a4882cd4"
     }
   ]
 }
