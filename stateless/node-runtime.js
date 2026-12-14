@@ -44,7 +44,7 @@ export function validateDeviceDescriptor(d, {pinnedFingerprint,activeTableHash,a
   });
 }
 
-export class DeviceIdentityProvider {
+export class MemoryEpochStore {\n  constructor() { this.values = new Map(); }\n  async get(gatewayId) { return this.values.get(gatewayId) || null; }\n  async set(gatewayId, value) { this.values.set(gatewayId, Object.freeze({...value})); }\n}\n\nexport class DeviceIdentityProvider {
   constructor(hostProvider, options) {
     if (!hostProvider || typeof hostProvider.descriptor !== "function" || typeof hostProvider.sign !== "function") fail("ERR_IDENTITY_PROVIDER");
     this.host = hostProvider; this.options = options; this.identity = null;
