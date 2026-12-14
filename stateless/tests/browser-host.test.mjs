@@ -1,6 +1,8 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import {provisionBrowserIdentity,createBrowserNodeHost} from "../browser-host.js";
+import {provisionBrowserIdentity,createBrowserNodeHost,createBrowserLWebNode} from "../browser-host.js";
+import {readFileSync} from "node:fs";
+const fixture=JSON.parse(readFileSync(new URL("../lweb-spec-v1.json",import.meta.url),"utf8"));
 
 const supported=!!globalThis.indexedDB&&!!globalThis.crypto?.subtle;
 const tableHash=0xed5de7e1,dictCrc32=0x0cbef5b8;
@@ -37,17 +39,31 @@ test("browser host provisions a non-extractable Ed25519 identity and persists ep
   transcript.set(prefix);transcript[prefix.length]=0;transcript.set(message,prefix.length+1);
   assert.equal(await crypto.subtle.verify({name:"Ed25519"},publicKey,signature,transcript),true);
 
-  assert.equal(await host.sequenceStore.claim("4097:1",1),true);
-  assert.equal(await host.sequenceStore.claim("4097:1",1),false);
-  assert.equal(await host.sequenceStore.claim("4097:1",2),true);
   await host.close();
 
-  const restarted=await createBrowserNodeHost({
+  const options={
     pinnedFingerprint:provisioned.pinnedFingerprint,activeTableHash:tableHash,
-    activeDictCrc32:dictCrc32,anchorIds:[0,1,2,3,4,5]
+    activeDictCrc32:dictCrc32,anchorIds:[0,1,2,3,4,5],
+    registry:fixture.registry,capabilities:["telemetry.read","resource.publish"]
+  };
+  const nodeHost=await createBrowserLWebNode(options);
+  assert.deepEqual(nodeHost.node.resolve("lweb://ed5de7e1/g/4097"),
+    {kind:"gateway",table_hash:"ed5de7e1",gateway_id:4097});
+  const publication=await nodeHost.publisher.publish({
+    uri:"lweb://ed5de7e1/a/5/s/1",table_hash:tableHash,dict_crc32:dictCrc32,
+    gateway_id:4097,key_epoch:1,seq:1,expires_at:Math.floor(Date.now()/1000)+300,
+    source_kind:"measurement"
   });
-  await restarted.identityProvider.initialize();
-  assert.equal(await restarted.sequenceStore.get("4097:1"),2);
+  assert.equal(publication.signature.length,64);
+  await nodeHost.close();
+
+  const restarted=await createBrowserLWebNode(options);
+  assert.equal(await restarted.sequenceStore.get("4097:1"),1);
+  await assert.rejects(()=>restarted.publisher.publish({
+    uri:"lweb://ed5de7e1/a/5/s/1",table_hash:tableHash,dict_crc32:dictCrc32,
+    gateway_id:4097,key_epoch:1,seq:1,expires_at:Math.floor(Date.now()/1000)+300,
+    source_kind:"measurement"
+  }),e=>e.code==="ERR_PUBLICATION_REPLAY");
   assert.equal(await restarted.epochStore.get(4097).then(v=>v.key_epoch),1);
   await restarted.close();
 
@@ -55,7 +71,7 @@ test("browser host provisions a non-extractable Ed25519 identity and persists ep
     pinnedFingerprint:"0".repeat(64),activeTableHash:tableHash,
     activeDictCrc32:dictCrc32,anchorIds:[0,1,2,3,4,5]
   });
-  await assert.rejects(()=>wrongPin.identityProvider.initialize(),e=>e.code==="ERR_PUBLIC_KEY_PIN");
+  await assert.rejects(()=>wrongPin.identityProvider.initialize(),e=>e.code==="ERR_IDENTITY_PIN_MISMATCH");
   await wrongPin.close();
   await new Promise(resolve=>{
     const request=indexedDB.deleteDatabase("canoe-lweb-node-v1");
