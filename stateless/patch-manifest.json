@@ -7,7 +7,7 @@
   "assets": [
     {
       "path": "./index.html",
-      "sha256": "a56cb31283e7cbd371eaed5b738fb4b684d3a4eb7e176dfe58d3f4b03ee21f27"
+      "sha256": "ff7306d3dea07c334965e1b7f6d55fe7ceef9f2503513efc8d8eaf6be97a4c84"
     },
     {
       "path": "./runtime.js",
