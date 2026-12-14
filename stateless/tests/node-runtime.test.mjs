@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import {DeviceIdentityProvider,CapabilitySet,ResourcePublisher,AdapterHub,MemorySequenceStore,authorizePrivilegedOperation,validateDeviceDescriptor,validatePeerAnnouncement} from "../node-runtime.js";
+import {DeviceIdentityProvider,CapabilitySet,ResourcePublisher,AdapterHub,MemorySequenceStore,MemoryEpochStore,authorizePrivilegedOperation,validateDeviceDescriptor,validatePeerAnnouncement} from "../node-runtime.js";
 import {readFileSync} from "node:fs";
 const fixture=JSON.parse(readFileSync(new URL("../lweb-spec-v1.json",import.meta.url),"utf8"));
 const tableHash=0xed5de7e1,dictCrc32=0x0cbef5b8;
@@ -12,13 +12,13 @@ const provider=async()=>({descriptor:async()=>descriptor,sign:async()=>new Uint8
 async function identity(){
  const {sha256Bytes}=await import("../sha256.js");
  const pin=hex(sha256Bytes(pubkey));
- const p=new DeviceIdentityProvider(provider(),{pinnedFingerprint:pin,activeTableHash:tableHash,activeDictCrc32:dictCrc32,anchorIds:fixture.cartridge.anchors.map(a=>a.id)});
+ const p=new DeviceIdentityProvider(provider(),{pinnedFingerprint:pin,activeTableHash:tableHash,activeDictCrc32:dictCrc32,anchorIds:fixture.cartridge.anchors.map(a=>a.id),epochStore:new MemoryEpochStore()});
  await p.initialize(100);
  return p;
 }
 test("identity fails closed on missing, locked, mismatched, or invalid host material",async()=>{
  const pin=hex((await import("../sha256.js")).sha256Bytes(pubkey));
- const options={pinnedFingerprint:pin,activeTableHash:tableHash,activeDictCrc32:dictCrc32,anchorIds:[0,1,2,3,4,5]};
+ const options={pinnedFingerprint:pin,activeTableHash:tableHash,activeDictCrc32:dictCrc32,anchorIds:[0,1,2,3,4,5],epochStore:new MemoryEpochStore()};
  assert.throws(()=>validateDeviceDescriptor({...descriptor,gateway_id:5},options),e=>e.code==="ERR_GATEWAY_ID");
  assert.throws(()=>validateDeviceDescriptor({...descriptor,pubkey_ed25519:new Uint8Array(31)},options),e=>e.code==="ERR_PUBLIC_KEY");
  assert.throws(()=>validateDeviceDescriptor({...descriptor,cartridges:[]},options),e=>e.code==="ERR_CARTRIDGE_BINDING");
@@ -78,9 +78,21 @@ test("privileged scopes require explicit capability, relay authority, and host c
  await assert.rejects(()=>authorizePrivilegedOperation("bridge.forward",caps,p,async()=>true),e=>e.code==="ERR_RELAY_NOT_AUTHORIZED");
  const relayDescriptor={...descriptor,can_relay:true};
  const {sha256Bytes}=await import("../sha256.js");
- const relay=new DeviceIdentityProvider(providerWith(relayDescriptor),{pinnedFingerprint:hex(sha256Bytes(pubkey)),activeTableHash:tableHash,activeDictCrc32:dictCrc32,anchorIds:[0,1,2,3,4,5]});
+ const relay=new DeviceIdentityProvider(providerWith(relayDescriptor),{pinnedFingerprint:hex(sha256Bytes(pubkey)),activeTableHash:tableHash,activeDictCrc32:dictCrc32,anchorIds:[0,1,2,3,4,5],epochStore:new MemoryEpochStore()});
  await relay.initialize(100);
  await assert.rejects(()=>authorizePrivilegedOperation("bridge.forward",caps,relay,async()=>false),e=>e.code==="ERR_HOST_CONFIRMATION_REQUIRED");
  assert.equal(await authorizePrivilegedOperation("bridge.forward",caps,relay,async()=>true),true);
 });
 function providerWith(d){return {descriptor:async()=>d,sign:async()=>new Uint8Array(64).fill(3)}}
+
+test("key epochs cannot roll back or change key at the same epoch",async()=>{
+ const {sha256Bytes}=await import("../sha256.js"),store=new MemoryEpochStore();
+ const opts={pinnedFingerprint:hex(sha256Bytes(pubkey)),activeTableHash:tableHash,activeDictCrc32:dictCrc32,anchorIds:[0,1,2,3,4,5],epochStore:store};
+ const first=new DeviceIdentityProvider(provider(),opts);await first.initialize(100);
+ const lower=new DeviceIdentityProvider(providerWith({...descriptor,key_epoch:0}),opts);
+ await assert.rejects(()=>lower.initialize(100),e=>e.code==="ERR_KEY_EPOCH");
+ const rotated=new DeviceIdentityProvider(providerWith({...descriptor,key_epoch:2,pubkey_ed25519:new Uint8Array(32).fill(8)}),{...opts,pinnedFingerprint:hex(sha256Bytes(new Uint8Array(32).fill(8)))});
+ await rotated.initialize(100);
+ const rollback=new DeviceIdentityProvider(provider(),opts);
+ await assert.rejects(()=>rollback.initialize(100),e=>e.code==="ERR_KEY_EPOCH_ROLLBACK");
+});
