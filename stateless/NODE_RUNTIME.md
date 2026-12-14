@@ -11,7 +11,7 @@ Implement `DeviceIdentityProvider` with a trusted host object exposing `descript
 - Gateway IDs are checked against the active cartridge's anchor IDs; they are never derived from or aliased to anchor indexes.
 - The descriptor must bind the active `(table_hash, dict_crc32)` pair.
 - `can_relay` is explicit; no relay authority is inferred from identity.
-- This layer does not generate keys or silently recover a missing key. Key rotation/revocation requires a new host-provisioned descriptor and a changed epoch/pin policy.
+- This layer does not generate keys or silently recover a missing key. Key rotation/revocation requires a new host-provisioned descriptor and a changed epoch/pin policy. A persistent host-provided epoch store is mandatory; epochs cannot roll back, and a key cannot change without advancing the epoch. The included `MemoryEpochStore` is test-only.
 
 The configured pin is the full lowercase SHA-256 fingerprint of the 32-byte Ed25519 public key. The example gateway ID 4097 is test data, not a reserved assignment.
 
