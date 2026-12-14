@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import {DeviceIdentityProvider,CapabilitySet,ResourcePublisher,AdapterHub,MemorySequenceStore,MemoryEpochStore,authorizePrivilegedOperation,validateDeviceDescriptor,validatePeerAnnouncement} from "../node-runtime.js";
+import {DeviceIdentityProvider,CapabilitySet,ResourcePublisher,AdapterHub,MemorySequenceStore,MemoryEpochStore,LWebNodeRuntime,authorizePrivilegedOperation,validateDeviceDescriptor,validatePeerAnnouncement} from "../node-runtime.js";
 import {readFileSync} from "node:fs";
 const fixture=JSON.parse(readFileSync(new URL("../lweb-spec-v1.json",import.meta.url),"utf8"));
 const tableHash=0xed5de7e1,dictCrc32=0x0cbef5b8;
@@ -95,4 +95,14 @@ test("key epochs cannot roll back or change key at the same epoch",async()=>{
  await rotated.initialize(100);
  const rollback=new DeviceIdentityProvider(provider(),opts);
  await assert.rejects(()=>rollback.initialize(100),e=>e.code==="ERR_KEY_EPOCH_ROLLBACK");
+});
+
+test("node runtime resolves its provisioned gateway locally without changing cartridge fixture",async()=>{
+ const p=await identity();
+ const node=new LWebNodeRuntime({identityProvider:p,registry:fixture.registry,tableHash,dictCrc32,anchorIds:[0,1,2,3,4,5],capabilities:["telemetry.read"]});
+ await node.initialize(100);
+ assert.deepEqual(node.resolve("lweb://ed5de7e1/g/4097"),{kind:"gateway",table_hash:"ed5de7e1",gateway_id:4097});
+ assert.deepEqual(node.resolve("lweb://ed5de7e1/a/5/s/1"),{kind:"state",table_hash:"ed5de7e1",anchor_id:5,state_id:1});
+ assert.throws(()=>node.resolve("lweb://ed5de7e1/g/4098"),e=>e.code==="ERR_UNKNOWN_GATEWAY");
+ assert.deepEqual(fixture.registry.tables.ed5de7e1.gateway_ids,[7]);
 });
