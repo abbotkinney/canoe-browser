@@ -36,7 +36,8 @@ Publication signatures are host Ed25519 signatures over a domain-separated canon
 - never parses URI paths, changes frame headers, or rewrites payload bytes;
 - deduplicates identical frames across adapters for 60 seconds;
 - uses a bounded drop-oldest receive queue;
-- preserves adapter ID, receive timestamp, RSSI, and SNR as link metadata.
+- preserves adapter ID, receive timestamp, RSSI, and SNR as link metadata;
+- reports application bytes separately from adapter overhead, PHY overhead, ACK bytes, retry counts, and airtime through `snapshotCounters()`; adapters return per-send overhead accounting and supply receive-side accounting metadata.
 
 Physical adapter responsibilities remain outside Canoe's browser bundle: UDP loopback, LoRa duty-cycle/airtime, BLE/USB framing and reconnect, and 5G/WebSocket store-and-forward. Adapter headers, PHY overhead, ACKs, retries, and airtime must be accounted separately from the 13/19-byte application frame.
 
