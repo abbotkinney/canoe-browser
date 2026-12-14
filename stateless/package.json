@@ -3,7 +3,7 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "test:lweb-node": "node --test tests/lweb-node.test.mjs",
-    "check:lweb-node": "node --check lweb-canoe.js"
+    "test:lweb-node": "node --test tests/lweb-node.test.mjs tests/node-runtime.test.mjs",
+    "check:lweb-node": "node --check lweb-canoe.js && node --check node-runtime.js"
   }
 }
