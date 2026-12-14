@@ -1,0 +1,45 @@
+# Canoe LWeb node runtime boundary
+
+Canoe Stateless is the first LWeb product and a local resource node. Its browser shell, local resolver, host identity, resource publication authority, and physical transports are separate layers.
+
+## Host-provided identity
+
+Implement `DeviceIdentityProvider` with a trusted host object exposing `descriptor()` and `sign(message)`. Key generation and custody remain in the host (OS keystore, TPM, secure element, or explicitly provisioned fail-closed store). The browser runtime never creates or replaces a key. Startup fails on unreadable/locked host identity, a public-key fingerprint mismatch, an expired identity, an invalid gateway ID, or a missing active cartridge binding.
+
+- Ed25519 public keys are exactly 32 bytes; host signatures are exactly 64 bytes.
+- The host supplies a uint32 gateway ID and monotonic uint32 key epoch.
+- Gateway IDs are checked against the active cartridge's anchor IDs; they are never derived from or aliased to anchor indexes.
+- The descriptor must bind the active `(table_hash, dict_crc32)` pair.
+- `can_relay` is explicit; no relay authority is inferred from identity.
+- This layer does not generate keys or silently recover a missing key. Key rotation/revocation requires a new host-provisioned descriptor and a changed epoch/pin policy.
+
+The configured pin is the full lowercase SHA-256 fingerprint of the 32-byte Ed25519 public key. The example gateway ID 4097 is test data, not a reserved assignment.
+
+## Capability-scoped publication
+
+Capabilities are default-deny. `telemetry.read` and `resource.publish` are separate grants; `bridge.forward`, `radio.reconfigure`, `keys.rotate`, and `sos.transmit` remain privileged scopes and require host authorization outside this browser runtime.
+
+A publication is accepted only when:
+- The publisher has `resource.publish`.
+- Its URI resolves locally against the verified registry and active table.
+- Its dictionary CRC and gateway/key epoch match the provisioned host identity.
+- Its expiry is in the future and its sequence is strictly increasing per gateway/key epoch.
+- Its provenance is explicitly `measurement` or `analysis`.
+- Any attached RP13E envelope is exactly 19 bytes; it is carried unchanged and is not re-authenticated here.
+
+Publication signatures are host Ed25519 signatures over a domain-separated canonical record. This signature is separate from the 19-byte RP13E envelope and is not inserted into RP13/RP13E frames. The host is responsible for signing and for secure key custody.
+
+## Pluggable transport adapters
+
+`AdapterHub` accepts injected adapters implementing `adapter_id`, `max_frame_bytes`, `send(frame, peerGatewayId)`, and `close()`. A host adapter may additionally expose async receive/discovery iterators. This layer:
+- accepts only opaque 13-byte RP13 or 19-byte RP13E application frames;
+- never parses URI paths, changes frame headers, or rewrites payload bytes;
+- deduplicates identical frames across adapters for 60 seconds;
+- uses a bounded drop-oldest receive queue;
+- preserves adapter ID, receive timestamp, RSSI, and SNR as link metadata.
+
+Physical adapter responsibilities remain outside Canoe's browser bundle: UDP loopback, LoRa duty-cycle/airtime, BLE/USB framing and reconnect, and 5G/WebSocket store-and-forward. Adapter headers, PHY overhead, ACKs, retries, and airtime must be accounted separately from the 13/19-byte application frame.
+
+## Offline and fail-closed behavior
+
+The resolver remains local-only. Discovery and transports do not participate in URI resolution. A missing host bridge means browser-only unprivileged mode; it does not create an ephemeral identity or silently enable publication, forwarding, or radio operations.
