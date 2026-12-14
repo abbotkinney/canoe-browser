@@ -1,13 +1,13 @@
 {
   "schema": "canoe.patch.v1",
-  "version": "1.1.0",
+  "version": "1.2.0",
   "channel": "stable",
-  "minShell": "1.1.0",
-  "notes": "Canoe runtime contract v1.0, capability-aware browser fallback, SHA-256 asset checks, and automatic shell update activation.",
+  "minShell": "1.2.0",
+  "notes": "Canoe is now a local LWeb node with a verified Venice cartridge, local typed resolution, offline fixture caching, and explicit external navigation.",
   "assets": [
     {
       "path": "./index.html",
-      "sha256": "0373f4a27eb576b15b38db3f2913f37fbda7ce9e19de1b846007ba72eb6ff6b6"
+      "sha256": "4086ab02c6b6fb75efa46e338991ef94c95e08703004854096174b6a70d9df13"
     },
     {
       "path": "./runtime.js",
@@ -15,11 +15,23 @@
     },
     {
       "path": "./sw.js",
-      "sha256": "511f7ad2774682cf613bc1174aac343b913290fc3ec62fa7dfaebe09f86c7b4a"
+      "sha256": "0d2bb779734e58d84d7c18460a1cba29a1128967f027c8ec6521998e256a5f34"
     },
     {
       "path": "./manifest.webmanifest",
-      "sha256": "bc1ee549ba2e9d13ab596411937b333de25178f242c034f7624d976d0dac775e"
+      "sha256": "302dc464c4d88d362c8c921256206befbb7d313d8470d7f748aef3c1a6598655"
+    },
+    {
+      "path": "./lweb-canoe.js",
+      "sha256": "bb385fa4bd672a738484a03832d3d5481b4bf6392cad35fbd5c1d19619dff263"
+    },
+    {
+      "path": "./lweb-spec-v1.js",
+      "sha256": "357eb03b84ba2a1bd981d0fbd6842f4467b064ba7351fd248411718f5ab7ad85"
+    },
+    {
+      "path": "./lweb-spec-v1.json",
+      "sha256": "18ede5f2fb55cb624067c9ec1202376c06fe11552071892b39cd1e4a31afd1dd"
     }
   ]
 }
