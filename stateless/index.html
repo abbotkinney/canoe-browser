@@ -18,10 +18,11 @@
 <main>
 <section class="panel">
 <h2>Go somewhere</h2><p>Open an ordinary website, a LoRa resource, or a local Venice address reachable from this network.</p>
-<form class="search" id="nav"><input id="address" type="text" inputmode="url" autocomplete="url" placeholder="https://example.org or venice.local" aria-label="Address"><button>Open</button></form>
+<form class="search" id="nav"><input id="address" type="text" inputmode="url" autocomplete="url" placeholder="@venice, lweb://… or https://…" aria-label="Address"><button>Open</button></form>
 <p class="small">Canoe opens destinations directly. It does not proxy your traffic or claim access to private networks.</p>
 </section>
 <section class="panel"><h2>Runtime & capabilities</h2><div class="status" id="caps"><span class="pill">Checking runtime…</span></div><p class="small" id="runtime-note">Browser mode is sandboxed. A future Canoe OS can implement the published runtime contract and provide explicitly granted adapters.</p></section>
+<section class="panel"><h2>Local node & LWeb cartridge</h2><div class="status"><span class="pill" id="lweb-status">Loading local cartridge…</span></div><p class="small" id="node-status">Canoe browser node · checking host capabilities</p><div class="panel" id="lweb-resource" hidden><div class="eyebrow" id="lweb-kind">LWeb resource</div><h2 id="lweb-title"></h2><p id="lweb-detail"></p><ul id="lweb-items"></ul></div></section>
 <section class="panel"><h2>LoRa & mesh field directory</h2><div class="grid">
 <a class="tile" href="https://meshtastic.org/docs/" target="_blank" rel="noopener"><strong>Meshtastic</strong><span class="small">Mesh radio documentation</span></a>
 <a class="tile" href="https://meshcore.co.uk/" target="_blank" rel="noopener"><strong>MeshCore</strong><span class="small">Mesh networking project</span></a>
@@ -30,7 +31,7 @@
 <a class="tile" href="https://www.thethingsnetwork.org/docs/" target="_blank" rel="noopener"><strong>The Things Network</strong><span class="small">LoRaWAN community network</span></a>
 <a class="tile" href="https://lora-alliance.org/" target="_blank" rel="noopener"><strong>LoRa Alliance</strong><span class="small">Standards and ecosystem</span></a>
 </div></section>
-<section class="panel"><h2>Your local Canoe state</h2><p>Saved references stay in this browser profile. They are not uploaded to Canoe's host.</p><form class="search" id="save"><input id="bookmark" type="url" placeholder="https://… to save" aria-label="Reference to save"><button>Save</button></form><ul id="saved"></ul><button id="export" type="button">Export local state</button> <button id="import" type="button">Import state</button><input id="import-file" type="file" accept="application/json" hidden></section>
+<section class="panel"><h2>Your local Canoe state</h2><p>Saved references stay in this browser profile. They are not uploaded to Canoe's host.</p><form class="search" id="save"><input id="bookmark" type="text" placeholder="@venice/a1 or https://… to save" aria-label="Reference to save"><button>Save</button></form><ul id="saved"></ul><button id="export" type="button">Export local state</button> <button id="import" type="button">Import state</button><input id="import-file" type="file" accept="application/json" hidden></section>
 <section class="panel"><h2>Patch manager</h2><div class="status"><span class="pill" id="version">Shell v1.1.0</span><span class="pill" id="patch">Manifest: checking</span><span class="pill" id="integrity">Integrity: checking</span></div><p class="small" id="update-note">Checks release compatibility and SHA-256 hashes for published Canoe assets. Updates affect Canoe files only; they never grant browser or operating-system permissions.</p><button id="update" type="button">Install Canoe shell update</button></section>
 </main>
 <footer>Open implementation · no account · no tracking · no server-side user session.<br>Capabilities are granted by the trusted host, not by a web page. No arbitrary remote code is executed.</footer>
@@ -40,10 +41,10 @@ const $=id=>document.getElementById(id);
 let state={bookmarks:[]};
 try{state=Object.assign(state,JSON.parse(localStorage.getItem(KEY)||'{}'))}catch{}
 function persist(){localStorage.setItem(KEY,JSON.stringify(state));renderSaved()}
-function renderSaved(){$('saved').replaceChildren();(state.bookmarks||[]).forEach((u,i)=>{const li=document.createElement('li'),a=document.createElement('a'),b=document.createElement('button');a.href=u;a.textContent=u;a.target='_blank';a.rel='noopener';b.textContent=' Remove';b.type='button';b.onclick=()=>{state.bookmarks.splice(i,1);persist()};li.append(a,b);$('saved').append(li)})}
+function renderSaved(){$('saved').replaceChildren();(state.bookmarks||[]).forEach((u,i)=>{const li=document.createElement('li'),a=document.createElement('a'),b=document.createElement('button');a.href='#';a.dataset.canoeTarget=u;a.textContent=u;b.textContent=' Remove';b.type='button';b.onclick=()=>{state.bookmarks.splice(i,1);persist()};li.append(a,b);$('saved').append(li)})}
 renderSaved(); $('version').textContent='Shell v'+VERSION;
-$('nav').addEventListener('submit',e=>{e.preventDefault();let v=$('address').value.trim();if(!v)return;if(!/^[a-zA-Z][a-zA-Z0-9+.-]*:/.test(v))v='https://'+v;try{const u=new URL(v);if(!['http:','https:'].includes(u.protocol))throw Error();location.href=u.href}catch{$('address').setCustomValidity('Use an http:// or https:// address.');$('address').reportValidity();$('address').setCustomValidity('')}});
-$('save').addEventListener('submit',e=>{e.preventDefault();try{const u=new URL($('bookmark').value);if(!['http:','https:'].includes(u.protocol))return;if(!state.bookmarks.includes(u.href))state.bookmarks.push(u.href);persist();$('bookmark').value=''}catch{}});
+
+$('save').addEventListener('submit',e=>{e.preventDefault();const raw=$('bookmark').value.trim();if(!raw)return;let value=raw;if(/^https?:\/\//i.test(raw)){try{value=new URL(raw).href}catch{return}}else if(!/^(?:@|lweb:\/\/|#lweb=|#x256=)/.test(raw))return;if(!state.bookmarks.includes(value))state.bookmarks.push(value);persist();$('bookmark').value=''});
 $('export').onclick=()=>{const blob=new Blob([JSON.stringify({format:'canoe-state-v1',...state},null,2)],{type:'application/json'});const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download='canoe-state.json';a.click();URL.revokeObjectURL(a.href)};
 $('import').onclick=()=>$('import-file').click();
 $('import-file').onchange=async e=>{const f=e.target.files[0];if(!f)return;try{const d=JSON.parse(await f.text());if(d.format!=='canoe-state-v1'||!Array.isArray(d.bookmarks))throw Error();state.bookmarks=[...new Set(d.bookmarks.filter(x=>typeof x==='string'&&/^https?:\/\//.test(x)))];persist()}catch{alert('That file is not a valid Canoe state export.')}e.target.value=''};
@@ -57,4 +58,5 @@ async function checkPatch(){try{const r=await fetch('./patch-manifest.json',{cac
 if('serviceWorker'in navigator){navigator.serviceWorker.register('./sw.js').then(async reg=>{registration=reg;await reg.update();if(reg.waiting){waitingWorker=reg.waiting;showUpdate('A new Canoe service worker is staged. Install it to activate the updated shell.')}reg.addEventListener('updatefound',()=>{const w=reg.installing;w?.addEventListener('statechange',()=>{if(w.state==='installed'&&navigator.serviceWorker.controller){waitingWorker=w;showUpdate('A verified-by-deploy Canoe shell update is ready. Choose Install to activate it.')}})});navigator.serviceWorker.addEventListener('controllerchange',()=>location.reload())}).catch(()=>{});}
 checkPatch();
 </script>
+<script type="module" src="./lweb-canoe.js"></script>
 </body></html>
