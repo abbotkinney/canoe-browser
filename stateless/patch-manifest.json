@@ -1,13 +1,13 @@
 {
   "schema": "canoe.patch.v1",
-  "version": "1.1.0",
+  "version": "1.2.2",
   "channel": "stable",
-  "minShell": "1.1.0",
-  "notes": "Canoe runtime contract v1.0, capability-aware browser fallback, SHA-256 asset checks, and automatic shell update activation.",
+  "minShell": "1.2.0",
+  "notes": "Canoe local LWeb node with explicit WebCrypto Ed25519 identity provisioning, persistent IndexedDB epochs and publication replay guards, offline resolution, and opaque transport adapters.",
   "assets": [
     {
       "path": "./index.html",
-      "sha256": "0373f4a27eb576b15b38db3f2913f37fbda7ce9e19de1b846007ba72eb6ff6b6"
+      "sha256": "ff7306d3dea07c334965e1b7f6d55fe7ceef9f2503513efc8d8eaf6be97a4c84"
     },
     {
       "path": "./runtime.js",
@@ -15,11 +15,43 @@
     },
     {
       "path": "./sw.js",
-      "sha256": "511f7ad2774682cf613bc1174aac343b913290fc3ec62fa7dfaebe09f86c7b4a"
+      "sha256": "15a18e6d2e5185eaca9a3b27fd57a74e035ae106be4bdb9064425f460608d5e0"
     },
     {
       "path": "./manifest.webmanifest",
-      "sha256": "bc1ee549ba2e9d13ab596411937b333de25178f242c034f7624d976d0dac775e"
+      "sha256": "302dc464c4d88d362c8c921256206befbb7d313d8470d7f748aef3c1a6598655"
+    },
+    {
+      "path": "./lweb-canoe.js",
+      "sha256": "72006c9770813d59f575b0b9c57ce2f79984d565ccfbb92ccff3a741a865112c"
+    },
+    {
+      "path": "./lweb-spec-v1.js",
+      "sha256": "357eb03b84ba2a1bd981d0fbd6842f4467b064ba7351fd248411718f5ab7ad85"
+    },
+    {
+      "path": "./lweb-spec-v1.json",
+      "sha256": "18ede5f2fb55cb624067c9ec1202376c06fe11552071892b39cd1e4a31afd1dd"
+    },
+    {
+      "path": "./sha256.js",
+      "sha256": "503b449c08826a1dae64839b311ec46fb068324ad9ba6a7e5b108fa923c03491"
+    },
+    {
+      "path": "./node-runtime.js",
+      "sha256": "bb00b5b2d57323fce9ac3ec0bea1d1e25f5a75b505c487da87b7accf7066aa73"
+    },
+    {
+      "path": "./browser-host.js",
+      "sha256": "9eb1903dfee6798bf8f4b7e67e823f587890050166908a607a9d01468662b039"
+    },
+    {
+      "path": "./package.json",
+      "sha256": "0711cfd455ea8a56f56b00bea0b4869968547acfa35a5fc0720604ea364e0cae"
+    },
+    {
+      "path": "./NODE_RUNTIME.md",
+      "sha256": "06187fcc1353a00435422e35d6c744b4ff9f438359982ab19a800352a4882cd4"
     }
   ]
 }

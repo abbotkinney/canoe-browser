@@ -1,0 +1,79 @@
+{
+  "fixture_version": 1,
+  "cartridge": {
+    "table_hash": "ed5de7e1",
+    "anchors": [
+      {"id": 0, "lat_e7": 339850000, "lon_e7": -1184695000, "name": "Venice Canals North"},
+      {"id": 1, "lat_e7": 339911000, "lon_e7": -1184699000, "name": "Abbot Kinney Blvd"},
+      {"id": 2, "lat_e7": 339856000, "lon_e7": -1184736000, "name": "Venice Breakwater"},
+      {"id": 3, "lat_e7": 339954000, "lon_e7": -1184768000, "name": "Rose Ave & Main"},
+      {"id": 4, "lat_e7": 339632000, "lon_e7": -1184582000, "name": "Marina Del Rey Jetty"},
+      {"id": 5, "lat_e7": 339868000, "lon_e7": -1184725000, "name": "Ocean Front Walk"}
+    ],
+    "anchors_utf8": "[{\"id\":0,\"lat_e7\":339850000,\"lon_e7\":-1184695000,\"name\":\"Venice Canals North\"},{\"id\":1,\"lat_e7\":339911000,\"lon_e7\":-1184699000,\"name\":\"Abbot Kinney Blvd\"},{\"id\":2,\"lat_e7\":339856000,\"lon_e7\":-1184736000,\"name\":\"Venice Breakwater\"},{\"id\":3,\"lat_e7\":339954000,\"lon_e7\":-1184768000,\"name\":\"Rose Ave & Main\"},{\"id\":4,\"lat_e7\":339632000,\"lon_e7\":-1184582000,\"name\":\"Marina Del Rey Jetty\"},{\"id\":5,\"lat_e7\":339868000,\"lon_e7\":-1184725000,\"name\":\"Ocean Front Walk\"}]",
+    "anchors_byte_length": 459,
+    "anchors_sha256": "ed5de7e146f10eb9f900f516767452927b57b48963627ff54f5d0a5db7047a44",
+    "table_hash_u32_be": "ed5de7e1",
+    "states": {
+      "0": "Gateway Heartbeat / Swarm Sync",
+      "1": "Safe Check-In / Relay Active",
+      "2": "5G Backhaul Online (TX Leader)",
+      "3": "Off-Grid LoRa Fallback Only"
+    },
+    "states_utf8": "{\"0\":\"Gateway Heartbeat / Swarm Sync\",\"1\":\"Safe Check-In / Relay Active\",\"2\":\"5G Backhaul Online (TX Leader)\",\"3\":\"Off-Grid LoRa Fallback Only\"}",
+    "states_byte_length": 144,
+    "states_crc32_ieee": "0cbef5b8"
+  },
+  "registry": {
+    "aliases": {"venice": "ed5de7e1"},
+    "tables": {
+      "ed5de7e1": {
+        "anchor_ids": [0, 1, 2, 3, 4, 5],
+        "state_ids": [0, 1, 2, 3],
+        "gateway_ids": [7]
+      }
+    }
+  },
+  "address_vectors": {
+    "valid": [
+      {"input": "lweb://ed5de7e1", "expected": {"kind": "cartridge", "table_hash": "ed5de7e1"}},
+      {"input": "lweb://ed5de7e1/", "expected": {"kind": "cartridge", "table_hash": "ed5de7e1"}},
+      {"input": "lweb://ed5de7e1/a/1", "expected": {"kind": "anchor", "table_hash": "ed5de7e1", "anchor_id": 1}},
+      {"input": "lweb://ed5de7e1/a/1/s/2", "expected": {"kind": "state", "table_hash": "ed5de7e1", "anchor_id": 1, "state_id": 2}},
+      {"input": "lweb://ed5de7e1/g/7", "expected": {"kind": "gateway", "table_hash": "ed5de7e1", "gateway_id": 7}},
+      {"input": "@venice", "expected": {"kind": "cartridge", "table_hash": "ed5de7e1"}},
+      {"input": "@venice/a1", "expected": {"kind": "anchor", "table_hash": "ed5de7e1", "anchor_id": 1}},
+      {"input": "@venice/a1:s2", "expected": {"kind": "state", "table_hash": "ed5de7e1", "anchor_id": 1, "state_id": 2}},
+      {"input": "@venice/g7", "expected": {"kind": "gateway", "table_hash": "ed5de7e1", "gateway_id": 7}}
+    ],
+    "invalid": [
+      {"input": "lweb://ED5DE7E1/", "error": "ERR_SYNTAX"},
+      {"input": "lweb://ed5de7e1/a/01", "error": "ERR_SYNTAX"},
+      {"input": "lweb://ed5de7e1/s/2", "error": "ERR_SYNTAX"},
+      {"input": "@Unknown", "error": "ERR_SYNTAX"},
+      {"input": "@unknown", "error": "ERR_UNKNOWN_ALIAS"},
+      {"input": "lweb://00000000/", "error": "ERR_UNKNOWN_TABLE"},
+      {"input": "lweb://ed5de7e1/a/99", "error": "ERR_UNKNOWN_ANCHOR"},
+      {"input": "lweb://ed5de7e1/a/0/s/99", "error": "ERR_UNKNOWN_STATE"},
+      {"input": "lweb://ed5de7e1/g/99", "error": "ERR_UNKNOWN_GATEWAY"}
+    ],
+    "canoe_route_valid": [
+      {"input": "#lweb=ed5de7e1/a/1", "expected": {"kind": "anchor", "table_hash": "ed5de7e1", "anchor_id": 1}}
+    ],
+    "canoe_route_invalid": [
+      {"input": "#x256=SQACQBABAAX_EgAAZIoHACQd7A", "error": "ERR_SYNTAX"}
+    ]
+  },
+  "wire_vectors": {
+    "valid": {
+      "fragment": "#x256=SQACQBABAAX_EgAAZIoHACQd7A",
+      "frame_hex": "4900024010010005ff120000648a0700241dec",
+      "frame_byte_length": 19
+    },
+    "invalid": [
+      {"fragment": "#x256=SQACQBABAAX_EgAAZIoHACQd7B", "error": "ERR_INVALID_FRAME"},
+      {"fragment": "#x256=SQACQBABAAX_EgAAZIoHACQd", "error": "ERR_INVALID_FRAME"},
+      {"fragment": "#lweb=ed5de7e1/a/1", "error": "ERR_INVALID_FRAME"}
+    ]
+  }
+}

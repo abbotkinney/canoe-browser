@@ -1,0 +1,9 @@
+{
+  "name": "canoe-stateless",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "test:lweb-node": "node --test tests/lweb-node.test.mjs tests/node-runtime.test.mjs tests/browser-host.test.mjs",
+    "check:lweb-node": "node --check lweb-canoe.js && node --check node-runtime.js && node --check browser-host.js"
+  }
+}

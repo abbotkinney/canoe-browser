@@ -1,0 +1,28 @@
+name: Canoe Stateless LWeb node
+on:
+  push:
+    paths:
+      - "stateless/**"
+      - ".github/workflows/canoe-stateless-lweb.yml"
+  pull_request:
+    paths:
+      - "stateless/**"
+      - ".github/workflows/canoe-stateless-lweb.yml"
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  lweb-node:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Check browser adapter syntax
+        run: node --check stateless/lweb-canoe.js
+      - name: Run LWeb cartridge and navigation conformance
+        working-directory: stateless
+        run: |
+          npm run check:lweb-node
+          npm run test:lweb-node
