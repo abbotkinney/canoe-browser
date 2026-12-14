@@ -88,13 +88,13 @@ export async function authorizePrivilegedOperation(scope, capabilities, identity
   return true;
 }
 
-export class ResourcePublisher {
+export class MemorySequenceStore {\n  constructor() { this.values = new Map(); }\n  async get(key) { return this.values.get(key) || 0; }\n  async set(key, value) { this.values.set(key, value); }\n}\n\nexport class ResourcePublisher {
   constructor({identityProvider,capabilities=[],registry,tableHash,dictCrc32,anchorIds=[],now=()=>Math.floor(Date.now()/1000)}={}) {
     if (!identityProvider || !registry) fail("ERR_PUBLISHER_CONFIG");
     this.identityProvider=identityProvider;
     this.capabilities=capabilities instanceof CapabilitySet ? capabilities : new CapabilitySet(capabilities);
     this.registry=registry; this.tableHash=tableHash>>>0; this.dictCrc32=dictCrc32>>>0;
-    this.anchorIds=anchorIds; this.now=now; this.highWater=new Map(); this.records=new Map();
+    this.anchorIds=anchorIds; this.replayStore=replayStore; this.now=now; this.records=new Map();
   }
   async publish(input) {
     this.capabilities.require("resource.publish");
@@ -112,7 +112,7 @@ export class ResourcePublisher {
     if (resolved.table_hash!==tableKey) fail("ERR_PUBLICATION_URI_TABLE");
     if (resolved.kind==="gateway" && resolved.gateway_id!==identity.gateway_id) fail("ERR_PUBLICATION_GATEWAY_OWNERSHIP");
     if (input.envelope_19!=null && asBytes(input.envelope_19).length!==19) fail("ERR_PUBLICATION_FRAME_LENGTH");
-    const seqKey=identity.gateway_id+":"+identity.key_epoch, previous=this.highWater.get(seqKey)||0;
+    const seqKey=identity.gateway_id+":"+identity.key_epoch, previous=await this.replayStore.get(seqKey);
     if (input.seq<=previous) fail("ERR_PUBLICATION_REPLAY");
     const recordData={
       uri:input.uri,table_hash:this.tableHash,dict_crc32:this.dictCrc32,gateway_id:identity.gateway_id,
@@ -121,7 +121,7 @@ export class ResourcePublisher {
     };
     const signature=await this.identityProvider.sign("lweb-resource-publication-v1",publicationSigningBytes(recordData));
     const record=Object.freeze({...recordData,signature});
-    this.highWater.set(seqKey,input.seq); this.records.set(input.uri,record);
+    await this.replayStore.set(seqKey,input.seq); this.records.set(input.uri,record);
     return record;
   }
   revoke(uri,reason) {
