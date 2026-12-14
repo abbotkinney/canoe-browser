@@ -60,11 +60,14 @@ export class DeviceIdentityProvider {
     const descriptor=await this.host.descriptor();
     const checked=validateDeviceDescriptor(descriptor,this.options);
     if (checked.expires_at !== undefined && checked.expires_at <= now) fail("ERR_IDENTITY_EXPIRED");
-    const previous=await this.options.epochStore.get(checked.gateway_id);
-    if (previous && (checked.key_epoch < previous.key_epoch ||
-      (checked.key_epoch === previous.key_epoch && checked.fingerprint !== previous.fingerprint))) fail("ERR_KEY_EPOCH_ROLLBACK");
-    if (!previous || checked.key_epoch > previous.key_epoch) {
-      await this.options.epochStore.set(checked.gateway_id,{key_epoch:checked.key_epoch,fingerprint:checked.fingerprint});
+    const epochRecord={key_epoch:checked.key_epoch,fingerprint:checked.fingerprint};
+    if (typeof this.options.epochStore.checkAndSetEpoch==="function") {
+      if (!await this.options.epochStore.checkAndSetEpoch(checked.gateway_id,epochRecord)) fail("ERR_KEY_EPOCH_ROLLBACK");
+    } else {
+      const previous=await this.options.epochStore.get(checked.gateway_id);
+      if (previous && (checked.key_epoch < previous.key_epoch ||
+        (checked.key_epoch === previous.key_epoch && checked.fingerprint !== previous.fingerprint))) fail("ERR_KEY_EPOCH_ROLLBACK");
+      if (!previous || checked.key_epoch > previous.key_epoch) await this.options.epochStore.set(checked.gateway_id,epochRecord);
     }
     this.identity=checked;
     return checked;
@@ -168,8 +171,12 @@ export class ResourcePublisher {
       envelope_19:input.envelope_19==null?null:new Uint8Array(asBytes(input.envelope_19))
     };
     const signature=await this.identityProvider.sign("lweb-resource-publication-v1",publicationSigningBytes(recordData));
+    if (typeof this.replayStore.claim==="function") {
+      if (!await this.replayStore.claim(seqKey,input.seq)) fail("ERR_PUBLICATION_REPLAY");
+    } else {
+      await this.replayStore.set(seqKey,input.seq);
+    }
     const record=Object.freeze({...recordData,signature});
-    await this.replayStore.set(seqKey,input.seq);
     this.records.set(input.uri,record);
     return record;
   }
