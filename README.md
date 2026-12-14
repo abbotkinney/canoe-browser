@@ -83,3 +83,7 @@ A small dependency-free JavaScript codec is in [`prototype/vcf-wire.js`](prototy
 ## VCF GPU resource graph
 
 The existing VCF wire codec, test vectors, and point-first simulator remain the CPU-side protocol reference. An optional WebGPU scene renderer is now available in [`prototype/vcf-gpu-scene.js`](prototype/vcf-gpu-scene.js), with a runnable [GPU graph demo](prototype/vcf-gpu-demo.html). It renders point nodes, explicit forward/reverse references, local thumbnail texture layers, and CPU-verified integrity states. See [`docs/WEBGPU-RENDERING.md`](docs/WEBGPU-RENDERING.md) for limits and trust boundaries. VCF remains a draft profile, not a ratified deployment.
+
+## CHIRP / SDR integration
+
+Canoe's Stateless node uses the Chirp Bridge application adapter and the receive-only RTT-Ping browser client. The cross-project binary handoff, credential boundaries, Ghost-SDR synthetic modulation path, and explicit non-claims are documented in [Chirp Bridge's integration contract](https://github.com/abbotkinney/chirp-bridge/blob/main/docs/INTEGRATED-SOFTWARE-PATH.md).
