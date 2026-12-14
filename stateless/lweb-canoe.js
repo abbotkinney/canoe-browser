@@ -34,7 +34,7 @@ async function navigate(input){
   const candidate=/^[a-z][a-z0-9+.-]*:/i.test(v)?v:'https://'+v;let url;
   try{url=new URL(candidate)}catch{throw Object.assign(Error('ERR_SYNTAX'),{code:'ERR_SYNTAX'})}
   if(!['http:','https:'].includes(url.protocol))throw Object.assign(Error('ERR_SYNTAX'),{code:'ERR_SYNTAX'});
-  if(!confirm('This destination is outside LWeb. Leave Canoe and open '+url.href+'?'))return false;
+  if(!window.confirm('This destination is outside LWeb. Leave Canoe and open '+url.href+'?'))return false;
   location.assign(url.href);return true;
  }catch(e){reportError(e);return false}
 }
