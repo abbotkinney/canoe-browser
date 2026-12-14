@@ -201,8 +201,34 @@ export class AdapterHub {
   constructor({adapters=[],dedupeMs=60000,maxQueue=256,nowMs=()=>Date.now()}={}) {
     if (!Number.isInteger(maxQueue) || maxQueue<1) fail("ERR_QUEUE_BOUND");
     this.adapters=new Map(); this.dedupeMs=dedupeMs; this.maxQueue=maxQueue; this.nowMs=nowMs;
-    this.seen=new Map(); this.queue=[]; this.running=false; this.tasks=[]; this.lastErrors=[];
+    this.seen=new Map(); this.queue=[]; this.running=false; this.tasks=[]; this.lastErrors=[]; this.counters=new Map();
     for (const adapter of adapters) this.addAdapter(adapter);
+  }
+  counter(adapterId) {
+    if (!this.counters.has(adapterId)) this.counters.set(adapterId,{
+      app_tx_bytes:0,app_rx_bytes:0,adapter_overhead_tx_bytes:0,adapter_overhead_rx_bytes:0,
+      phy_overhead_tx_bytes:0,phy_overhead_rx_bytes:0,ack_tx_bytes:0,ack_rx_bytes:0,
+      retries_tx:0,retries_rx:0,airtime_tx_ms:0,airtime_rx_ms:0
+    });
+    return this.counters.get(adapterId);
+  }
+  snapshotCounters() {
+    return Object.freeze(Object.fromEntries([...this.counters].map(([id,c])=>[id,Object.freeze({...c})])));
+  }
+  addAccounting(counter,metadata,direction) {
+    const suffix=direction==="tx"?"tx":"rx";
+    const fields=[
+      ["adapter_overhead_"+suffix+"_bytes","adapter_overhead_bytes"],
+      ["phy_overhead_"+suffix+"_bytes","phy_overhead_bytes"],
+      ["ack_"+suffix+"_bytes","ack_bytes"],
+      ["retries_"+suffix,"retries"],
+      ["airtime_"+suffix+"_ms","airtime_ms"]
+    ];
+    for (const [target,source] of fields) {
+      const value=metadata?.[source]??0;
+      if (!Number.isFinite(value) || value<0) fail("ERR_ADAPTER_ACCOUNTING");
+      counter[target]+=value;
+    }
   }
   addAdapter(adapter) {
     if (!adapter || typeof adapter.adapter_id!=="string" || !adapter.adapter_id ||
@@ -234,7 +260,10 @@ export class AdapterHub {
     if (!targets.length) fail("ERR_ADAPTER_NOT_FOUND");
     for (const adapter of targets) {
       if (data.length>adapter.max_frame_bytes) fail("ERR_ADAPTER_MTU");
-      await adapter.send(new Uint8Array(data),peerGatewayId);
+      const accounting=await adapter.send(new Uint8Array(data),peerGatewayId);
+      const counter=this.counter(adapter.adapter_id);
+      counter.app_tx_bytes+=data.length;
+      this.addAccounting(counter,accounting||{},"tx");
     }
   }
   async start({onFrame=()=>{},onPeer=()=>{},anchorIds=[]}={}) {
