@@ -1,6 +1,6 @@
 # Canoe LWeb node runtime boundary
 
-Canoe Stateless is the first LWeb product and a local resource node. Its browser shell, local resolver, host identity, resource publication authority, and physical transports are separate layers.
+Canoe Stateless is the first LWeb product and a local resource node. `LWebNodeRuntime` binds a verified host identity to a private local registry view; the browser shell, local resolver, host identity, resource publication authority, and physical transports remain separate layers.
 
 ## Host-provided identity
 
@@ -13,7 +13,7 @@ Implement `DeviceIdentityProvider` with a trusted host object exposing `descript
 - `can_relay` is explicit; no relay authority is inferred from identity.
 - This layer does not generate keys or silently recover a missing key. Key rotation/revocation requires a new host-provisioned descriptor and a changed epoch/pin policy. A persistent host-provided epoch store is mandatory; epochs cannot roll back, and a key cannot change without advancing the epoch. The included `MemoryEpochStore` is test-only.
 
-The configured pin is the full lowercase SHA-256 fingerprint of the 32-byte Ed25519 public key. The example gateway ID 4097 is test data, not a reserved assignment.
+The configured pin is the full lowercase SHA-256 fingerprint of the 32-byte Ed25519 public key. `LWebNodeRuntime.resolve()` resolves offline against a private registry view that adds only the node’s provisioned gateway ID; it does not mutate the shared cartridge or make other unknown gateways valid. The example gateway ID 4097 is test data, not a reserved assignment.
 
 ## Capability-scoped publication
 
