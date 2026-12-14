@@ -3,7 +3,7 @@
  * This is browser-origin storage, NOT an Android/TPM/OS keystore.
  * Provisioning is explicit; missing/corrupt storage never creates a replacement key.
  */
-import {DeviceIdentityProvider,LWebNodeRuntime,ResourcePublisher} from "./node-runtime.js";
+import {AdapterHub,DeviceIdentityProvider,LWebNodeRuntime,ResourcePublisher} from "./node-runtime.js";
 
 const DB_NAME="canoe-lweb-node-v1";
 const DB_VERSION=1;
@@ -180,7 +180,7 @@ export async function createBrowserNodeHost({
  */
 export async function createBrowserLWebNode({
   pinnedFingerprint,activeTableHash,activeDictCrc32,registry,anchorIds=[],
-  capabilities=[],indexedDB=globalThis.indexedDB,crypto=globalThis.crypto
+  capabilities=[],adapters=[],indexedDB=globalThis.indexedDB,crypto=globalThis.crypto
 }={}) {
   if(!registry)fail("ERR_NODE_REGISTRY_REQUIRED");
   const host=await createBrowserNodeHost({
@@ -197,7 +197,8 @@ export async function createBrowserLWebNode({
       tableHash:activeTableHash,dictCrc32:activeDictCrc32,anchorIds,
       replayStore:host.sequenceStore
     });
-    return Object.freeze({node,publisher,identityProvider:host.identityProvider,
+    const adapterHub=new AdapterHub({adapters});
+    return Object.freeze({node,publisher,adapterHub,identityProvider:host.identityProvider,
       epochStore:host.epochStore,sequenceStore:host.sequenceStore,close:host.close});
   } catch(error) {
     host.close();
