@@ -8,7 +8,7 @@ const pubkey=new Uint8Array(32).fill(7);
 const fingerprint=""; // populated by a deterministic local test hash below
 const hex=b=>Array.from(b,x=>x.toString(16).padStart(2,"0")).join("");
 const descriptor={gateway_id:4097,pubkey_ed25519:pubkey,key_epoch:1,cartridges:[[tableHash,dictCrc32]],can_relay:false};
-const provider=async()=>({descriptor:async()=>descriptor,sign:async()=>new Uint8Array(64).fill(9)});
+const provider=()=>({descriptor:async()=>descriptor,sign:async()=>new Uint8Array(64).fill(9)});
 async function identity(){
  const {sha256Bytes}=await import("../sha256.js");
  const pin=hex(sha256Bytes(pubkey));
