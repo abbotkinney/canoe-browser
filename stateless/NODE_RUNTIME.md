@@ -7,7 +7,7 @@ Canoe Stateless is the first LWeb product and a local resource node. Its browser
 Implement `DeviceIdentityProvider` with a trusted host object exposing `descriptor()` and `sign(message)`. Key generation and custody remain in the host (OS keystore, TPM, secure element, or explicitly provisioned fail-closed store). The browser runtime never creates or replaces a key. Startup fails on unreadable/locked host identity, a public-key fingerprint mismatch, an expired identity, an invalid gateway ID, or a missing active cartridge binding.
 
 - Ed25519 public keys are exactly 32 bytes; host signatures are exactly 64 bytes.
-- The host supplies a uint32 gateway ID and monotonic uint32 key epoch.
+- The host supplies a uint32 gateway ID and monotonic uint32 key epoch. The gateway ID is added to a private runtime registry view for this node only; the shared cartridge fixture remains unchanged.
 - Gateway IDs are checked against the active cartridge's anchor IDs; they are never derived from or aliased to anchor indexes.
 - The descriptor must bind the active `(table_hash, dict_crc32)` pair.
 - `can_relay` is explicit; no relay authority is inferred from identity.
@@ -23,7 +23,7 @@ A publication is accepted only when:
 - The publisher has `resource.publish`.
 - Its URI resolves locally against the verified registry and active table.
 - Its dictionary CRC and gateway/key epoch match the provisioned host identity.
-- Its expiry is in the future and its sequence is strictly increasing per gateway/key epoch.
+- Its expiry is in the future and its sequence is strictly increasing per gateway/key epoch. A persistent host-provided replay store is mandatory; the included `MemorySequenceStore` is test-only and loses state on restart.
 - Its provenance is explicitly `measurement` or `analysis`.
 - Any attached RP13E envelope is exactly 19 bytes; it is carried unchanged and is not re-authenticated here.
 
@@ -31,7 +31,7 @@ Publication signatures are host Ed25519 signatures over a domain-separated canon
 
 ## Pluggable transport adapters
 
-`AdapterHub` accepts injected adapters implementing `adapter_id`, `max_frame_bytes`, `send(frame, peerGatewayId)`, and `close()`. A host adapter may additionally expose async receive/discovery iterators. This layer:
+`AdapterHub` accepts injected adapters implementing `adapter_id`, `max_frame_bytes`, `send(frame, peerGatewayId)`, and `close()`. A host adapter may additionally expose async receive/discovery iterators; `AdapterHub.start()` consumes both, validates peer announcement shape/expiry, and forwards callbacks. Adapter `close()` must terminate its iterators. This layer:
 - accepts only opaque 13-byte RP13 or 19-byte RP13E application frames;
 - never parses URI paths, changes frame headers, or rewrites payload bytes;
 - deduplicates identical frames across adapters for 60 seconds;
@@ -43,3 +43,4 @@ Physical adapter responsibilities remain outside Canoe's browser bundle: UDP loo
 ## Offline and fail-closed behavior
 
 The resolver remains local-only. Discovery and transports do not participate in URI resolution. A missing host bridge means browser-only unprivileged mode; it does not create an ephemeral identity or silently enable publication, forwarding, or radio operations.
+\n\n## Current implementation boundary\n\nThe browser UI does not yet provision a native OS keystore, implement an Ed25519 backend, or ship physical UDP/LoRa/BLE/USB/5G adapters. Those are host integrations. This module defines and tests the injected interfaces; it does not claim those hardware services are live. A production replay store must persist `(gateway_id, key_epoch) -> highest_seq` atomically.\n
