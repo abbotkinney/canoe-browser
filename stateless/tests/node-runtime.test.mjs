@@ -61,14 +61,14 @@ test("peer announcements expire and preserve separate gateway identity",()=>{
  assert.throws(()=>validatePeerAnnouncement({...peer,expires_at:99},{now:100}),e=>e.code==="ERR_PEER_EXPIRY");
 });
 test("transport hub treats frames as opaque, deduplicates across adapters, and bounds queue",async()=>{
- let now=0,received=[];const adapter=(adapter_id)=>({adapter_id,max_frame_bytes:222,send:async(frame)=>received.push([adapter_id,frame.length]),close:async()=>{}});
+ let now=0,received=[];const adapter=(adapter_id)=>({adapter_id,max_frame_bytes:222,send:async(frame)=>{received.push([adapter_id,frame.length]);return {adapter_overhead_bytes:4,phy_overhead_bytes:12,ack_bytes:2,retries:1,airtime_ms:3}},close:async()=>{}});
  const hub=new AdapterHub({adapters:[adapter("loopback"),adapter("mesh")],dedupeMs:60000,maxQueue:2,nowMs:()=>now});
  const frame19=new Uint8Array(19).fill(0x49),frame13=new Uint8Array(13).fill(0x24);
- assert.equal(hub.accept(frame19,{adapter_id:"mesh",rssi_dbm:-90}),true);
+ assert.equal(hub.accept(frame19,{adapter_id:"mesh",rssi_dbm:-90,phy_overhead_bytes:40,airtime_ms:7}),true);
  assert.equal(hub.accept(frame19,{adapter_id:"backhaul"}),false);
  assert.equal(hub.accept(frame13),true);assert.equal(hub.accept(new Uint8Array(13).fill(1)),true);
  assert.equal(hub.queue.length,2);assert.equal(hub.dequeue().frame[0],0x24);
- await hub.send(frame19);assert.deepEqual(received,[["loopback",19],["mesh",19]]);
+ await hub.send(frame19);assert.deepEqual(received,[["loopback",19],["mesh",19]]);\n const counters=hub.snapshotCounters();assert.equal(counters.mesh.app_rx_bytes,19);assert.equal(counters.mesh.phy_overhead_rx_bytes,40);assert.equal(counters.loopback.app_tx_bytes,19);assert.equal(counters.loopback.adapter_overhead_tx_bytes,4);assert.equal(counters.loopback.phy_overhead_tx_bytes,12);assert.equal(counters.loopback.ack_tx_bytes,2);assert.equal(counters.loopback.retries_tx,1);
  await assert.rejects(()=>hub.send(new Uint8Array(20)),e=>e.code==="ERR_FRAME_LENGTH");
  now=60001;assert.equal(hub.accept(frame19),true);
 });
