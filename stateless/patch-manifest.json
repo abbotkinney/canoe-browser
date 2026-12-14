@@ -15,7 +15,7 @@
     },
     {
       "path": "./sw.js",
-      "sha256": "df416b2fac4b5fe8b5cc37cc73cff7a7b4fc9d65e0bc6bfd70a08b3569a8cc30"
+      "sha256": "c0dc97a011a24e05465da4acbc3798f4b8ad7efde1bb37db8d8748c83ad3186c"
     },
     {
       "path": "./manifest.webmanifest",
@@ -39,7 +39,7 @@
     },
     {
       "path": "./node-runtime.js",
-      "sha256": "2b5a252a69dd0704a9646ba35c66f22a71d468333978410f169a9781e711dd4e"
+      "sha256": "ab55f479d1a68d899aa2c0d8d017e8e7e47c42d07a3c06246a5e0d720b6aa6b2"
     }
   ]
 }
