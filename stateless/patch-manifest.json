@@ -3,11 +3,11 @@
   "version": "1.2.0",
   "channel": "stable",
   "minShell": "1.2.0",
-  "notes": "Canoe is now a local LWeb node with a verified Venice cartridge, local typed resolution, offline fixture caching, and explicit external navigation.",
+  "notes": "Canoe is a local LWeb node with a verified Venice cartridge, typed local resolution, offline fixture caching, and explicit external navigation.",
   "assets": [
     {
       "path": "./index.html",
-      "sha256": "4086ab02c6b6fb75efa46e338991ef94c95e08703004854096174b6a70d9df13"
+      "sha256": "a56cb31283e7cbd371eaed5b738fb4b684d3a4eb7e176dfe58d3f4b03ee21f27"
     },
     {
       "path": "./runtime.js",
@@ -23,7 +23,7 @@
     },
     {
       "path": "./lweb-canoe.js",
-      "sha256": "bb385fa4bd672a738484a03832d3d5481b4bf6392cad35fbd5c1d19619dff263"
+      "sha256": "51a20fa223ecd4ad8c2e98a0a6e016e0632c5ea5a911adc455e111171be62673"
     },
     {
       "path": "./lweb-spec-v1.js",
