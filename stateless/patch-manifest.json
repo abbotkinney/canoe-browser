@@ -1,9 +1,9 @@
 {
   "schema": "canoe.patch.v1",
-  "version": "1.2.0",
+  "version": "1.2.1",
   "channel": "stable",
   "minShell": "1.2.0",
-  "notes": "Canoe is a local LWeb node with a verified Venice cartridge, typed local resolution, offline fixture caching, and explicit external navigation.",
+  "notes": "Canoe local LWeb node with verified Venice cartridge, host-injected identity/publication/transport contracts, offline resolution, and explicit external navigation.",
   "assets": [
     {
       "path": "./index.html",
@@ -15,7 +15,7 @@
     },
     {
       "path": "./sw.js",
-      "sha256": "49e77c2cd5ee4225a64e3b5eb1f6e8d2bb0229bb489ac6368001502669203dc8"
+      "sha256": "df416b2fac4b5fe8b5cc37cc73cff7a7b4fc9d65e0bc6bfd70a08b3569a8cc30"
     },
     {
       "path": "./manifest.webmanifest",
@@ -36,6 +36,10 @@
     {
       "path": "./sha256.js",
       "sha256": "503b449c08826a1dae64839b311ec46fb068324ad9ba6a7e5b108fa923c03491"
+    },
+    {
+      "path": "./node-runtime.js",
+      "sha256": "2b5a252a69dd0704a9646ba35c66f22a71d468333978410f169a9781e711dd4e"
     }
   ]
 }
