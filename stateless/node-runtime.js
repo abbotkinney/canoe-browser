@@ -11,11 +11,11 @@ const asBytes = value => value instanceof Uint8Array ? value : new Uint8Array(va
 const hex = value => Array.from(value, b => b.toString(16).padStart(2,"0")).join("");
 const u32 = n => Number.isInteger(n) && n >= 0 && n <= 0xffffffff;
 const safeTime = n => Number.isSafeInteger(n) && n >= 0;
-const fail = code => { throw new LWebNodeError(code); };
 
 export class LWebNodeError extends Error {
   constructor(code) { super(code); this.name = "LWebNodeError"; this.code = code; }
 }
+const fail = code => { throw new LWebNodeError(code); };
 
 export function publicationSigningBytes(pub) {
   const canonical = {
@@ -44,55 +44,73 @@ export function validateDeviceDescriptor(d, {pinnedFingerprint,activeTableHash,a
   });
 }
 
-export class MemoryEpochStore {\n  constructor() { this.values = new Map(); }\n  async get(gatewayId) { return this.values.get(gatewayId) || null; }\n  async set(gatewayId, value) { this.values.set(gatewayId, Object.freeze({...value})); }\n}\n\nexport class DeviceIdentityProvider {
-  constructor(hostProvider, options) {
+export class MemoryEpochStore {
+  constructor() { this.values = new Map(); }
+  async get(gatewayId) { return this.values.get(gatewayId) || null; }
+  async set(gatewayId,value) { this.values.set(gatewayId,Object.freeze({...value})); }
+}
+
+export class DeviceIdentityProvider {
+  constructor(hostProvider,options) {
     if (!hostProvider || typeof hostProvider.descriptor !== "function" || typeof hostProvider.sign !== "function") fail("ERR_IDENTITY_PROVIDER");
-    this.host = hostProvider; this.options = options; this.identity = null;
+    if (!options?.epochStore || typeof options.epochStore.get !== "function" || typeof options.epochStore.set !== "function") fail("ERR_EPOCH_STORE_REQUIRED");
+    this.host=hostProvider; this.options=options; this.identity=null;
   }
-  async initialize(now = Math.floor(Date.now()/1000)) {
-    // A locked/unreadable keystore rejects. This runtime never generates replacement keys.
-    const descriptor = await this.host.descriptor();
-    const checked = validateDeviceDescriptor(descriptor,this.options);
+  async initialize(now=Math.floor(Date.now()/1000)) {
+    const descriptor=await this.host.descriptor();
+    const checked=validateDeviceDescriptor(descriptor,this.options);
     if (checked.expires_at !== undefined && checked.expires_at <= now) fail("ERR_IDENTITY_EXPIRED");
-    this.identity = checked; return checked;
+    const previous=await this.options.epochStore.get(checked.gateway_id);
+    if (previous && (checked.key_epoch < previous.key_epoch ||
+      (checked.key_epoch === previous.key_epoch && checked.fingerprint !== previous.fingerprint))) fail("ERR_KEY_EPOCH_ROLLBACK");
+    if (!previous || checked.key_epoch > previous.key_epoch) {
+      await this.options.epochStore.set(checked.gateway_id,{key_epoch:checked.key_epoch,fingerprint:checked.fingerprint});
+    }
+    this.identity=checked;
+    return checked;
   }
   getDescriptor() { if (!this.identity) fail("ERR_IDENTITY_NOT_INITIALIZED"); return this.identity; }
   async sign(domain,payload) {
-    const identity = this.getDescriptor();
+    const identity=this.getDescriptor();
     if (identity.expires_at !== undefined && identity.expires_at <= Math.floor(Date.now()/1000)) fail("ERR_IDENTITY_EXPIRED");
-    const prefix = enc.encode(String(domain)), body = asBytes(payload);
-    const transcript = new Uint8Array(prefix.length+1+body.length);
+    const prefix=enc.encode(String(domain)),body=asBytes(payload),transcript=new Uint8Array(prefix.length+1+body.length);
     transcript.set(prefix); transcript[prefix.length]=0; transcript.set(body,prefix.length+1);
-    const signature = asBytes(await this.host.sign(transcript));
-    if (signature.length !== 64) fail("ERR_SIGNATURE_LENGTH");
+    const signature=asBytes(await this.host.sign(transcript));
+    if (signature.length!==64) fail("ERR_SIGNATURE_LENGTH");
     return new Uint8Array(signature);
   }
 }
 
 export class CapabilitySet {
   constructor(scopes=[]) {
-    const values = new Set(scopes);
+    const values=new Set(scopes);
     for (const scope of values) if (!CAPABILITIES.includes(scope)) fail("ERR_UNKNOWN_CAPABILITY");
-    this._scopes = values;
+    this._scopes=values;
   }
   has(scope) { return this._scopes.has(scope); }
   require(scope) { if (!this.has(scope)) fail("ERR_CAPABILITY_DENIED"); }
   list() { return Object.freeze([...this._scopes].sort()); }
 }
-export async function authorizePrivilegedOperation(scope, capabilities, identityProvider, hostConfirm) {
+export async function authorizePrivilegedOperation(scope,capabilities,identityProvider,hostConfirm) {
   if (!PRIVILEGED.has(scope)) fail("ERR_NOT_PRIVILEGED_SCOPE");
   capabilities.require(scope);
-  const identity = identityProvider.getDescriptor();
-  if (scope === "bridge.forward" && !identity.can_relay) fail("ERR_RELAY_NOT_AUTHORIZED");
-  if (typeof hostConfirm !== "function" || await hostConfirm(scope,identity) !== true) fail("ERR_HOST_CONFIRMATION_REQUIRED");
+  const identity=identityProvider.getDescriptor();
+  if (scope==="bridge.forward" && !identity.can_relay) fail("ERR_RELAY_NOT_AUTHORIZED");
+  if (typeof hostConfirm!=="function" || await hostConfirm(scope,identity)!==true) fail("ERR_HOST_CONFIRMATION_REQUIRED");
   return true;
 }
 
-export class MemorySequenceStore {\n  constructor() { this.values = new Map(); }\n  async get(key) { return this.values.get(key) || 0; }\n  async set(key, value) { this.values.set(key, value); }\n}\n\nexport class ResourcePublisher {
-  constructor({identityProvider,capabilities=[],registry,tableHash,dictCrc32,anchorIds=[],now=()=>Math.floor(Date.now()/1000)}={}) {
-    if (!identityProvider || !registry) fail("ERR_PUBLISHER_CONFIG");
+export class MemorySequenceStore {
+  constructor() { this.values=new Map(); }
+  async get(key) { return this.values.get(key)||0; }
+  async set(key,value) { this.values.set(key,value); }
+}
+
+export class ResourcePublisher {
+  constructor({identityProvider,capabilities=[],registry,tableHash,dictCrc32,anchorIds=[],replayStore,now=()=>Math.floor(Date.now()/1000)}={}) {
+    if (!identityProvider || !registry || !replayStore || typeof replayStore.get!=="function" || typeof replayStore.set!=="function") fail("ERR_PUBLISHER_CONFIG");
     this.identityProvider=identityProvider;
-    this.capabilities=capabilities instanceof CapabilitySet ? capabilities : new CapabilitySet(capabilities);
+    this.capabilities=capabilities instanceof CapabilitySet?capabilities:new CapabilitySet(capabilities);
     this.registry=registry; this.tableHash=tableHash>>>0; this.dictCrc32=dictCrc32>>>0;
     this.anchorIds=anchorIds; this.replayStore=replayStore; this.now=now; this.records=new Map();
   }
@@ -100,20 +118,19 @@ export class MemorySequenceStore {\n  constructor() { this.values = new Map(); }
     this.capabilities.require("resource.publish");
     const identity=this.identityProvider.getDescriptor();
     if (identity.expires_at !== undefined && identity.expires_at <= this.now()) fail("ERR_IDENTITY_EXPIRED");
-    if (input.table_hash !== this.tableHash || input.dict_crc32 !== this.dictCrc32) fail("ERR_PUBLICATION_CARTRIDGE");
-    if (input.gateway_id !== identity.gateway_id || input.key_epoch !== identity.key_epoch) fail("ERR_PUBLICATION_IDENTITY");
+    if (input.table_hash!==this.tableHash || input.dict_crc32!==this.dictCrc32) fail("ERR_PUBLICATION_CARTRIDGE");
+    if (input.gateway_id!==identity.gateway_id || input.key_epoch!==identity.key_epoch) fail("ERR_PUBLICATION_IDENTITY");
     if (!Number.isSafeInteger(input.seq) || input.seq<1 || !safeTime(input.expires_at) || input.expires_at<=this.now()) fail("ERR_PUBLICATION_EXPIRY_OR_SEQUENCE");
     if (input.source_kind!=="measurement" && input.source_kind!=="analysis") fail("ERR_PUBLICATION_PROVENANCE");
-    const tableKey=this.tableHash.toString(16).padStart(8,"0"), table=this.registry?.tables?.[tableKey];
+    const tableKey=this.tableHash.toString(16).padStart(8,"0"),table=this.registry?.tables?.[tableKey];
     if (!table) fail("ERR_PUBLICATION_URI_TABLE");
-    // Add this provisioned gateway to a private runtime view, never to the cartridge fixture.
     const localRegistry={...this.registry,tables:{...this.registry.tables,[tableKey]:{...table,gateway_ids:[...new Set([...(table.gateway_ids||[]),identity.gateway_id])]}}};
     const resolved=resolveReference(input.uri,localRegistry);
     if (resolved.table_hash!==tableKey) fail("ERR_PUBLICATION_URI_TABLE");
     if (resolved.kind==="gateway" && resolved.gateway_id!==identity.gateway_id) fail("ERR_PUBLICATION_GATEWAY_OWNERSHIP");
     if (input.envelope_19!=null && asBytes(input.envelope_19).length!==19) fail("ERR_PUBLICATION_FRAME_LENGTH");
-    const seqKey=identity.gateway_id+":"+identity.key_epoch, previous=await this.replayStore.get(seqKey);
-    if (input.seq<=previous) fail("ERR_PUBLICATION_REPLAY");
+    const seqKey=identity.gateway_id+":"+identity.key_epoch,previous=await this.replayStore.get(seqKey);
+    if (!Number.isSafeInteger(previous) || previous<0 || input.seq<=previous) fail("ERR_PUBLICATION_REPLAY");
     const recordData={
       uri:input.uri,table_hash:this.tableHash,dict_crc32:this.dictCrc32,gateway_id:identity.gateway_id,
       key_epoch:identity.key_epoch,seq:input.seq,expires_at:input.expires_at,source_kind:input.source_kind,
@@ -121,16 +138,19 @@ export class MemorySequenceStore {\n  constructor() { this.values = new Map(); }
     };
     const signature=await this.identityProvider.sign("lweb-resource-publication-v1",publicationSigningBytes(recordData));
     const record=Object.freeze({...recordData,signature});
-    await this.replayStore.set(seqKey,input.seq); this.records.set(input.uri,record);
+    await this.replayStore.set(seqKey,input.seq);
+    this.records.set(input.uri,record);
     return record;
   }
   revoke(uri,reason) {
     this.capabilities.require("resource.publish");
     if (typeof uri!=="string" || typeof reason!=="string" || !reason.trim()) fail("ERR_REVOKE_ARGUMENT");
-    this.records.delete(uri); return Object.freeze({uri,reason,revoked_at:this.now()});
+    this.records.delete(uri);
+    return Object.freeze({uri,reason,revoked_at:this.now()});
   }
   get(uri) {
-    const record=this.records.get(uri); if (!record) return null;
+    const record=this.records.get(uri);
+    if (!record) return null;
     if (record.expires_at<=this.now()) { this.records.delete(uri); return null; }
     return record;
   }
@@ -148,9 +168,9 @@ export function validatePeerAnnouncement(peer,{anchorIds=[],now=Math.floor(Date.
 
 export class AdapterHub {
   constructor({adapters=[],dedupeMs=60000,maxQueue=256,nowMs=()=>Date.now()}={}) {
+    if (!Number.isInteger(maxQueue) || maxQueue<1) fail("ERR_QUEUE_BOUND");
     this.adapters=new Map(); this.dedupeMs=dedupeMs; this.maxQueue=maxQueue; this.nowMs=nowMs;
     this.seen=new Map(); this.queue=[]; this.running=false; this.tasks=[]; this.lastErrors=[];
-    if (!Number.isInteger(maxQueue) || maxQueue<1) fail("ERR_QUEUE_BOUND");
     for (const adapter of adapters) this.addAdapter(adapter);
   }
   addAdapter(adapter) {
@@ -165,43 +185,55 @@ export class AdapterHub {
     if (data.length!==13 && data.length!==19) fail("ERR_FRAME_LENGTH");
     const now=this.nowMs();
     for (const [key,at] of this.seen) if (now-at>=this.dedupeMs) this.seen.delete(key);
-    const key=hex(sha256Bytes(data)); if (this.seen.has(key)) return false;
+    const key=hex(sha256Bytes(data));
+    if (this.seen.has(key)) return false;
     this.seen.set(key,now);
     if (this.seen.size>4096) this.seen.delete(this.seen.keys().next().value);
     const item=Object.freeze({frame:data,adapter_id:String(metadata.adapter_id||"unknown"),
       received_at:metadata.received_at??Math.floor(now/1000),rssi_dbm:metadata.rssi_dbm??null,snr_db:metadata.snr_db??null});
     if (this.queue.length>=this.maxQueue) this.queue.shift();
-    this.queue.push(item); return true;
+    this.queue.push(item);
+    return true;
   }
   dequeue() { return this.queue.shift()||null; }
   async send(frame,peerGatewayId=null,adapterId=null) {
-    const data=asBytes(frame); if (data.length!==13 && data.length!==19) fail("ERR_FRAME_LENGTH");
+    const data=asBytes(frame);
+    if (data.length!==13 && data.length!==19) fail("ERR_FRAME_LENGTH");
     const targets=adapterId?[this.adapters.get(adapterId)].filter(Boolean):[...this.adapters.values()];
     if (!targets.length) fail("ERR_ADAPTER_NOT_FOUND");
-    for (const adapter of targets) { if (data.length>adapter.max_frame_bytes) fail("ERR_ADAPTER_MTU"); await adapter.send(new Uint8Array(data),peerGatewayId); }
+    for (const adapter of targets) {
+      if (data.length>adapter.max_frame_bytes) fail("ERR_ADAPTER_MTU");
+      await adapter.send(new Uint8Array(data),peerGatewayId);
+    }
   }
   async start({onFrame=()=>{},onPeer=()=>{},anchorIds=[]}={}) {
     if (this.running) fail("ERR_ADAPTER_ALREADY_STARTED");
     this.running=true; this.tasks=[]; this.lastErrors=[];
     for (const adapter of this.adapters.values()) {
       if (typeof adapter.receive==="function") this.tasks.push((async()=>{
-        try { for await (const item of adapter.receive()) {
-          if (!this.running) break;
-          const frame=Array.isArray(item)?item[0]:item.frame, link=Array.isArray(item)?(item[1]||{}):item;
-          if (this.accept(frame,{...link,adapter_id:adapter.adapter_id})) await onFrame(this.queue[this.queue.length-1]);
-        }} catch(error) { this.lastErrors.push({adapter_id:adapter.adapter_id,kind:"receive",error}); }
+        try {
+          for await (const item of adapter.receive()) {
+            if (!this.running) break;
+            const frame=Array.isArray(item)?item[0]:item.frame;
+            const link=Array.isArray(item)?(item[1]||{}):item;
+            if (this.accept(frame,{...link,adapter_id:adapter.adapter_id})) await onFrame(this.queue[this.queue.length-1]);
+          }
+        } catch(error) { this.lastErrors.push({adapter_id:adapter.adapter_id,kind:"receive",error}); }
       })());
       if (typeof adapter.discover==="function") this.tasks.push((async()=>{
-        try { for await (const announcement of adapter.discover()) {
-          if (!this.running) break;
-          await onPeer(validatePeerAnnouncement({...announcement,adapter_id:adapter.adapter_id},{anchorIds}));
-        }} catch(error) { this.lastErrors.push({adapter_id:adapter.adapter_id,kind:"discovery",error}); }
+        try {
+          for await (const announcement of adapter.discover()) {
+            if (!this.running) break;
+            await onPeer(validatePeerAnnouncement({...announcement,adapter_id:adapter.adapter_id},{anchorIds}));
+          }
+        } catch(error) { this.lastErrors.push({adapter_id:adapter.adapter_id,kind:"discovery",error}); }
       })());
     }
   }
   async close() {
     this.running=false;
     await Promise.all([...this.adapters.values()].map(a=>a.close()));
-    await Promise.all(this.tasks); this.adapters.clear();
+    await Promise.all(this.tasks);
+    this.adapters.clear();
   }
 }
