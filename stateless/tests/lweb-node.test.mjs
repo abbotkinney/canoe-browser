@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {createHash} from 'node:crypto';
+import {sha256Bytes} from '../sha256.js';
 import {readFileSync} from 'node:fs';
 import {
   LWebSpecError,canonicalAnchorsBytes,canonicalStatesBytes,crc32Ieee,
@@ -54,4 +55,10 @@ test('Canoe shell routes local links through the local node adapter',()=>{
  assert.match(adapter,/resolveCanoeRoute/);
  assert.match(adapter,/window\.confirm\(/);
  assert.doesNotMatch(adapter,/window\.open\s*\(/);
+});
+
+test('local SHA-256 implementation matches standard SHA-256 vectors',()=>{
+ assert.equal(Buffer.from(sha256Bytes(enc.encode('abc'))).toString('hex'),'ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad');
+ const bytes=canonicalAnchorsBytes(fixture.cartridge.anchors);
+ assert.equal(Buffer.from(sha256Bytes(bytes)).toString('hex'),createHash('sha256').update(bytes).digest('hex'));
 });
