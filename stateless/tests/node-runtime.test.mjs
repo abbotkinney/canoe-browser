@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import {DeviceIdentityProvider,CapabilitySet,ResourcePublisher,AdapterHub,LWebNodeError,validateDeviceDescriptor,validatePeerAnnouncement} from "../node-runtime.js";
+import {DeviceIdentityProvider,CapabilitySet,ResourcePublisher,AdapterHub,MemorySequenceStore,authorizePrivilegedOperation,validateDeviceDescriptor,validatePeerAnnouncement} from "../node-runtime.js";
 import {readFileSync} from "node:fs";
 const fixture=JSON.parse(readFileSync(new URL("../lweb-spec-v1.json",import.meta.url),"utf8"));
 const tableHash=0xed5de7e1,dictCrc32=0x0cbef5b8;
@@ -37,18 +37,18 @@ test("capabilities are default deny and unknown scopes fail closed",()=>{
 });
 test("publisher requires local typed URI, cartridge binding, capability, expiry, and monotonic sequence",async()=>{
  let now=100;const p=await identity();
- const publisher=new ResourcePublisher({identityProvider:p,capabilities:["resource.publish"],registry:fixture.registry,tableHash,dictCrc32,anchorIds:[0,1,2,3,4,5],now:()=>now});
+ const publisher=new ResourcePublisher({identityProvider:p,capabilities:["resource.publish"],registry:fixture.registry,tableHash,dictCrc32,anchorIds:[0,1,2,3,4,5],replayStore:new MemorySequenceStore(),now:()=>now});
  const input={uri:"lweb://ed5de7e1/g/4097",table_hash:tableHash,dict_crc32:dictCrc32,gateway_id:4097,key_epoch:1,seq:1,expires_at:200,source_kind:"measurement"};
  const record=await publisher.publish(input);assert.equal(record.signature.length,64);assert.equal(record.source_kind,"measurement");
  await assert.rejects(()=>publisher.publish({...input,seq:1}),e=>e.code==="ERR_PUBLICATION_REPLAY");
- await assert.rejects(()=>publisher.publish({...input,seq:2,uri:"lweb://ed5de7e1/g/7"}),e=>e.code==="ERR_PUBLICATION_REPLAY"||e.code==="ERR_PUBLICATION_URI_TABLE");
+ await assert.rejects(()=>publisher.publish({...input,seq:2,uri:"lweb://ed5de7e1/g/7"}),e=>e.code==="ERR_PUBLICATION_GATEWAY_OWNERSHIP");
  await assert.rejects(()=>publisher.publish({...input,seq:2,dict_crc32:1}),e=>e.code==="ERR_PUBLICATION_CARTRIDGE");
  await assert.rejects(()=>publisher.publish({...input,seq:2,expires_at:100}),e=>e.code==="ERR_PUBLICATION_EXPIRY_OR_SEQUENCE");
  now=201;assert.equal(publisher.get(input.uri),null);
 });
 test("publication does not advance replay high-water if host signing fails",async()=>{
  const p=await identity();p.host.sign=async()=>{throw Error("signer unavailable")};
- const publisher=new ResourcePublisher({identityProvider:p,capabilities:["resource.publish"],registry:fixture.registry,tableHash,dictCrc32,now:()=>100});
+ const publisher=new ResourcePublisher({identityProvider:p,capabilities:["resource.publish"],registry:fixture.registry,tableHash,dictCrc32,replayStore:new MemorySequenceStore(),now:()=>100});
  const input={uri:"lweb://ed5de7e1/g/4097",table_hash:tableHash,dict_crc32:dictCrc32,gateway_id:4097,key_epoch:1,seq:4,expires_at:200,source_kind:"analysis"};
  await assert.rejects(()=>publisher.publish(input),/signer unavailable/);
  p.host.sign=async()=>new Uint8Array(64).fill(9);
@@ -72,3 +72,15 @@ test("transport hub treats frames as opaque, deduplicates across adapters, and b
  await assert.rejects(()=>hub.send(new Uint8Array(20)),e=>e.code==="ERR_FRAME_LENGTH");
  now=60001;assert.equal(hub.accept(frame19),true);
 });
+
+test("privileged scopes require explicit capability, relay authority, and host confirmation",async()=>{
+ const p=await identity(),caps=new CapabilitySet(["bridge.forward"]);
+ await assert.rejects(()=>authorizePrivilegedOperation("bridge.forward",caps,p,async()=>true),e=>e.code==="ERR_RELAY_NOT_AUTHORIZED");
+ const relayDescriptor={...descriptor,can_relay:true};
+ const {sha256Bytes}=await import("../sha256.js");
+ const relay=new DeviceIdentityProvider(providerWith(relayDescriptor),{pinnedFingerprint:hex(sha256Bytes(pubkey)),activeTableHash:tableHash,activeDictCrc32:dictCrc32,anchorIds:[0,1,2,3,4,5]});
+ await relay.initialize(100);
+ await assert.rejects(()=>authorizePrivilegedOperation("bridge.forward",caps,relay,async()=>false),e=>e.code==="ERR_HOST_CONFIRMATION_REQUIRED");
+ assert.equal(await authorizePrivilegedOperation("bridge.forward",caps,relay,async()=>true),true);
+});
+function providerWith(d){return {descriptor:async()=>d,sign:async()=>new Uint8Array(64).fill(3)}}
