@@ -4,6 +4,7 @@
  * Provisioning is explicit; missing/corrupt storage never creates a replacement key.
  */
 import {AdapterHub,DeviceIdentityProvider,LWebNodeRuntime,ResourcePublisher} from "./node-runtime.js";
+import {createRttPingSdrClient} from "./rtt-ping-sdr-client.js";
 
 const DB_NAME="canoe-lweb-node-v1";
 const DB_VERSION=1;
@@ -180,7 +181,7 @@ export async function createBrowserNodeHost({
  */
 export async function createBrowserLWebNode({
   pinnedFingerprint,activeTableHash,activeDictCrc32,registry,anchorIds=[],
-  capabilities=[],adapters=[],indexedDB=globalThis.indexedDB,crypto=globalThis.crypto
+  capabilities=[],adapters=[],deviceToken=null,apiBase="",indexedDB=globalThis.indexedDB,crypto=globalThis.crypto
 }={}) {
   if(!registry)fail("ERR_NODE_REGISTRY_REQUIRED");
   const host=await createBrowserNodeHost({
@@ -198,8 +199,10 @@ export async function createBrowserLWebNode({
       replayStore:host.sequenceStore
     });
     const adapterHub=new AdapterHub({adapters});
-    return Object.freeze({node,publisher,adapterHub,identityProvider:host.identityProvider,
-      epochStore:host.epochStore,sequenceStore:host.sequenceStore,close:host.close});
+    const sdrClient=deviceToken?createRttPingSdrClient({apiBase,deviceToken}):null;
+    const close=async()=>{await adapterHub.close();sdrClient?.close();host.close();};
+    return Object.freeze({node,publisher,adapterHub,sdrClient,identityProvider:host.identityProvider,
+      epochStore:host.epochStore,sequenceStore:host.sequenceStore,close});
   } catch(error) {
     host.close();
     throw error;
