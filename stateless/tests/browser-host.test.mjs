@@ -31,9 +31,7 @@ const fakeIndexedDB=(()=>{
   };
 })();
 
-test("browser host provisions a non-extractable Ed25519 identity and persists epoch/sequence state",{
-  skip:!supported&&"Node runtime lacks IndexedDB or WebCrypto Ed25519 support"
-},async()=>{
+test("browser host provisions a non-extractable Ed25519 identity and persists epoch/sequence state",async()=>{
   await new Promise(resolve=>{
     const request=fakeIndexedDB.deleteDatabase("canoe-lweb-node-v1");
     request.onsuccess=request.onerror=request.onblocked=()=>resolve();
@@ -98,7 +96,7 @@ test("browser host provisions a non-extractable Ed25519 identity and persists ep
   await assert.rejects(()=>wrongPin.identityProvider.initialize(),e=>e.code==="ERR_IDENTITY_PIN_MISMATCH");
   await wrongPin.close();
   await new Promise(resolve=>{
-    const request=indexedDB.deleteDatabase("canoe-lweb-node-v1");
+    const request=fakeIndexedDB.deleteDatabase("canoe-lweb-node-v1");
     request.onsuccess=request.onerror=request.onblocked=()=>resolve();
   });
 });
