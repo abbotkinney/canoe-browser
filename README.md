@@ -83,3 +83,10 @@ A small dependency-free JavaScript codec is in [`prototype/vcf-wire.js`](prototy
 ## VCF GPU resource graph
 
 The existing VCF wire codec, test vectors, and point-first simulator remain the CPU-side protocol reference. An optional WebGPU scene renderer is now available in [`prototype/vcf-gpu-scene.js`](prototype/vcf-gpu-scene.js), with a runnable [GPU graph demo](prototype/vcf-gpu-demo.html). It renders point nodes, explicit forward/reverse references, local thumbnail texture layers, and CPU-verified integrity states. See [`docs/WEBGPU-RENDERING.md`](docs/WEBGPU-RENDERING.md) for limits and trust boundaries. VCF remains a draft profile, not a ratified deployment.
+
+
+## Venice Connect portal
+
+The portal-first connectivity prototype and adapters now live in [venice-connect/](venice-connect/). Open the [portal source](venice-connect/portal/index.html), read the [implementation status](venice-connect/IMPLEMENTATION_STATUS.md), and see the [Android host contract](venice-connect/ANDROID_HOST_CONTRACT.md) and [OpenRoaming operator boundary](venice-connect/OPENROAMING_OPERATOR_INTEGRATION.md).
+
+The portal is a static, dependency-free interface. It imports Atlas JSON feeds locally, displays expiring observations, and offers user-initiated Android / Passpoint / OpenRoaming handoffs. It does not claim to scan, associate, provision, or authenticate without native OS and operator confirmation.
