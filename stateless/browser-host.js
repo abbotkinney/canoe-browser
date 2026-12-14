@@ -3,7 +3,7 @@
  * This is browser-origin storage, NOT an Android/TPM/OS keystore.
  * Provisioning is explicit; missing/corrupt storage never creates a replacement key.
  */
-import {DeviceIdentityProvider} from "./node-runtime.js";
+import {DeviceIdentityProvider,LWebNodeRuntime,ResourcePublisher} from "./node-runtime.js";
 
 const DB_NAME="canoe-lweb-node-v1";
 const DB_VERSION=1;
@@ -173,4 +173,34 @@ export async function createBrowserNodeHost({
     pinnedFingerprint,activeTableHash,activeDictCrc32,anchorIds,epochStore
   });
   return Object.freeze({identityProvider,epochStore,sequenceStore,close:()=>db.close()});
+}
+
+/* Construct the local node and its persistent publication replay guard.
+ * Provisioning and pinning must happen out-of-band before this factory is called.
+ */
+export async function createBrowserLWebNode({
+  pinnedFingerprint,activeTableHash,activeDictCrc32,registry,anchorIds=[],
+  capabilities=[],indexedDB=globalThis.indexedDB,crypto=globalThis.crypto
+}={}) {
+  if(!registry)fail("ERR_NODE_REGISTRY_REQUIRED");
+  const host=await createBrowserNodeHost({
+    pinnedFingerprint,activeTableHash,activeDictCrc32,anchorIds,indexedDB,crypto
+  });
+  try {
+    const node=new LWebNodeRuntime({
+      identityProvider:host.identityProvider,registry,tableHash:activeTableHash,
+      dictCrc32:activeDictCrc32,anchorIds,capabilities
+    });
+    await node.initialize();
+    const publisher=new ResourcePublisher({
+      identityProvider:host.identityProvider,capabilities,registry,
+      tableHash:activeTableHash,dictCrc32:activeDictCrc32,anchorIds,
+      replayStore:host.sequenceStore
+    });
+    return Object.freeze({node,publisher,identityProvider:host.identityProvider,
+      epochStore:host.epochStore,sequenceStore:host.sequenceStore,close:host.close});
+  } catch(error) {
+    host.close();
+    throw error;
+  }
 }
