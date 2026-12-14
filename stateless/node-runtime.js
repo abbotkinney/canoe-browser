@@ -100,6 +100,38 @@ export async function authorizePrivilegedOperation(scope,capabilities,identityPr
   return true;
 }
 
+export function createNodeRegistryView(registry,identity,tableHash,anchorIds=[]) {
+  if (!identity || !u32(identity.gateway_id) || anchorIds.includes(identity.gateway_id)) fail("ERR_GATEWAY_ID");
+  const tableKey=(tableHash>>>0).toString(16).padStart(8,"0");
+  const table=registry?.tables?.[tableKey];
+  if (!table) fail("ERR_PUBLICATION_URI_TABLE");
+  if (!identity.cartridges?.some(pair=>pair[0]===(tableHash>>>0))) fail("ERR_CARTRIDGE_BINDING");
+  return Object.freeze({...registry,tables:Object.freeze({...registry.tables,[tableKey]:Object.freeze({
+    ...table,gateway_ids:Object.freeze([...new Set([...(table.gateway_ids||[]),identity.gateway_id])])
+  })})});
+}
+
+export class LWebNodeRuntime {
+  constructor({identityProvider,registry,tableHash,dictCrc32,anchorIds=[],capabilities=[]}={}) {
+    if (!identityProvider || !registry) fail("ERR_NODE_RUNTIME_CONFIG");
+    this.identityProvider=identityProvider; this.registry=registry; this.tableHash=tableHash>>>0;
+    this.dictCrc32=dictCrc32>>>0; this.anchorIds=anchorIds;
+    this.capabilities=capabilities instanceof CapabilitySet?capabilities:new CapabilitySet(capabilities);
+    this.registryView=null;
+  }
+  async initialize(now=Math.floor(Date.now()/1000)) {
+    const identity=await this.identityProvider.initialize(now);
+    if (!identity.cartridges.some(pair=>pair[0]===this.tableHash && pair[1]===this.dictCrc32)) fail("ERR_CARTRIDGE_BINDING");
+    this.registryView=createNodeRegistryView(this.registry,identity,this.tableHash,this.anchorIds);
+    return identity;
+  }
+  resolve(uri) {
+    if (!this.registryView) fail("ERR_NODE_NOT_INITIALIZED");
+    return resolveReference(uri,this.registryView);
+  }
+  getIdentity() { return this.identityProvider.getDescriptor(); }
+}
+
 export class MemorySequenceStore {
   constructor() { this.values=new Map(); }
   async get(key) { return this.values.get(key)||0; }
@@ -122,9 +154,8 @@ export class ResourcePublisher {
     if (input.gateway_id!==identity.gateway_id || input.key_epoch!==identity.key_epoch) fail("ERR_PUBLICATION_IDENTITY");
     if (!Number.isSafeInteger(input.seq) || input.seq<1 || !safeTime(input.expires_at) || input.expires_at<=this.now()) fail("ERR_PUBLICATION_EXPIRY_OR_SEQUENCE");
     if (input.source_kind!=="measurement" && input.source_kind!=="analysis") fail("ERR_PUBLICATION_PROVENANCE");
-    const tableKey=this.tableHash.toString(16).padStart(8,"0"),table=this.registry?.tables?.[tableKey];
-    if (!table) fail("ERR_PUBLICATION_URI_TABLE");
-    const localRegistry={...this.registry,tables:{...this.registry.tables,[tableKey]:{...table,gateway_ids:[...new Set([...(table.gateway_ids||[]),identity.gateway_id])]}}};
+    const tableKey=this.tableHash.toString(16).padStart(8,"0");
+    const localRegistry=createNodeRegistryView(this.registry,identity,this.tableHash,this.anchorIds);
     const resolved=resolveReference(input.uri,localRegistry);
     if (resolved.table_hash!==tableKey) fail("ERR_PUBLICATION_URI_TABLE");
     if (resolved.kind==="gateway" && resolved.gateway_id!==identity.gateway_id) fail("ERR_PUBLICATION_GATEWAY_OWNERSHIP");
