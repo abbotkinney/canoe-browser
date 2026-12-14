@@ -241,6 +241,10 @@ export class AdapterHub {
     const data=new Uint8Array(asBytes(frame));
     if (data.length!==13 && data.length!==19) fail("ERR_FRAME_LENGTH");
     const now=this.nowMs();
+    const adapterId=String(metadata.adapter_id||"unknown"),counter=this.counter(adapterId);
+    // Count every physical receive, including duplicate copies heard on other links.
+    counter.app_rx_bytes+=data.length;
+    this.addAccounting(counter,metadata,"rx");
     for (const [key,at] of this.seen) if (now-at>=this.dedupeMs) this.seen.delete(key);
     const key=hex(sha256Bytes(data));
     if (this.seen.has(key)) return false;
