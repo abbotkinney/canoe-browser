@@ -37,18 +37,18 @@ test("browser host provisions a non-extractable Ed25519 identity and persists ep
     request.onsuccess=request.onerror=request.onblocked=()=>resolve();
   });
   const provisioned=await provisionBrowserIdentity({
-    gateway_id:4097,cartridges:[[tableHash,dictCrc32]],anchorIds:[0,1,2,3,4,5]
+    gateway_id:4097,cartridges:[[tableHash,dictCrc32]],anchorIds:[0,1,2,3,4,5],indexedDB:fakeIndexedDB,crypto
   });
   assert.equal(provisioned.descriptor.key_epoch,1);
   assert.equal(provisioned.descriptor.pubkey_ed25519.length,32);
   assert.match(provisioned.pinnedFingerprint,/^[0-9a-f]{64}$/);
   await assert.rejects(()=>provisionBrowserIdentity({
-    gateway_id:4097,cartridges:[[tableHash,dictCrc32]],anchorIds:[0,1,2,3,4,5]
+    gateway_id:4097,cartridges:[[tableHash,dictCrc32]],anchorIds:[0,1,2,3,4,5],indexedDB:fakeIndexedDB,crypto
   }),e=>e.code==="ERR_IDENTITY_ALREADY_PROVISIONED");
 
   const host=await createBrowserNodeHost({
     pinnedFingerprint:provisioned.pinnedFingerprint,activeTableHash:tableHash,
-    activeDictCrc32:dictCrc32,anchorIds:[0,1,2,3,4,5]
+    activeDictCrc32:dictCrc32,anchorIds:[0,1,2,3,4,5],indexedDB:fakeIndexedDB,crypto
   });
   const identity=await host.identityProvider.initialize();
   assert.equal(identity.gateway_id,4097);
@@ -65,7 +65,7 @@ test("browser host provisions a non-extractable Ed25519 identity and persists ep
 
   const options={
     pinnedFingerprint:provisioned.pinnedFingerprint,activeTableHash:tableHash,
-    activeDictCrc32:dictCrc32,anchorIds:[0,1,2,3,4,5],
+    activeDictCrc32:dictCrc32,anchorIds:[0,1,2,3,4,5],indexedDB:fakeIndexedDB,crypto,
     registry:fixture.registry,capabilities:["telemetry.read","resource.publish"]
   };
   const nodeHost=await createBrowserLWebNode(options);
@@ -91,7 +91,7 @@ test("browser host provisions a non-extractable Ed25519 identity and persists ep
 
   const wrongPin=await createBrowserNodeHost({
     pinnedFingerprint:"0".repeat(64),activeTableHash:tableHash,
-    activeDictCrc32:dictCrc32,anchorIds:[0,1,2,3,4,5]
+    activeDictCrc32:dictCrc32,anchorIds:[0,1,2,3,4,5],indexedDB:fakeIndexedDB,crypto
   });
   await assert.rejects(()=>wrongPin.identityProvider.initialize(),e=>e.code==="ERR_IDENTITY_PIN_MISMATCH");
   await wrongPin.close();
