@@ -62,3 +62,10 @@ test('local SHA-256 implementation matches standard SHA-256 vectors',()=>{
  const bytes=canonicalAnchorsBytes(fixture.cartridge.anchors);
  assert.equal(Buffer.from(sha256Bytes(bytes)).toString('hex'),createHash('sha256').update(bytes).digest('hex'));
 });
+
+test('inline browser shell script is syntactically valid',()=>{
+ const html=readFileSync(new URL('../index.html',import.meta.url),'utf8');
+ const match=html.match(/<script>\\s*([\\s\\S]*?)<\\/script>/);
+ assert.ok(match,'inline script exists');
+ assert.doesNotThrow(()=>new Function(match[1]));
+});
