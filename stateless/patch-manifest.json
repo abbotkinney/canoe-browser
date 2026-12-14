@@ -15,7 +15,7 @@
     },
     {
       "path": "./sw.js",
-      "sha256": "0d2bb779734e58d84d7c18460a1cba29a1128967f027c8ec6521998e256a5f34"
+      "sha256": "49e77c2cd5ee4225a64e3b5eb1f6e8d2bb0229bb489ac6368001502669203dc8"
     },
     {
       "path": "./manifest.webmanifest",
@@ -23,7 +23,7 @@
     },
     {
       "path": "./lweb-canoe.js",
-      "sha256": "51a20fa223ecd4ad8c2e98a0a6e016e0632c5ea5a911adc455e111171be62673"
+      "sha256": "4157d1f16ec68c74c80aedc14cfb56a4e1a44742775c3756f99f818a45cea003"
     },
     {
       "path": "./lweb-spec-v1.js",
@@ -32,6 +32,10 @@
     {
       "path": "./lweb-spec-v1.json",
       "sha256": "18ede5f2fb55cb624067c9ec1202376c06fe11552071892b39cd1e4a31afd1dd"
+    },
+    {
+      "path": "./sha256.js",
+      "sha256": "503b449c08826a1dae64839b311ec46fb068324ad9ba6a7e5b108fa923c03491"
     }
   ]
 }
