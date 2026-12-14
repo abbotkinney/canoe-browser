@@ -250,9 +250,6 @@ export class AdapterHub {
     if (this.seen.has(key)) return false;
     this.seen.set(key,now);
     if (this.seen.size>4096) this.seen.delete(this.seen.keys().next().value);
-    const adapterId=String(metadata.adapter_id||"unknown"),counter=this.counter(adapterId);
-    counter.app_rx_bytes+=data.length;
-    this.addAccounting(counter,metadata,"rx");
     const item=Object.freeze({frame:data,adapter_id:adapterId,
       received_at:metadata.received_at??Math.floor(now/1000),rssi_dbm:metadata.rssi_dbm??null,snr_db:metadata.snr_db??null});
     if (this.queue.length>=this.maxQueue) this.queue.shift();
