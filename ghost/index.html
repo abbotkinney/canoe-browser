@@ -1,0 +1,299 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>GhostSDR Stateless LoRa Browser</title>
+<style>
+  :root { --bg: #0b0f14; --card: #131a24; --accent: #00f0ff; --priv: #b84dff; --text: #e2e8f0; }
+  body { font-family: system-ui, -apple-system, sans-serif; background: var(--bg); color: var(--text); margin: 0; padding: 16px; max-width: 720px; margin-inline: auto; }
+  .card { background: var(--card); border: 1px solid #1e293b; border-radius: 12px; padding: 16px; margin-bottom: 14px; }
+  h2 { margin: 0 0 8px 0; font-size: 1.1rem; color: var(--accent); display: flex; justify-content: space-between; }
+  .badge { font-size: 0.75rem; background: #1e293b; padding: 3px 8px; border-radius: 99px; color: #94a3b8; }
+  button { background: var(--accent); color: #000; border: none; padding: 8px 14px; border-radius: 8px; font-weight: 700; cursor: pointer; margin: 4px 4px 4px 0; }
+  button.secondary { background: #1e293b; color: var(--text); }
+  button.priv { background: var(--priv); color: #fff; }
+  input, select { background: #0b0f14; border: 1px solid #334155; color: #fff; padding: 9px; border-radius: 8px; width: 100%; box-sizing: border-box; margin-bottom: 8px; }
+  #feed { height: 260px; overflow-y: auto; display: flex; flex-direction: column; gap: 8px; padding-right: 4px; }
+  .msg { padding: 8px 12px; border-radius: 8px; background: #1a2332; font-size: 0.9rem; border-left: 3px solid var(--accent); }
+  .msg.private { border-left-color: var(--priv); background: #1f162b; }
+  .meta { font-size: 0.72rem; color: #94a3b8; margin-bottom: 3px; font-family: monospace; }
+</style>
+</head>
+<body>
+
+<div class="card">
+  <h2>
+    <span>GHOST-SDR // STATELESS NODE</span>
+    <span class="badge" id="nodeIdBadge">ID: ----</span>
+  </h2>
+  <div style="font-size: 0.82rem; color: #94a3b8; margin-bottom: 10px;">
+    Opportunistic BLE Pool: <strong id="bleCount" style="color:#fff">0</strong> | 
+    Local Hub WS: <strong id="wsStatus" style="color:#f87171">Disconnected</strong> | 
+    Cached Relays: <strong id="cacheCount" style="color:#fff">0</strong>
+  </div>
+  <button onclick="app.addBluetoothPeer()">+ Add Bluetooth Peer / GhostSDR</button>
+  <button class="secondary" onclick="app.connectLocalHub()">Connect Local Hub (WS)</button>
+  <button class="priv" onclick="app.copyInviteLink()">Copy Stateless Invite Link</button>
+</div>
+
+<div class="card">
+  <h2><span>OPPORTUNISTIC CHIRP FEED (13-BYTE HEADER)</span></h2>
+  <div id="feed"></div>
+</div>
+
+<div class="card">
+  <div style="display:flex; gap:8px; margin-bottom:8px;">
+    <select id="targetSelect" style="width:55%; margin:0;">
+      <option value="0">Public Chirp (Broadcast 0x00000000)</option>
+    </select>
+    <select id="modSelect" style="width:45%; margin:0;">
+      <option value="1">Mod 0x01: Fast Chirp (SF7)</option>
+      <option value="2">Mod 0x02: Deep Range (SF12)</option>
+    </select>
+  </div>
+  <input id="msgInput" placeholder="Type a message (auto-chunked at 242 B, up to 16 fragments)..." onkeydown="if(event.key==='Enter') app.send()">
+  <button onclick="app.send()" style="width:100%;">Transmit Chirp</button>
+</div>
+
+<script>
+const HEADER_SIZE = 13;
+const MAX_PAYLOAD = 242;
+const FLAG_PUBLIC = 0x01;
+const FLAG_PRIVATE = 0x02;
+const FLAG_MORE_FRAGS = 0x04;
+const FLAG_CONTROL = 0x08;   // key-exchange reply (fixes one-way invites)
+
+const NUS_SERVICE = '6e400001-b5a3-f393-e0a9-e50e24dcca9e';
+const NUS_TX      = '6e400002-b5a3-f393-e0a9-e50e24dcca9e';
+const NUS_RX      = '6e400003-b5a3-f393-e0a9-e50e24dcca9e';
+
+const $ = id => document.getElementById(id);
+const hex8 = n => (n >>> 0).toString(16).padStart(8, '0').toUpperCase();
+const b64 = u8 => btoa(String.fromCharCode(...u8));
+const unb64 = s => Uint8Array.from(atob(s), c => c.charCodeAt(0));
+
+class OpportunisticGhostApp {
+  constructor() {
+    this.sessionId = crypto.getRandomValues(new Uint32Array(1))[0] || 1;
+    this.idHex = hex8(this.sessionId);
+    $('nodeIdBadge').textContent = `RAM ID: 0x${this.idHex}`;
+    this.bleTxPool = new Set();
+    this.ws = null;
+    this.keyPair = null;
+    this.rawPub = null;
+    this.peerKeys = new Map();          // peerId -> AES-GCM key
+    this.opportunisticCache = new Map(); // src_crc -> {frame, expires}
+    this.reassembly = new Map();
+  }
+
+  async init() {
+    this.keyPair = await crypto.subtle.generateKey({ name: 'ECDH', namedCurve: 'P-256' }, true, ['deriveKey']);
+    this.rawPub = new Uint8Array(await crypto.subtle.exportKey('raw', this.keyPair.publicKey));
+    this.connectLocalHub();
+    if (location.hash.includes('invite=')) await this.acceptInvite(location.hash);
+    window.addEventListener('hashchange', () => this.acceptInvite(location.hash));
+  }
+
+  // --- STATELESS INVITE LINKS ---
+  async copyInviteLink() {
+    const link = `${location.href.split('#')[0]}#invite=${this.idHex}:${b64(this.rawPub)}`;
+    try { await navigator.clipboard.writeText(link); this.logSystem('Invite link copied. Nothing is stored on any server.'); }
+    catch (e) { prompt('Copy this invite link:', link); }
+  }
+
+  async deriveFor(peerId, pubBytes) {
+    const peerPub = await crypto.subtle.importKey('raw', pubBytes, { name: 'ECDH', namedCurve: 'P-256' }, false, []);
+    const key = await crypto.subtle.deriveKey({ name: 'ECDH', public: peerPub }, this.keyPair.privateKey,
+      { name: 'AES-GCM', length: 256 }, false, ['encrypt', 'decrypt']);
+    const isNew = !this.peerKeys.has(peerId);
+    this.peerKeys.set(peerId, key);
+    if (isNew) {
+      const opt = document.createElement('option');
+      opt.value = peerId; opt.textContent = `Private Encrypted -> Node 0x${hex8(peerId)}`; opt.selected = true;
+      $('targetSelect').appendChild(opt);
+    }
+    return isNew;
+  }
+
+  async acceptInvite(hashStr) {
+    const m = hashStr.match(/invite=([0-9a-fA-F]{8}):([A-Za-z0-9+/=]+)/);
+    if (!m) return;
+    const peerId = parseInt(m[1], 16);
+    if (peerId === this.sessionId || this.peerKeys.has(peerId)) return;
+    await this.deriveFor(peerId, unb64(m[2]));
+    // Send our public key back so the inviter can derive the same key.
+    await this.sendFrames(new Uint8Array([...this.rawPub]), FLAG_CONTROL, peerId, 1);
+    this.logSystem(`Handshake sent to 0x${m[1].toUpperCase()} (AES-256-GCM in RAM).`);
+  }
+
+  // --- TRANSPORTS ---
+  async addBluetoothPeer() {
+    if (!navigator.bluetooth) return alert('Web Bluetooth needs Chrome or Edge on desktop or Android, or Bluefy on iOS.');
+    try {
+      const device = await navigator.bluetooth.requestDevice({ filters: [{ services: [NUS_SERVICE] }] });
+      const server = await device.gatt.connect();
+      const service = await server.getPrimaryService(NUS_SERVICE);
+      const txChar = await service.getCharacteristic(NUS_TX);
+      const rxChar = await service.getCharacteristic(NUS_RX);
+      this.bleTxPool.add(txChar); $('bleCount').textContent = this.bleTxPool.size;
+      await rxChar.startNotifications();
+      rxChar.addEventListener('characteristicvaluechanged', e => {
+        const dv = e.target.value; this.onFrameReceived(new Uint8Array(dv.buffer, dv.byteOffset, dv.byteLength).slice());
+      });
+      device.addEventListener('gattserverdisconnected', () => {
+        this.bleTxPool.delete(txChar); $('bleCount').textContent = this.bleTxPool.size;
+      });
+      this.logSystem(`Connected BLE peer (${device.name || 'device'}). Flushing cache...`);
+      await this.flushCacheToPeers();
+    } catch (err) { console.warn(err); }
+  }
+
+  connectLocalHub() {
+    try {
+      this.ws = new WebSocket('ws://localhost:8765');
+      this.ws.binaryType = 'arraybuffer';
+      this.ws.onopen = () => { $('wsStatus').textContent = 'Connected'; $('wsStatus').style.color = '#4ade80'; this.flushCacheToPeers(); };
+      this.ws.onclose = () => { $('wsStatus').textContent = 'Offline (BLE only)'; $('wsStatus').style.color = '#f87171'; };
+      this.ws.onerror = () => {};
+      this.ws.onmessage = e => this.onFrameReceived(new Uint8Array(e.data));
+    } catch (e) {}
+  }
+
+  // --- 13-BYTE FRAMES ---
+  crc16(bytes) {   // low 16 bits of CRC-32 (same as Python zlib.crc32 & 0xFFFF)
+    let crc = 0xFFFFFFFF;
+    for (const b of bytes) { crc ^= b; for (let i = 0; i < 8; i++) crc = (crc >>> 1) ^ (crc & 1 ? 0xEDB88320 : 0); }
+    return (~crc >>> 0) & 0xFFFF;
+  }
+
+  buildFrame(flags, modHint, ttl, dstId, chunk) {
+    const frame = new Uint8Array(HEADER_SIZE + chunk.length);
+    const v = new DataView(frame.buffer);
+    v.setUint8(0, flags); v.setUint8(1, modHint); v.setUint8(2, ttl);
+    v.setUint32(3, this.sessionId, false); v.setUint32(7, dstId >>> 0, false);
+    v.setUint16(11, this.crc16(chunk), false);
+    frame.set(chunk, HEADER_SIZE);
+    return frame;
+  }
+
+  async sendFrames(data, baseFlag, dstId, modHint) {
+    if (data.length > 16 * MAX_PAYLOAD) { this.logSystem('Message too long (max 3,872 bytes).'); return false; }
+    for (let off = 0; off < data.length; off += MAX_PAYLOAD) {
+      const chunk = data.slice(off, off + MAX_PAYLOAD);
+      const isLast = off + MAX_PAYLOAD >= data.length;
+      const fragIdx = (off / MAX_PAYLOAD) & 0x0F;   // high nibble of mod byte = fragment index
+      const frame = this.buildFrame(isLast ? baseFlag : (baseFlag | FLAG_MORE_FRAGS), (fragIdx << 4) | (modHint & 0x0F), 6, dstId, chunk);
+      this.cacheFrame(frame);
+      await this.fanOutFrame(frame);
+    }
+  }
+
+  async send() {
+    const input = $('msgInput');
+    const text = input.value.trim();
+    if (!text) return;
+    input.value = '';
+    const dstId = Number($('targetSelect').value) >>> 0;
+    const modHint = Number($('modSelect').value);
+    let data = new TextEncoder().encode(text);
+    let flag = FLAG_PUBLIC;
+    if (dstId !== 0 && this.peerKeys.has(dstId)) {
+      const iv = crypto.getRandomValues(new Uint8Array(12));
+      const ct = await crypto.subtle.encrypt({ name: 'AES-GCM', iv }, this.peerKeys.get(dstId), data);
+      data = new Uint8Array([...iv, ...new Uint8Array(ct)]);
+      flag = FLAG_PRIVATE;
+    }
+    if (await this.sendFrames(data, flag, dstId, modHint) === false) return;
+    this.renderMsg(this.idHex, text, flag === FLAG_PRIVATE, true);
+  }
+
+  cacheFrame(frame) {
+    const v = new DataView(frame.buffer, frame.byteOffset, frame.byteLength);
+    const key = `${v.getUint32(3, false)}_${v.getUint8(1)}_${v.getUint16(11, false)}_${frame.length}`;
+    if (this.opportunisticCache.has(key)) return false;
+    this.opportunisticCache.set(key, { frame, expires: Date.now() + 300000 });
+    $('cacheCount').textContent = this.opportunisticCache.size;
+    return true;
+  }
+
+  async flushCacheToPeers() {
+    const now = Date.now();
+    for (const [k, entry] of this.opportunisticCache.entries()) {
+      if (entry.expires < now) this.opportunisticCache.delete(k);
+      else await this.fanOutFrame(entry.frame);
+    }
+    $('cacheCount').textContent = this.opportunisticCache.size;
+  }
+
+  async fanOutFrame(frame) {
+    await new Promise(r => setTimeout(r, 10 + Math.random() * 60));   // collision jitter
+    for (const txChar of this.bleTxPool) { try { await txChar.writeValueWithoutResponse(frame); } catch (e) {} }
+    if (this.ws && this.ws.readyState === WebSocket.OPEN) this.ws.send(frame);
+  }
+
+  async onFrameReceived(frame) {
+    if (frame.length < HEADER_SIZE) return;
+    const v = new DataView(frame.buffer, frame.byteOffset, frame.byteLength);
+    const flags = v.getUint8(0), ttl = v.getUint8(2);
+    const srcId = v.getUint32(3, false), dstId = v.getUint32(7, false);
+    const payload = frame.slice(HEADER_SIZE);
+    if (srcId === this.sessionId) return;                       // own echo
+    if (this.crc16(payload) !== v.getUint16(11, false)) return;  // corrupt
+    if (!this.cacheFrame(frame)) return;                        // already seen
+    if (ttl > 1) {                                              // opportunistic relay
+      const relay = new Uint8Array(frame); relay[2] = ttl - 1; this.fanOutFrame(relay);
+    }
+    if ((flags & (FLAG_PRIVATE | FLAG_CONTROL)) && dstId !== this.sessionId) return;
+
+    const chunks = this.reassembly.get(srcId) || [];
+    chunks.push(payload);
+    if (flags & FLAG_MORE_FRAGS) { this.reassembly.set(srcId, chunks); return; }
+    this.reassembly.delete(srcId);
+    const full = new Uint8Array(chunks.reduce((n, c) => n + c.length, 0));
+    let o = 0; for (const c of chunks) { full.set(c, o); o += c.length; }
+
+    if (flags & FLAG_CONTROL) {
+      if (full.length === 65 && await this.deriveFor(srcId, full))
+        this.logSystem(`Node 0x${hex8(srcId)} joined your private channel (AES-256-GCM).`);
+      return;
+    }
+    if (flags & FLAG_PRIVATE) {
+      const key = this.peerKeys.get(srcId);
+      if (!key) return this.logSystem(`Encrypted chirp from 0x${hex8(srcId)} but no key yet.`);
+      try {
+        const pt = await crypto.subtle.decrypt({ name: 'AES-GCM', iv: full.slice(0, 12) }, key, full.slice(12));
+        this.renderMsg(hex8(srcId), new TextDecoder().decode(pt), true, false);
+      } catch (e) { this.logSystem(`Could not decrypt chirp from 0x${hex8(srcId)}.`); }
+      return;
+    }
+    this.renderMsg(hex8(srcId), new TextDecoder().decode(full), false, false);
+  }
+
+  renderMsg(fromHex, text, isPrivate, isMine) {
+    const div = document.createElement('div');
+    div.className = 'msg' + (isPrivate ? ' private' : '');
+    const meta = document.createElement('div');
+    meta.className = 'meta';
+    meta.textContent = `${isMine ? 'YOU' : '0x' + fromHex} · ${isPrivate ? 'PRIVATE AES-GCM' : 'PUBLIC CHIRP'} · ${new Date().toLocaleTimeString()}`;
+    const body = document.createElement('div');
+    body.textContent = text;            // rendered as text, never as HTML
+    div.append(meta, body);
+    $('feed').appendChild(div);
+    $('feed').scrollTop = $('feed').scrollHeight;
+  }
+
+  logSystem(msg) {
+    const div = document.createElement('div');
+    div.className = 'meta';
+    div.style.padding = '4px 0';
+    div.textContent = `⚡ ${msg}`;
+    $('feed').appendChild(div);
+  }
+}
+
+const app = new OpportunisticGhostApp();
+app.init();
+</script>
+</body>
+</html>
