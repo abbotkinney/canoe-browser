@@ -7,7 +7,7 @@
   "assets": [
     {
       "path": "./index.html",
-      "sha256": "ff7306d3dea07c334965e1b7f6d55fe7ceef9f2503513efc8d8eaf6be97a4c84"
+      "sha256": "6baffa731dcd7595c3d4b5c447c5a1a5e635c96408b3aba5668d6cd258ac9cd4"
     },
     {
       "path": "./runtime.js",
@@ -15,7 +15,7 @@
     },
     {
       "path": "./sw.js",
-      "sha256": "15a18e6d2e5185eaca9a3b27fd57a74e035ae106be4bdb9064425f460608d5e0"
+      "sha256": "6ea7c023c2e0dc3b23a042a74845d913837ec1cca994001c1b91631372bf34a5"
     },
     {
       "path": "./manifest.webmanifest",
@@ -43,15 +43,19 @@
     },
     {
       "path": "./browser-host.js",
-      "sha256": "9eb1903dfee6798bf8f4b7e67e823f587890050166908a607a9d01468662b039"
+      "sha256": "f5fb0c062e335a41ad50dd5258f1113f2e830cee9a5d8f8479cfeb438b7c237c"
     },
     {
       "path": "./package.json",
-      "sha256": "0711cfd455ea8a56f56b00bea0b4869968547acfa35a5fc0720604ea364e0cae"
+      "sha256": "0b0ed7a5046abc2967b72e11ff9af7de7ca5577d88f2e753a7259126fe311334"
     },
     {
       "path": "./NODE_RUNTIME.md",
       "sha256": "06187fcc1353a00435422e35d6c744b4ff9f438359982ab19a800352a4882cd4"
+    },
+    {
+      "path": "./ghost.html",
+      "sha256": "1156770f542e66c492bb932cc618fe5e1c09267d4c62f737cfdca5025eff02fc"
     }
   ]
 }
