@@ -29,7 +29,7 @@ test("client forwards host snapshots and reports connection state", () => {
   socket.emit("open");
   const snapshot = { schema_version: 1, revision: 4, nodes: [{ id: "rp13:7" }], links: [], observations: [] };
   socket.emit("message", { data: JSON.stringify(snapshot) });
-  assert.equal(snapshots[0], snapshot);
+  assert.deepEqual(snapshots[0], snapshot);
   assert.equal(statuses.at(-1).nodeCount, 1);
   client.close();
   assert.equal(client.readyState, 3);
