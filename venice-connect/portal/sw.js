@@ -11,7 +11,7 @@ const SHELL = [
   "./adapters/android.js",
   "./adapters/passpoint.js",
   "./adapters/openroaming.js",
-  "../adapters/lweb-topology.js",
+  "./adapters/lweb-topology.js",
   "./demo-feed.json"
 ];
 self.addEventListener("install", event => {
