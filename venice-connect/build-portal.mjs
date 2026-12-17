@@ -11,6 +11,7 @@ const copies = [
   ["adapters/android.js", "portal/adapters/android.js"],
   ["adapters/passpoint.js", "portal/adapters/passpoint.js"],
   ["adapters/openroaming.js", "portal/adapters/openroaming.js"],
+  ["adapters/lweb-topology.js", "portal/adapters/lweb-topology.js"],
   ["atlas/demo-feed.json", "portal/demo-feed.json"]
 ];
 for (const [source, destination] of copies) {
