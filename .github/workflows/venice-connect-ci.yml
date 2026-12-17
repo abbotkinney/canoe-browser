@@ -26,6 +26,7 @@ jobs:
           test -s venice-connect/portal/adapters/android.js
           test -s venice-connect/portal/adapters/passpoint.js
           test -s venice-connect/portal/adapters/openroaming.js
+          test -s venice-connect/portal/adapters/lweb-topology.js
           test -s venice-connect/portal/demo-feed.json
           test -s venice-connect/portal/manifest.webmanifest
           test -s venice-connect/portal/sw.js
@@ -37,6 +38,8 @@ jobs:
           node --check venice-connect/adapters/android.js
           node --check venice-connect/adapters/passpoint.js
           node --check venice-connect/adapters/openroaming.js
+          node --check venice-connect/adapters/lweb-topology.js
+          node --check venice-connect/portal/adapters/lweb-topology.js
           node --check venice-connect/portal/portal.js
           node --check venice-connect/portal/sw.js
           node --check venice-connect/build-portal.mjs
