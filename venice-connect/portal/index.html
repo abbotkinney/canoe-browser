@@ -7,7 +7,7 @@
   <link rel="manifest" href="./manifest.webmanifest">
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-capable" content="yes">
-  <meta name="description" content="Canoe's offline-first community connectivity portal.">
+  <meta name="description" content="Canoe's local-first community connectivity portal and LWeb machine-network interface.">
   <title>Venice Connect · Canoe</title>
   <link rel="stylesheet" href="./portal.css">
 </head>
@@ -40,8 +40,21 @@
       <details class="feed-help"><summary>What do these network states mean?</summary><p><b>Advertised</b> means a source says a network exists. <b>Reachable</b> means a current device observation can see it. <b>Authenticated</b> means the operator or OS confirmed access. <b>Internet verified</b> means a recent connectivity probe succeeded. <b>Local only</b> means local resources may work without internet. Expired evidence is never shown as current.</p></details>
     </section>
 
+    <section id="lweb-network" class="section">
+      <div class="section-heading"><div><p class="eyebrow">02 / LWEB MACHINE NETWORK</p><h2>Connect to the RF internet.</h2></div><span id="lweb-status" class="status">No LWeb host connected</span></div>
+      <p class="hint">LWeb can be online within its own RF / DTN network without a conventional Internet uplink. Canoe reads the same host topology as the LWeb map; it does not scan, join, authorize, or invent nodes.</p>
+      <div class="toolbar">
+        <label for="lweb-host-url">LWeb host WebSocket</label>
+        <input id="lweb-host-url" class="url-input" type="url" placeholder="ws://192.168.1.10:8766 or wss://host.example/lweb-topology">
+        <button id="lweb-connect" class="button secondary" type="button">Connect read-only</button>
+        <button id="lweb-disconnect" class="text-button" type="button" disabled>Disconnect</button>
+      </div>
+      <p id="lweb-summary" class="small-status" aria-live="polite">Waiting for a user-specified LWeb host endpoint. Use wss:// when this portal is served over HTTPS.</p>
+      <div id="lweb-node-list" class="network-list" aria-live="polite"><div class="empty"><strong>No LWeb observations loaded.</strong><span>When connected, this panel displays host-admitted nodes and relationships, including DTN participants between contacts.</span></div></div>
+    </section>
+
     <section id="connect" class="section connect-section">
-      <div class="section-heading"><div><p class="eyebrow">02 / CONNECTION OPTIONS</p><h2>Use the network's front door.</h2></div></div>
+      <div class="section-heading"><div><p class="eyebrow">03 / CONNECTION OPTIONS</p><h2>Use the network's front door.</h2></div></div>
       <div class="connect-grid">
         <article class="connect-card">
           <span class="number">A</span><h3>Android phone Wi-Fi</h3>
@@ -71,12 +84,12 @@
     </section>
 
     <section class="section principles">
-      <p class="eyebrow">03 / THE VENICE CONNECT MODEL</p>
+      <p class="eyebrow">04 / THE VENICE CONNECT MODEL</p>
       <h2>Federated, not centralized.</h2>
       <div class="principle-grid">
         <div><b>Operators keep authority</b><span>Authentication, accounting, consent, and revocation stay with their owners.</span></div>
         <div><b>Evidence has an expiry</b><span>A network listing is not a promise that the network is reachable or usable.</span></div>
-        <div><b>Offline is a real mode</b><span>The portal and local resource catalogue remain useful without internet access.</span></div>
+        <div><b>Multiple online domains</b><span>LWeb RF connectivity and conventional Internet connectivity are separate facts.</span></div>
       </div>
     </section>
   </main>
