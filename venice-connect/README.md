@@ -8,7 +8,8 @@ Venice Connect is Canoe's portal-first, stateless-first connectivity coordinatio
 2. **Android:** [native host bridge contract](ANDROID_HOST_CONTRACT.md), plus browser-side capability and Wi-Fi settings adapter.
 3. **Passpoint:** user-initiated provider enrollment handoff and native provisioning boundary.
 4. **OpenRoaming:** client provisioning handoff and [operator deployment requirements](OPENROAMING_OPERATOR_INTEGRATION.md).
-5. **Network Atlas:** stateless feed parser, provenance-preserving merge, expiry-aware display, and a clearly synthetic [demo feed](atlas/demo-feed.json).\n6. **LWeb machine network:** read-only WebSocket adapter to the same versioned topology snapshots consumed by the LWeb map; it does not create a parallel topology database or transmit RP13 frames.
+5. **Network Atlas:** stateless feed parser, provenance-preserving merge, expiry-aware display, and a clearly synthetic [demo feed](atlas/demo-feed.json).
+6. **LWeb machine network:** read-only WebSocket adapter to the same versioned topology snapshots consumed by the LWeb map; it does not create a parallel topology database or transmit RP13 frames.
 
 ## Design commitments
 
@@ -18,7 +19,8 @@ Venice Connect is Canoe's portal-first, stateless-first connectivity coordinatio
 - Credentials remain in OS/provider stores; Canoe carries opaque references only.
 - Discovery observations expire and are never promoted to authenticated or internet-verified without current evidence.
 - No silent access, portal bypass, credential scraping, or background scanning.
-- Atlas feed imports are held in page memory and cleared when the page is closed/refreshed.\n- LWeb topology is a separate RF/DTN network domain; its online status does not depend on conventional Internet connectivity. Canoe displays only host-admitted snapshots and never upgrades discovery into membership or authorization.
+- Atlas feed imports are held in page memory and cleared when the page is closed/refreshed.
+- LWeb topology is a separate RF/DTN network domain; its online status does not depend on conventional Internet connectivity. Canoe displays only host-admitted snapshots and never upgrades discovery into membership or authorization.
 
 ## Android phone use
 
