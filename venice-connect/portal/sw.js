@@ -1,4 +1,4 @@
-const CACHE = "venice-connect-shell-v1";
+const CACHE = "venice-connect-shell-v2";
 const SHELL = [
   "./",
   "./index.html",
@@ -11,6 +11,7 @@ const SHELL = [
   "./adapters/android.js",
   "./adapters/passpoint.js",
   "./adapters/openroaming.js",
+  "../adapters/lweb-topology.js",
   "./demo-feed.json"
 ];
 self.addEventListener("install", event => {
