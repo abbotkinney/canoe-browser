@@ -3,12 +3,14 @@ import { createNetworkAtlas } from "./atlas/atlas.js";
 import { createAndroidAdapter } from "./adapters/android.js";
 import { createPasspointAdapter } from "./adapters/passpoint.js";
 import { createOpenRoamingAdapter } from "./adapters/openroaming.js";
+import { connectLWebTopology } from "../adapters/lweb-topology.js";
 
 const $ = selector => document.querySelector(selector);
 const atlas = createNetworkAtlas();
 const android = createAndroidAdapter();
 const passpoint = createPasspointAdapter(android);
 const openroaming = createOpenRoamingAdapter();
+let lwebConnection = null;
 
 const esc = value => String(value ?? "").replace(/[&<>"']/g, c => ({
   "&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"
@@ -31,6 +33,53 @@ function renderAtlas() {
     const detail = original?.attributes?.description ?? "No additional operator information.";
     return `<article class="network-card"><header><div><h3>${esc(operator)}</h3><p>${esc(detail)}</p></div><span class="state">${esc(label)}</span></header><div class="meta"><span>${esc(item.transport)}</span><span>Source: ${esc(item.source)}</span><span>Expires: ${esc(new Date(item.expires_at).toLocaleString())}</span><span>Imported claim · unverified</span></div></article>`;
   }).join("");
+}
+
+function renderLWeb(snapshot) {
+  const summary = $("#lweb-summary");
+  summary.textContent = `Host revision ${snapshot.revision ?? 0} · ${snapshot.nodes.length} nodes · ${snapshot.links.length} relationships · read-only`;
+  const target = $("#lweb-node-list");
+  target.replaceChildren();
+  if (!snapshot.nodes.length) {
+    const empty = document.createElement("div");
+    empty.className = "empty";
+    const strong = document.createElement("strong");
+    strong.textContent = "Host connected; no node observations yet.";
+    const span = document.createElement("span");
+    span.textContent = "No synthetic nodes are inserted. This panel updates when the RP13 host admits real observations.";
+    empty.append(strong, span);
+    target.append(empty);
+    return;
+  }
+  for (const node of snapshot.nodes.slice(0, 40)) {
+    const card = document.createElement("article");
+    card.className = "network-card";
+    const heading = document.createElement("h3");
+    heading.textContent = node.label || node.id;
+    const detail = document.createElement("p");
+    detail.textContent = [
+      node.kind || "node",
+      node.membership || "membership unknown",
+      node.delivery_mode || node.deliveryMode || "delivery unknown",
+      node.authorization || "authorization unknown"
+    ].join(" · ");
+    const source = document.createElement("div");
+    source.className = "meta";
+    source.textContent = `Source: ${node.source || "unknown"} · ${(node.transports || []).join(", ") || "transport not reported"}`;
+    card.append(heading, detail, source);
+    target.append(card);
+  }
+}
+
+function showLWebStatus(state) {
+  const status = $("#lweb-status");
+  if (state.state === "connected") {
+    status.textContent = state.nodeCount == null
+      ? "LWeb host connected"
+      : `LWeb host connected · ${state.nodeCount} nodes`;
+  } else if (state.state === "connecting") status.textContent = "Connecting to LWeb host…";
+  else if (state.state === "disconnected") status.textContent = "LWeb host disconnected";
+  else status.textContent = state.message || "LWeb host unavailable";
 }
 
 function showHandoff(selector, result) {
@@ -75,6 +124,28 @@ $("#load-demo").addEventListener("click", async () => {
 });
 
 $("#clear-atlas").addEventListener("click", () => { atlas.clear(); renderAtlas(); });
+
+$("#lweb-connect").addEventListener("click", () => {
+  try {
+    lwebConnection?.close();
+    const url = $("#lweb-host-url").value.trim();
+    lwebConnection = connectLWebTopology({
+      url,
+      onSnapshot: renderLWeb,
+      onStatus: showLWebStatus
+    });
+    $("#lweb-disconnect").disabled = false;
+  } catch (error) {
+    $("#lweb-status").textContent = error.message;
+  }
+});
+
+$("#lweb-disconnect").addEventListener("click", () => {
+  lwebConnection?.close();
+  lwebConnection = null;
+  $("#lweb-disconnect").disabled = true;
+  $("#lweb-status").textContent = "LWeb host disconnected";
+});
 
 $("#wifi-settings").addEventListener("click", async () => {
   const result = await android.openWifiSettings();
