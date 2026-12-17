@@ -37,7 +37,7 @@ function renderAtlas() {
 
 function renderLWeb(snapshot) {
   const summary = $("#lweb-summary");
-  summary.textContent = `Host revision ${snapshot.revision ?? 0} · ${snapshot.nodes.length} nodes · ${snapshot.links.length} relationships · read-only`;
+  summary.textContent = "Host revision " + (snapshot.revision ?? 0) + " · " + snapshot.nodes.length + " nodes · " + snapshot.links.length + " relationships · read-only";
   const target = $("#lweb-node-list");
   target.replaceChildren();
   if (!snapshot.nodes.length) {
@@ -49,28 +49,60 @@ function renderLWeb(snapshot) {
     span.textContent = "No synthetic nodes are inserted. This panel updates when the RP13 host admits real observations.";
     empty.append(strong, span);
     target.append(empty);
+  } else {
+    for (const node of snapshot.nodes.slice(0, 40)) {
+      const card = document.createElement("article");
+      card.className = "network-card";
+      const heading = document.createElement("h3");
+      heading.textContent = node.label || node.id;
+      const detail = document.createElement("p");
+      detail.textContent = [
+        node.kind || "node",
+        node.membership || "membership unknown",
+        node.delivery_mode || node.deliveryMode || "delivery unknown",
+        node.authorization || "authorization unknown"
+      ].join(" · ");
+      const source = document.createElement("div");
+      source.className = "meta";
+      source.textContent = "Source: " + (node.source || "unknown") + " · " + ((node.transports || []).join(", ") || "transport not reported");
+      card.append(heading, detail, source);
+      target.append(card);
+    }
+  }
+
+  const linksTarget = $("#lweb-link-list");
+  linksTarget.replaceChildren();
+  if (!snapshot.links.length) {
+    const empty = document.createElement("div");
+    empty.className = "empty";
+    const strong = document.createElement("strong");
+    strong.textContent = "No topology relationships yet.";
+    const span = document.createElement("span");
+    span.textContent = "The host will add verified, discovered or deferred relationships as evidence arrives.";
+    empty.append(strong, span);
+    linksTarget.append(empty);
     return;
   }
-  for (const node of snapshot.nodes.slice(0, 40)) {
+  const labels = new Map(snapshot.nodes.map(node => [node.id, node.label || node.id]));
+  for (const link of snapshot.links.slice(0, 60)) {
     const card = document.createElement("article");
     card.className = "network-card";
     const heading = document.createElement("h3");
-    heading.textContent = node.label || node.id;
+    heading.textContent = (labels.get(link.from) || link.from) + " ↔ " + (labels.get(link.to) || link.to);
     const detail = document.createElement("p");
     detail.textContent = [
-      node.kind || "node",
-      node.membership || "membership unknown",
-      node.delivery_mode || node.deliveryMode || "delivery unknown",
-      node.authorization || "authorization unknown"
+      link.kind || "relationship",
+      link.state || "state unknown",
+      link.transport || "transport unknown",
+      link.evidence || "evidence not supplied"
     ].join(" · ");
     const source = document.createElement("div");
     source.className = "meta";
-    source.textContent = `Source: ${node.source || "unknown"} · ${(node.transports || []).join(", ") || "transport not reported"}`;
+    source.textContent = "Source: " + (link.source || "unknown") + " · " + (link.provenance || "provenance not supplied");
     card.append(heading, detail, source);
-    target.append(card);
+    linksTarget.append(card);
   }
 }
-
 function showLWebStatus(state) {
   const status = $("#lweb-status");
   if (state.state === "connected") {
