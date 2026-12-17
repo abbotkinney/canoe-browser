@@ -3,7 +3,7 @@ import { createNetworkAtlas } from "./atlas/atlas.js";
 import { createAndroidAdapter } from "./adapters/android.js";
 import { createPasspointAdapter } from "./adapters/passpoint.js";
 import { createOpenRoamingAdapter } from "./adapters/openroaming.js";
-import { connectLWebTopology } from "../adapters/lweb-topology.js";
+import { connectLWebTopology } from "./adapters/lweb-topology.js";
 
 const $ = selector => document.querySelector(selector);
 const atlas = createNetworkAtlas();
