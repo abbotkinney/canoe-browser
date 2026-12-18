@@ -1,5 +1,13 @@
 # Changelog
 
+## 2026-12-18 — Persistent browser skins
+
+- **Presentation-only:** Adds three selectable Canoe skins: Sunlight (bright warm yellow), LWeb (the existing cool navy/green/teal direction), and Quiet (muted sage neutral).
+- **Subtle chrome:** Removes the large branded header. A small SKIN control in the navigation row opens the appearance picker.
+- **Consistency:** Native browser frame, controls, status/navigation bars, Venice.local home directory, and LoRa field guide use the selected palette. Ordinary third-party web pages and saved MHTML page content are not recolored.
+- **Persistence:** Selection is stored in app-private preferences and restored on next launch.
+- **Compatibility:** No RP13, VCF, UDP, CHIRP, page-transfer, or resource bytes/codecs are changed. No dependencies added.
+
 ## 2026-12-18 — Canoe native browser frame theme
 
 - **Presentation-only:** Adds a warm ochre/golden outer app frame, cream native navigation/toolbars, and matching Android status/navigation bars.
