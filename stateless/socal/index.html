@@ -1,0 +1,162 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#101b20">
+<title>Canoe · SoCal transmitters</title>
+<link rel="stylesheet" href="./vendor/leaflet.css">
+<script src="./vendor/leaflet.js"></script>
+<style>
+/* Canoe skin tokens. A skin overrides these; the map reads nothing else. */
+:root{color-scheme:dark;--bg:#101b20;--panel:#19282e;--line:#30434b;--ink:#edf4f3;--muted:#a9b9b9;--accent:#9bd6bc;--bad:#ff7a7a;
+  --net-meshtastic:#67e8a5;--net-meshcore:#c77dff;--net-aprs:#ffb547;--net-nwr:#5ab8ff}
+*{box-sizing:border-box}html,body{margin:0;height:100%;background:var(--bg);color:var(--ink);font:15px/1.45 system-ui,sans-serif}
+#map{position:absolute;inset:0;background:var(--bg)}
+#card{position:absolute;z-index:1000;left:10px;right:10px;bottom:calc(10px + env(safe-area-inset-bottom));max-width:440px;max-height:62vh;overflow:auto;
+  background:color-mix(in srgb,var(--panel) 94%,transparent);border:1px solid var(--line);border-radius:16px;padding:12px 14px}
+.eyebrow{color:var(--accent);font-size:.72rem;letter-spacing:.13em;text-transform:uppercase}h1{font-size:1.1rem;margin:2px 0}
+.small{color:var(--muted);font-size:.8rem}.pill{display:inline-block;border:1px solid var(--line);border-radius:999px;padding:2px 10px;font-size:.78rem}
+.ok{border-color:var(--accent);color:var(--accent)}.bad{border-color:var(--bad);color:var(--bad)}
+.chips{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0}.chip{border:1px solid var(--line);border-radius:999px;padding:3px 10px;font-size:.78rem;cursor:pointer;user-select:none}
+.chip.off{opacity:.4}.dot{display:inline-block;width:9px;height:9px;border-radius:50%;margin-right:5px}
+button{background:var(--accent);color:var(--bg);border:0;border-radius:10px;padding:6px 12px;font:600 .85rem system-ui}button.ghost{background:transparent;color:var(--ink);border:1px solid var(--line)}
+#route{margin-top:6px}#route b{color:var(--ink)}details{margin-top:6px}summary{cursor:pointer;color:var(--muted);font-size:.8rem}
+.leaflet-container{background:var(--bg);font:inherit}.leaflet-popup-content{font:13px/1.35 system-ui}
+#top{position:absolute;z-index:1000;right:10px;top:calc(10px + env(safe-area-inset-top));display:flex;gap:6px}
+#blocked{position:absolute;inset:0;z-index:2000;display:none;align-items:center;justify-content:center;background:var(--bg);padding:24px;text-align:center}
+</style>
+</head>
+<body>
+<div id="map"></div>
+<div id="top"><a class="pill" href="../" style="color:var(--ink);text-decoration:none;background:var(--panel)">← Canoe</a><button class="ghost" id="toggle" style="background:var(--panel)">☰</button></div>
+<div id="card">
+  <div class="eyebrow">Canoe · BlueBox observation layer</div>
+  <h1>SoCal transmitters</h1>
+  <div><span class="pill" id="engine">Verifying RP13 engine…</span> <span class="pill" id="basemap">map: checking</span></div>
+  <div class="small" id="meta" style="margin-top:6px"></div>
+  <div class="chips" id="chips"></div>
+  <div><button id="go">Find a path</button> <button class="ghost" id="clear">Clear</button>
+    <label class="small" style="margin-left:6px"><input type="checkbox" id="showlinks" checked> pathways</label></div>
+  <div id="route" class="small">Tap “Find a path”, then a start node and a destination.</div>
+  <details><summary>Evidence grades</summary><div class="small" id="grades"></div></details>
+  <details><summary>Engine check</summary><div class="small" id="enginedetail"></div></details>
+  <p class="small">Every node here is third-party and receive-only. Seeing a node is not permission to relay through it.</p>
+</div>
+<div id="blocked"><div><h1>RP13 engine check failed</h1><p class="small" id="blockedwhy"></p><p class="small">Canoe will not show network data from an engine it can't verify.</p></div></div>
+<script type="module">
+import { verifyEngine } from "./rp13-gate.js";
+const $ = id => document.getElementById(id);
+const css = getComputedStyle(document.documentElement);
+const NET = {
+  meshtastic:{label:"Meshtastic"}, meshcore:{label:"MeshCore"}, aprs:{label:"APRS"}, nwr:{label:"NOAA Weather Radio"} };
+for (const k in NET) NET[k].color = css.getPropertyValue("--net-" + k).trim();
+const GRADE = { authorized:{rank:0,cost:0,dash:null,w:3}, received:{rank:1,cost:0,dash:null,w:2.5},
+  reported:{rank:2,cost:1,dash:null,w:2}, imported:{rank:3,cost:2,dash:"6 4",w:1.5}, inferred:{rank:4,cost:3,dash:"3 5",w:1} };
+const esc = s => String(s ?? "").replace(/[&<>"]/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+const ago = t => { const d = (Date.now()/1000 - t)/86400; return d < 1 ? "today" : d < 2 ? "yesterday" : `${Math.round(d)} days ago`; };
+const fade = t => Math.max(.25, 1 - ((Date.now()/1000 - t)/86400) / 14);   // decay over the 14-day window
+$("toggle").onclick = () => $("card").hidden = !$("card").hidden;
+
+// 1. Gate: the RP13 engine must prove itself before any data is drawn.
+const gate = await verifyEngine();
+const nv = gate.vectors.filter(x => x.ok).length, na = gate.admission.filter(x => x.ok).length;
+$("enginedetail").innerHTML = [...gate.vectors.map(v => `${v.ok ? "✓" : "✗"} vector ${esc(v.name)}`),
+  ...gate.admission.map(a => `${a.ok ? "✓" : "✗"} ${esc(a.name)}`)].join("<br>") + `<br><br>${esc(gate.note)}`;
+if (!gate.pass) {
+  $("blocked").style.display = "flex";
+  $("blockedwhy").textContent = `${nv}/${gate.vectors.length} golden vectors and ${na}/${gate.admission.length} admission checks passed.`;
+  throw new Error("RP13 engine gate failed");
+}
+$("engine").textContent = `RP13 engine verified · ${nv}/${gate.vectors.length} vectors · ${na}/${gate.admission.length} admission`;
+$("engine").className = "pill ok";
+
+// 2. Data: newest observation set wins (fresh file if reachable, else the cached copy).
+const DATA = await (await fetch("./socal.json", {cache: "no-cache"})).json();
+const byId = {}, adj = {};
+DATA.nodes.forEach(n => { byId[n.id] = n; adj[n.id] = []; });
+DATA.links.forEach(l => { adj[l.a].push([l.b, l]); adj[l.b].push([l.a, l]); });
+
+// 3. Map: online tiles when reachable; a bundled California outline when offline.
+const map = L.map("map", {zoomControl:false, preferCanvas:true}).fitBounds([[DATA.bbox[0], DATA.bbox[2]], [DATA.bbox[1], DATA.bbox[3]]]);
+L.geoJSON(await (await fetch("./vendor/ca-outline.json")).json(),
+  {style:{color:css.getPropertyValue("--line").trim(), weight:1.5, fill:true, fillColor:css.getPropertyValue("--panel").trim(), fillOpacity:.6}, interactive:false}).addTo(map);
+let tilesOk = false;
+if (navigator.onLine) {
+  const tiles = L.tileLayer("https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png", {maxZoom:18, subdomains:"abcd",
+    attribution:'&copy; OpenStreetMap &copy; CARTO'});
+  tiles.on("tileload", () => { if (!tilesOk) { tilesOk = true; $("basemap").textContent = "map: online tiles"; } });
+  tiles.on("tileerror", () => { if (!tilesOk) $("basemap").textContent = "map: offline outline"; });
+  tiles.addTo(map);
+}
+$("basemap").textContent = navigator.onLine ? "map: loading tiles" : "map: offline outline";
+
+const layers = {}, linkLayers = {};
+for (const k in NET) { layers[k] = L.layerGroup().addTo(map); linkLayers[k] = L.layerGroup().addTo(map); }
+for (const l of DATA.links) {
+  const a = byId[l.a], b = byId[l.b], g = GRADE[l.evidence] || GRADE.inferred;
+  L.polyline([[a.lat, a.lon], [b.lat, b.lon]], {color: NET[a.net].color, weight: g.w, dashArray: g.dash,
+    opacity: (g.rank <= 2 ? .85 : .3) * fade(l.seen ?? a.seen), interactive:false}).addTo(linkLayers[a.net]);
+}
+for (const n of DATA.nodes) {
+  const c = NET[n.net].color, o = fade(n.seen);
+  const m = n.net === "nwr"
+    ? L.circleMarker([n.lat, n.lon], {radius:9, color:c, weight:2, fillColor:c, fillOpacity:.25})
+    : L.circleMarker([n.lat, n.lon], {radius:n.infra ? 6 : 3.5, color:n.infra ? "#fff" : c, weight:n.infra ? 1.5 : 0,
+        opacity:o, fillColor:c, fillOpacity:.9 * o});
+  if (n.net === "nwr") L.circle([n.lat, n.lon], {radius:65000, color:c, weight:1, opacity:.25, fill:false, interactive:false}).addTo(layers.nwr);
+  m.bindPopup(() => `<b>${esc(n.name)}</b><br>${esc(NET[n.net].label)} · ${esc(n.kind)}<br>${esc(n.radio)}${n.radio_assumed ? " (default preset, assumed)" : ""}<br>` +
+    (n.detail ? esc(n.detail) + "<br>" : "") + `${n.net === "nwr" ? "Broadcast transmitter" : "Last heard " + ago(n.seen)} · ${adj[n.id].length} pathways<br>` +
+    `<span style="opacity:.7">evidence: ${esc(n.evidence)} · third-party · receive-only</span>`);
+  m.on("click", () => pick(n));
+  m.addTo(layers[n.net]);
+}
+const counts = {}; DATA.nodes.forEach(n => counts[n.net] = (counts[n.net] || 0) + 1);
+const on = {}; for (const k in NET) on[k] = true;
+for (const k in NET) {
+  if (!counts[k]) continue;
+  const ch = document.createElement("span"); ch.className = "chip";
+  ch.innerHTML = `<i class="dot" style="background:${NET[k].color}"></i>${NET[k].label} ${counts[k]}`;
+  ch.onclick = () => { on[k] = !on[k]; ch.classList.toggle("off", !on[k]);
+    if (on[k]) { layers[k].addTo(map); if ($("showlinks").checked) linkLayers[k].addTo(map); } else { map.removeLayer(layers[k]); map.removeLayer(linkLayers[k]); } };
+  $("chips").append(ch);
+}
+$("showlinks").onchange = () => { for (const k in NET) { if ($("showlinks").checked && on[k]) linkLayers[k].addTo(map); else map.removeLayer(linkLayers[k]); } };
+const gc = {}; DATA.links.forEach(l => gc[l.evidence] = (gc[l.evidence] || 0) + 1);
+$("grades").innerHTML = DATA.evidence_grades.map(g => `<b>${g}</b> ${gc[g] || 0} pathways · ` + ({
+  authorized:"a gateway granted it (never set for third-party nodes)", received:"heard by our own node",
+  reported:"a station says it heard it", imported:"from a public map", inferred:"same network, same settings, in plausible range"}[g])).join("<br>") +
+  "<br>A grade only rises with new evidence, never because a line is drawn. Old observations fade over 14 days.";
+$("meta").textContent = `${DATA.nodes.length} transmitters · ${DATA.links.length} pathways · crawled ${new Date(DATA.built).toLocaleString([], {dateStyle:"medium", timeStyle:"short"})}`;
+
+// 4. The topology is the router: least-cost path, preferring stronger evidence.
+let mode = 0, start = null; const pathLayer = L.layerGroup().addTo(map);
+$("go").onclick = () => { mode = 1; start = null; pathLayer.clearLayers(); $("route").innerHTML = "Tap a <b>start</b> node."; $("card").hidden = true; };
+$("clear").onclick = () => { mode = 0; pathLayer.clearLayers(); $("route").textContent = "Tap “Find a path”, then a start node and a destination."; };
+function route(a, b) {
+  const dist = {[a]:0}, prev = {}, done = new Set(), q = [[0, a]];
+  while (q.length) { q.sort((x, y) => x[0] - y[0]); const [d, u] = q.shift(); if (done.has(u)) continue; done.add(u); if (u === b) break;
+    for (const [v, l] of adj[u]) { const w = l.km + 5 + (GRADE[l.evidence] || GRADE.inferred).cost;
+      if (d + w < (dist[v] ?? Infinity)) { dist[v] = d + w; prev[v] = [u, l]; q.push([d + w, v]); } } }
+  if (!(b in dist)) return null;
+  const hops = []; let u = b; while (u !== a) { const [p, l] = prev[u]; hops.unshift([p, u, l]); u = p; } return hops;
+}
+function pick(n) {
+  if (!mode) return;
+  if (mode === 1) { start = n; mode = 2; $("route").innerHTML = `Start: <b>${esc(n.name)}</b>. Now tap a <b>destination</b>.`;
+    pathLayer.clearLayers(); L.circleMarker([n.lat, n.lon], {radius:12, color:"#fff", weight:2, fill:false}).addTo(pathLayer); return; }
+  mode = 0; $("card").hidden = false; map.closePopup();
+  if (n.net !== start.net) { $("route").innerHTML = `No path: <b>${esc(NET[start.net].label)}</b> and <b>${esc(NET[n.net].label)}</b> don't share a radio. That gap is where an LWeb gateway would go.`; return; }
+  const hops = route(start.id, n.id);
+  if (!hops) { $("route").innerHTML = `No path from <b>${esc(start.name)}</b> to <b>${esc(n.name)}</b> with the pathways seen so far. An island: a good spot for a repeater.`; return; }
+  const pts = [[start.lat, start.lon], ...hops.map(h => [byId[h[1]].lat, byId[h[1]].lon])];
+  L.polyline(pts, {color:"#fff", weight:4, opacity:.9}).addTo(pathLayer);
+  hops.forEach(h => L.circleMarker([byId[h[1]].lat, byId[h[1]].lon], {radius:7, color:"#fff", weight:2, fillColor:css.getPropertyValue("--accent").trim(), fillOpacity:1}).addTo(pathLayer));
+  const total = hops.reduce((s, h) => s + h[2].km, 0), g = {}; hops.forEach(h => g[h[2].evidence] = (g[h[2].evidence] || 0) + 1);
+  $("route").innerHTML = `<b>${hops.length} hops</b>, ${total.toFixed(0)} km: ` + [start, ...hops.map(h => byId[h[1]])].map(x => esc(x.name)).join(" → ") +
+    `<br>Evidence: ${Object.entries(g).map(([k, v]) => `${v} ${k}`).join(", ")}. A map path is a hypothesis, not a working route.`;
+  map.fitBounds(L.latLngBounds(pts).pad(.3));
+}
+</script>
+</body>
+</html>
