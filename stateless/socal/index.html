@@ -43,7 +43,9 @@ button{background:var(--accent);color:var(--bg);border:0;border-radius:10px;padd
   <details><summary>Engine check</summary><div class="small" id="enginedetail"></div></details>
   <p class="small">Every node here is third-party and receive-only. Seeing a node is not permission to relay through it.</p>
 </div>
-<div id="blocked"><div><h1>RP13 engine check failed</h1><p class="small" id="blockedwhy"></p><p class="small">Canoe will not show network data from an engine it can't verify.</p></div></div>
+<div id="blocked"></div>
+<noscript><p style="padding:20px">This page needs JavaScript: it runs the RP13 engine check before showing any data.</p></noscript>
+<script>setTimeout(()=>{const e=document.getElementById("engine");if(e&&e.textContent.startsWith("Verifying")){e.textContent="Engine check could not run in this browser";e.className="pill bad"}},8000)</script>
 <script type="module">
 import { verifyEngine } from "./rp13-gate.js";
 const $ = id => document.getElementById(id);
@@ -64,8 +66,8 @@ const nv = gate.vectors.filter(x => x.ok).length, na = gate.admission.filter(x =
 $("enginedetail").innerHTML = [...gate.vectors.map(v => `${v.ok ? "✓" : "✗"} vector ${esc(v.name)}`),
   ...gate.admission.map(a => `${a.ok ? "✓" : "✗"} ${esc(a.name)}`)].join("<br>") + `<br><br>${esc(gate.note)}`;
 if (!gate.pass) {
-  $("blocked").style.display = "flex";
-  $("blockedwhy").textContent = `${nv}/${gate.vectors.length} golden vectors and ${na}/${gate.admission.length} admission checks passed.`;
+  const b = $("blocked"); b.style.display = "flex";
+  b.innerHTML = `<div><h1>RP13 engine check failed</h1><p class="small">${nv}/${gate.vectors.length} golden vectors and ${na}/${gate.admission.length} admission checks passed.</p><p class="small">Canoe will not show network data from an engine it can't verify.</p></div>`;
   throw new Error("RP13 engine gate failed");
 }
 $("engine").textContent = `RP13 engine verified · ${nv}/${gate.vectors.length} vectors · ${na}/${gate.admission.length} admission`;
