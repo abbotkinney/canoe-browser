@@ -28,8 +28,8 @@ lweb-spec-v1.js and lweb-spec-v1.json are vendored from abbotkinney/lweb PR #7 (
 The shell includes persistent Quiet, Sunlight, and LWeb appearance skins. The service worker caches the field console and the local Scene96 renderer for offline use.
 
 - **Relay probe:** checks the public LWeb relay health endpoint and displays whether an authenticated host is connected. Relay availability is not radio availability.
-- **Local RP13 bus:** connects to the local binary WebSocket at 127.0.0.1:8765.
-- **Link status:** reads queue, peer-discovery, ACK and retry-exhaustion events on a separate JSON WebSocket at 127.0.0.1:8767. The RP13 binary channel remains binary-only.
+- **Android LWeb host:** probes the loopback health API at 127.0.0.1:8765, then submits 13-byte frames to the native BLE bridge at 127.0.0.1:8766. The BLE bridge queues frames per connected GATT peer and reports peer count and GATT write failures. Both endpoints are loopback-only and restrict browser CORS to the Canoe origin.
+- **Desktop RP13 bus:** falls back to the binary WebSocket at 127.0.0.1:8765 plus a separate JSON link-status WebSocket at 127.0.0.1:8767. The binary RP13 channel remains binary-only.
 - **Image fax:** converts an image to the canonical 80x60 / 600-byte framebuffer and submits HELLO plus 60 FAX_DELTA rows. The host LoRa gateway serializes each peer's queue through stop-and-wait ACKs. The UI distinguishes queue submission from remote ACK; the receiver's complete 60-row reconstruction and resource CID are still required to prove fax completion.
 - **Scene96 video fax preview:** deterministic 96-frame local playback. It is not currently transmitted as an RF video stream.
 
