@@ -47,7 +47,18 @@ function setStatus(id, text, ok = null) {
   const el = $(id); if (!el) return; el.textContent = text;
   el.classList.toggle("status-ok", ok === true); el.classList.toggle("status-bad", ok === false);
 }
-function setFaxEnabled() { if (!$("fax-send")) return; const ready = localMode === "android" ? androidBlePeers > 0 : localMode === "desktop" && localSocket && localSocket.readyState === WebSocket.OPEN; $("fax-send").disabled = !faxFramebuffer || !ready; }
+function isTailnetIpv4(value) {
+  const parts = String(value || "").trim().split(".");
+  if (parts.length !== 4 || parts.some(p => !/^\d{1,3}$/.test(p))) return false;
+  const n = parts.map(Number);
+  return n.every(x => x >= 0 && x <= 255) && n[0] === 100 && n[1] >= 64 && n[1] <= 127;
+}
+function setFaxEnabled() {
+  if (!$("fax-send")) return;
+  const ready = localMode === "android" ? androidBlePeers > 0 : localMode === "desktop" && localSocket && localSocket.readyState === WebSocket.OPEN;
+  $("fax-send").disabled = !faxFramebuffer || !ready;
+  if ($("fax-verify")) $("fax-verify").disabled = !faxFramebuffer || !isTailnetIpv4($("fax-receiver-ip")?.value);
+}
 function applySkin(value) {
   const skin = ["quiet", "sunlight", "lweb"].includes(value) ? value : "quiet";
   document.body.dataset.skin = skin; if ($("skin")) $("skin").value = skin;
@@ -156,6 +167,35 @@ async function loadFaxImage(file) {
   } catch(error) {faxFramebuffer=null;setStatus("fax-status","Image conversion failed: "+String(error.message||error),false);}
   finally {URL.revokeObjectURL(url);setFaxEnabled();}
 }
+async function verifyFaxReceipt() {
+  const host = String($("fax-receiver-ip")?.value || "").trim();
+  if (!faxFramebuffer || !isTailnetIpv4(host)) {
+    setStatus("fax-receipt-status", "Enter a valid receiver Tailscale IPv4 address (100.64.0.0/10).", false);
+    return;
+  }
+  setStatus("fax-receipt-status", "Checking receiver resource catalog…");
+  try {
+    const response = await fetch("http://" + host + ":8765/v1/catalog", {cache:"no-store"});
+    if (!response.ok) throw new Error("Receiver HTTP " + response.status);
+    const catalog = await response.json();
+    const nodeId = Number($("fax-node").value);
+    const name = "lweb://venice/fax/" + nodeId + "/latest.bin";
+    const resource = (catalog.resources || []).find(item => item.name === name);
+    if (!resource) {
+      setStatus("fax-receipt-status", "Receiver is reachable, but it has not published " + name, false);
+      return;
+    }
+    const digest = new Uint8Array(await crypto.subtle.digest("SHA-256", faxFramebuffer));
+    const expected = Array.from(digest, b => b.toString(16).padStart(2,"0")).join("");
+    if (String(resource.cid).toLowerCase() !== expected) {
+      setStatus("fax-receipt-status", "Receiver published a fax resource, but its CID does not match this image. Expected " + expected + " · received " + resource.cid, false);
+      return;
+    }
+    setStatus("fax-receipt-status", "VERIFIED: receiver published the exact 600-byte framebuffer · CID " + expected + " · revision " + resource.revision, true);
+  } catch (error) {
+    setStatus("fax-receipt-status", "Receiver check failed: " + String(error.message || error) + ". Confirm both devices are on the same Tailscale network.", false);
+  }
+}
 async function sendFax() {
   if (!faxFramebuffer) return;
   const nodeId = Number($("fax-node").value);
@@ -197,6 +237,8 @@ function init() {
   $("connect-node")?.addEventListener("click",connectLocalNode);
   $("fax-image")?.addEventListener("change",e=>loadFaxImage(e.target.files?.[0]));
   $("fax-send")?.addEventListener("click",sendFax);
+  $("fax-verify")?.addEventListener("click",verifyFaxReceipt);
+  $("fax-receiver-ip")?.addEventListener("input",setFaxEnabled);
   window.addEventListener("beforeinstallprompt",e=>{e.preventDefault();installPrompt=e;if($("install"))$("install").hidden=false;});
   $("install")?.addEventListener("click",async()=>{if(!installPrompt)return;installPrompt.prompt();await installPrompt.userChoice;installPrompt=null;$("install").hidden=true;});
 }
