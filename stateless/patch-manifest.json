@@ -1,21 +1,13 @@
 {
   "schema": "canoe.patch.v1",
-  "version": "1.2.2",
+  "version": "1.2.3",
   "channel": "stable",
   "minShell": "1.2.0",
-  "notes": "Canoe local LWeb node with explicit WebCrypto Ed25519 identity provisioning, persistent IndexedDB epochs and publication replay guards, offline resolution, and opaque transport adapters.",
+  "notes": "Canoe skins, live relay and local-node probes, RP13 image fax handoff, and offline Scene96 animation preview. Fax handoff reports local bridge submission separately from remote receipt.",
   "assets": [
-    {
-      "path": "./index.html",
-      "sha256": "ff7306d3dea07c334965e1b7f6d55fe7ceef9f2503513efc8d8eaf6be97a4c84"
-    },
     {
       "path": "./runtime.js",
       "sha256": "4a48e0a3bb5970b7804d1c5aa0de47d6c72d7f808cb3c1bdf0d6c6fd32dc19b5"
-    },
-    {
-      "path": "./sw.js",
-      "sha256": "15a18e6d2e5185eaca9a3b27fd57a74e035ae106be4bdb9064425f460608d5e0"
     },
     {
       "path": "./manifest.webmanifest",
@@ -46,12 +38,32 @@
       "sha256": "9eb1903dfee6798bf8f4b7e67e823f587890050166908a607a9d01468662b039"
     },
     {
-      "path": "./package.json",
-      "sha256": "0711cfd455ea8a56f56b00bea0b4869968547acfa35a5fc0720604ea364e0cae"
-    },
-    {
       "path": "./NODE_RUNTIME.md",
       "sha256": "06187fcc1353a00435422e35d6c744b4ff9f438359982ab19a800352a4882cd4"
+    },
+    {
+      "path": "./index.html",
+      "sha256": "e546f29f9b68e41642c1e9f01cb05cb6b885ef9e87e5593d8d7619a3cb7a1882"
+    },
+    {
+      "path": "./sw.js",
+      "sha256": "a4460313b8d8f8a953ca971b8710052da6bf57ba3d4d34407ecb89e40aafcd57"
+    },
+    {
+      "path": "./field-console.js",
+      "sha256": "001576f3e911d57dae44b6b6575f9c20e5318e174f2fb80925333a4d783a5739"
+    },
+    {
+      "path": "./scene96.js",
+      "sha256": "db304ad95e7cf0343c6027d22bea9cf0efb2d5a6d62ff19a0c057917aae4d5df"
+    },
+    {
+      "path": "./scene96-demo.html",
+      "sha256": "727623e551a8d651979840fd8be901fb3f22f25fd0a31a647707af9e13f41fc2"
+    },
+    {
+      "path": "./package.json",
+      "sha256": "495813258e1c95df8d95c88e5dc5416e0b1e41688f0c125bddad47542c30313a"
     }
   ]
 }
