@@ -7,7 +7,7 @@
   "assets": [
     {
       "path": "./index.html",
-      "sha256": "e9ace0c4ff66ce29149b24c59e91ff32433f4a05d6e82aed1d724ff2803dde19"
+      "sha256": "b2b51f3eb5253b26744ba99623268fcad1abe943455d5f586d550a189638295e"
     },
     {
       "path": "./runtime.js",
@@ -15,11 +15,11 @@
     },
     {
       "path": "./sw.js",
-      "sha256": "ebae8b4783b01de6665a4e7a267007ca59aef96913fbd63bcae4a589b010adaf"
+      "sha256": "61c228d988c87df615ab58612fe3a4ccbb5af8204d9be41b389b65b639f0cc98"
     },
     {
       "path": "./manifest.webmanifest",
-      "sha256": "302dc464c4d88d362c8c921256206befbb7d313d8470d7f748aef3c1a6598655"
+      "sha256": "3c84c84c4d88d362c8c921256206befbb7d313d8470d7f748aef3c1a6598655"
     },
     {
       "path": "./lweb-canoe.js",
