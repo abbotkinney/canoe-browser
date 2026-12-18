@@ -4,6 +4,7 @@ const RELAY = "https://lweb-topology-relay.onrender.com/healthz";
 const LOCAL_WS = "ws://127.0.0.1:8765";
 const TABLE_HASH = 0xed5de7e1;
 let localSocket = null;
+let statusSocket = null;
 let installPrompt = null;
 let faxFramebuffer = null;
 
@@ -74,26 +75,29 @@ function connectLocalNode() {
     localSocket.onerror = () => { setStatus("radio-status", "Local bridge connection failed", false); setFaxEnabled(); };
     localSocket.onclose = () => { setStatus("radio-status", "Local bridge disconnected", false); setFaxEnabled(); };
     localSocket.onmessage = (event) => {
-      if (typeof event.data === "string") {
-        let message; try { message = JSON.parse(event.data); } catch { message = null; }
-        if (message?.type === "lora_queued") {
-          setStatus("fax-status", "Queued frame for radio peer " + message.destination + " · queue depth " + message.queue_depth, true);
-        } else if (message?.type === "lora_ack") {
-          setStatus("fax-status", "Radio ACK from peer " + message.destination + " · sequence " + message.sequence + " · remaining queue " + message.remaining, true);
-        } else if (message?.type === "lora_delivery_failed") {
-          setStatus("fax-status", "Radio delivery failed for peer " + message.destination + " · sequence " + message.sequence, false);
-        } else if (message?.type === "lora_no_peers") {
-          setStatus("fax-status", "Local bridge is open, but no radio peers have been discovered. Fax is not being transmitted.", false);
-        } else if (message?.type === "lora_unavailable") {
-          setStatus("fax-status", "Local bus has no active LoRa gateway. " + message.reason, false);
-        } else if (message?.type === "lora_queue_rejected") {
-          setStatus("fax-status", "Radio queue rejected peer " + message.destination + ": " + message.reason, false);
-        }
-        $("probe-detail").textContent = message ? JSON.stringify(message) : "Bridge response: " + event.data.slice(0,160);
-      } else {
-        $("probe-detail").textContent = "Binary response " + event.data.byteLength + " bytes";
-      }
+      if (event.data instanceof ArrayBuffer) $("probe-detail").textContent = "Binary response " + event.data.byteLength + " bytes";
     };
+    statusSocket = new WebSocket("ws://127.0.0.1:8767");
+    statusSocket.onopen = () => { $("probe-detail").textContent = "Binary RP13 socket and separate link-status socket connected."; };
+    statusSocket.onmessage = (event) => {
+      if (typeof event.data !== "string") return;
+      let message; try { message = JSON.parse(event.data); } catch { return; }
+      if (message?.type === "lora_queued") {
+        setStatus("fax-status", "Queued frame for radio peer " + message.destination + " · queue depth " + message.queue_depth, true);
+      } else if (message?.type === "lora_ack") {
+        setStatus("fax-status", "Radio ACK from peer " + message.destination + " · sequence " + message.sequence + " · remaining queue " + message.remaining, true);
+      } else if (message?.type === "lora_delivery_failed") {
+        setStatus("fax-status", "Radio delivery failed for peer " + message.destination + " · sequence " + message.sequence, false);
+      } else if (message?.type === "lora_no_peers") {
+        setStatus("fax-status", "Local bridge is open, but no radio peers have been discovered. Fax is not being transmitted.", false);
+      } else if (message?.type === "lora_unavailable") {
+        setStatus("fax-status", "Local bus has no active LoRa gateway. " + message.reason, false);
+      } else if (message?.type === "lora_queue_rejected") {
+        setStatus("fax-status", "Radio queue rejected peer " + message.destination + ": " + message.reason, false);
+      }
+      $("probe-detail").textContent = JSON.stringify(message);
+    };
+    statusSocket.onerror = () => { $("probe-detail").textContent = "Binary bus connected; separate link-status channel unavailable."; };
   } catch (error) { setStatus("radio-status", "Local bridge unavailable", false); $("probe-detail").textContent = String(error.message || error); }
 }
 async function loadFaxImage(file) {
