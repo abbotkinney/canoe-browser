@@ -43,7 +43,7 @@
     },
     {
       "path": "./index.html",
-      "sha256": "25a873e0b9c397a865eb48cecd8939ba6c9308937dc205dbb3e98d8f7e44e8ef"
+      "sha256": "569b1d7483fa6b301351fe8a8840d0ea50d6e924229324a61c9e9c45aeb4e6a8"
     },
     {
       "path": "./sw.js",
@@ -51,7 +51,7 @@
     },
     {
       "path": "./field-console.js",
-      "sha256": "b37150cc1426ed4907670752c013ca719ca609c14715bcf3b8f748c6096d3f96"
+      "sha256": "56bb93774851a16dc50df3c92c45c9604535b36d55fecab3d5846c95aa3930c6"
     },
     {
       "path": "./scene96.js",
