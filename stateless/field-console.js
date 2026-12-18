@@ -103,6 +103,7 @@ async function connectLocalNode() {
     if (!response.ok) throw new Error("Android host HTTP " + response.status);
     const health = await response.json();
     if (health.service === "lweb-resource-node" && health.status === "ready") {
+      if (Number.isInteger(Number(health.local_node_id)) && Number(health.local_node_id) >= 1 && Number(health.local_node_id) <= 65534) $("fax-node").value = String(health.local_node_id);
       localMode = "android";
       try {
         const nativeStatus = await refreshAndroidStatus();
