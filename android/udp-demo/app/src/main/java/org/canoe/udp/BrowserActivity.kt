@@ -9,8 +9,10 @@ import android.content.IntentFilter
 import android.os.Build
 import android.net.Uri
 import android.os.Bundle
+import android.graphics.Color
 import android.util.Base64
 import android.view.KeyEvent
+import android.view.View
 import android.view.ViewGroup
 import android.view.inputmethod.EditorInfo
 import android.webkit.WebResourceRequest
@@ -55,9 +57,27 @@ class BrowserActivity : Activity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         offlineDir = File(filesDir, "offline-pages").apply { mkdirs() }
-        val root = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(12, 16, 12, 8) }
-        root.addView(TextView(this).apply { text = "CANOE BROWSER"; textSize = 22f })
-        val bar = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
+        // Native Canoe frame only: this palette never reaches the WebView document or wire codecs.
+        val canoeGold = Color.rgb(232, 207, 137)       // warm outer window
+        val canoeCream = Color.rgb(248, 239, 213)      // native toolbar surfaces
+        val canoeOchre = Color.rgb(196, 145, 45)       // Canoe identity strip
+        val canoeInk = Color.rgb(62, 48, 25)
+        val root = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(12, 16, 12, 8)
+            setBackgroundColor(canoeGold)
+        }
+        root.addView(TextView(this).apply {
+            text = "CANOE BROWSER"
+            textSize = 22f
+            setTextColor(canoeInk)
+            setBackgroundColor(canoeOchre)
+            setPadding(12, 10, 12, 10)
+        })
+        val bar = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            setBackgroundColor(canoeCream)
+        }
         address = EditText(this).apply {
             hint = "Enter a website or search"; setSingleLine(true)
             inputType = android.text.InputType.TYPE_CLASS_TEXT or android.text.InputType.TYPE_TEXT_VARIATION_URI
@@ -66,19 +86,28 @@ class BrowserActivity : Activity() {
         bar.addView(address, LinearParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
         bar.addView(Button(this).apply { text = "GO"; setOnClickListener { navigate(address.text.toString()) } })
         root.addView(bar)
-        val nav = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
+        val nav = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            setBackgroundColor(canoeCream)
+        }
         nav.addView(Button(this).apply { text = "BACK"; setOnClickListener { if (web.canGoBack()) web.goBack() } })
         nav.addView(Button(this).apply { text = "FORWARD"; setOnClickListener { if (web.canGoForward()) web.goForward() } })
         nav.addView(Button(this).apply { text = "RELOAD"; setOnClickListener { web.reload() } })
         nav.addView(Button(this).apply { text = "HOME"; setOnClickListener { showVeniceHome() } })
         root.addView(nav)
-        val offline = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
+        val offline = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            setBackgroundColor(canoeCream)
+        }
         offline.addView(Button(this).apply { text = "SAVE OFFLINE"; setOnClickListener { saveOffline() } },
             LinearParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
         offline.addView(Button(this).apply { text = "SAVED PAGES"; setOnClickListener { showSavedPages() } },
             LinearParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
         root.addView(offline)
-        val transfer = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
+        val transfer = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            setBackgroundColor(canoeCream)
+        }
         transfer.addView(Button(this).apply { text = "SEND PAGE"; setOnClickListener { showSendPage() } },
             LinearParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
         transfer.addView(Button(this).apply { text = "RECEIVE PAGE"; setOnClickListener { receivePage() } },
@@ -153,6 +182,11 @@ class BrowserActivity : Activity() {
         }
         root.addView(web, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f))
         setContentView(root)
+        // Match Android system chrome to Canoe; WebView pixels and page CSS remain untouched.
+        window.statusBarColor = canoeGold
+        window.navigationBarColor = canoeGold
+        window.decorView.systemUiVisibility =
+            View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR or View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR
         address.setOnEditorActionListener { _, actionId, event ->
             if (actionId == EditorInfo.IME_ACTION_GO ||
                 (event?.keyCode == KeyEvent.KEYCODE_ENTER && event.action == KeyEvent.ACTION_DOWN)) {
