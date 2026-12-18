@@ -23,6 +23,8 @@ test("SoCal map is a self-contained mobile-first page", () => {
   assert.match(page, /kind==="observed".*startsWith\("ap:"\)/);
   assert.match(page, /pointerdown/);
   assert.match(page, /pointermove/);
+  assert.match(page, /panX=mx\*dpr/);
+  assert.match(page, /drag.moved=true/);
   assert.match(page, /Pinch to zoom/);
   assert.doesNotMatch(page, /leaflet|basemaps\.cartocdn|openstreetmap/i);
 });
