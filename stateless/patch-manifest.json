@@ -1,9 +1,9 @@
 {
   "schema": "canoe.patch.v1",
-  "version": "1.2.3",
+  "version": "1.4.2",
   "channel": "stable",
   "minShell": "1.2.0",
-  "notes": "Mobile-first offline SoCal topology map, cache-first app shell, touch navigation, and optional snapshot refresh.",
+  "notes": "Canoe mobile shell with bottom dock and installable icons; offline-first SoCal topology map, cache-first app shell, touch navigation, optional snapshot refresh, canonical RP13 evidence decay, and directed APRS path routing.",
   "assets": [
     {
       "path": "./index.html",
