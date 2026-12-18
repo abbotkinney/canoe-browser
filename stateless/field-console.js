@@ -74,8 +74,25 @@ function connectLocalNode() {
     localSocket.onerror = () => { setStatus("radio-status", "Local bridge connection failed", false); setFaxEnabled(); };
     localSocket.onclose = () => { setStatus("radio-status", "Local bridge disconnected", false); setFaxEnabled(); };
     localSocket.onmessage = (event) => {
-      const detail = event.data instanceof ArrayBuffer ? "Binary response " + event.data.byteLength + " bytes" : "Bridge response: " + String(event.data).slice(0,160);
-      $("probe-detail").textContent = detail;
+      if (typeof event.data === "string") {
+        let message; try { message = JSON.parse(event.data); } catch { message = null; }
+        if (message?.type === "lora_queued") {
+          setStatus("fax-status", "Queued frame for radio peer " + message.destination + " · queue depth " + message.queue_depth, true);
+        } else if (message?.type === "lora_ack") {
+          setStatus("fax-status", "Radio ACK from peer " + message.destination + " · sequence " + message.sequence + " · remaining queue " + message.remaining, true);
+        } else if (message?.type === "lora_delivery_failed") {
+          setStatus("fax-status", "Radio delivery failed for peer " + message.destination + " · sequence " + message.sequence, false);
+        } else if (message?.type === "lora_no_peers") {
+          setStatus("fax-status", "Local bridge is open, but no radio peers have been discovered. Fax is not being transmitted.", false);
+        } else if (message?.type === "lora_unavailable") {
+          setStatus("fax-status", "Local bus has no active LoRa gateway. " + message.reason, false);
+        } else if (message?.type === "lora_queue_rejected") {
+          setStatus("fax-status", "Radio queue rejected peer " + message.destination + ": " + message.reason, false);
+        }
+        $("probe-detail").textContent = message ? JSON.stringify(message) : "Bridge response: " + event.data.slice(0,160);
+      } else {
+        $("probe-detail").textContent = "Binary response " + event.data.byteLength + " bytes";
+      }
     };
   } catch (error) { setStatus("radio-status", "Local bridge unavailable", false); $("probe-detail").textContent = String(error.message || error); }
 }
@@ -112,7 +129,7 @@ async function sendFax() {
       if(localSocket.bufferedAmount>65536) await new Promise(resolve=>setTimeout(resolve,30));
       else await new Promise(resolve=>setTimeout(resolve,8));
     }
-    setStatus("fax-status","61 frames handed to the local bridge. Remote ACK and completed-image receipt are not confirmed by this socket.",true);
+    setStatus("fax-status","61 RP13 frames submitted to the local bus. Wait for radio ACKs; completed-image receipt must be verified by the receiving node.",true);
   } catch(error){setStatus("fax-status","Fax handoff stopped: "+String(error.message||error),false);}
   finally{setFaxEnabled();}
 }
