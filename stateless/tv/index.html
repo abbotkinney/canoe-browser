@@ -1,0 +1,168 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#0b1210">
+<title>Canoe · RP-13 TV</title>
+<style>
+:root{color-scheme:dark;--bg:#0b1210;--panel:#132019;--line:#28402f;--ink:#e9f5ee;--muted:#9ab5a4;--accent:#7dffb0;--warn:#ffc56b}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.45 system-ui,sans-serif}
+main{max-width:720px;margin:auto;padding:calc(14px + env(safe-area-inset-top)) 14px 40px}
+a{color:var(--accent)}.eyebrow{color:var(--accent);font-size:.72rem;letter-spacing:.13em;text-transform:uppercase}
+h1{font-size:1.5rem;margin:2px 0 4px}.small{color:var(--muted);font-size:.82rem}
+.panel{background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:12px 14px;margin:12px 0}
+.screen{position:relative;border-radius:18px;overflow:hidden;border:1px solid var(--line);background:#020403;box-shadow:0 0 40px #7dffb022 inset}
+#out{display:block;width:100%;aspect-ratio:4/3;image-rendering:pixelated}
+.screen::after{content:"";position:absolute;inset:0;pointer-events:none;background:repeating-linear-gradient(0deg,#0000 0 2px,#0004 2px 3px);mix-blend-mode:multiply}
+.live{position:absolute;top:10px;left:12px;font:700 .75rem ui-monospace,monospace;color:var(--accent);text-shadow:0 0 8px var(--accent)}
+.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+button,select,input{min-height:48px;font:600 .9rem system-ui;border-radius:10px;touch-action:manipulation}
+button{background:var(--accent);color:var(--bg);border:0;padding:8px 16px}button.ghost{background:transparent;color:var(--ink);border:1px solid var(--line)}
+select,input{background:var(--bg);color:var(--ink);border:1px solid var(--line);padding:8px 10px;font-size:16px}input{flex:1;min-width:120px}
+.stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:8px;margin-top:10px}
+.stat{background:var(--bg);border:1px solid var(--line);border-radius:12px;padding:8px 10px}.stat b{display:block;font:700 1.15rem ui-monospace,monospace;color:var(--accent)}
+.stat span{color:var(--muted);font-size:.75rem}.warn b{color:var(--warn)}
+#wire{font:12px/1.5 ui-monospace,monospace;color:var(--muted);white-space:pre;overflow:hidden}
+</style>
+</head>
+<body>
+<main>
+  <a class="small" href="../index.html">← Canoe</a>
+  <div class="eyebrow" style="margin-top:8px">Canoe · LWeb · RP-13</div>
+  <h1>RP-13 TV</h1>
+  <div class="small">Live video where every change is one 13-byte frame. The picture is rebuilt by the reference RP-13 engine from those frames alone, so what you see is exactly what a radio on the other end would see.</div>
+
+  <div class="screen" style="margin-top:12px"><canvas id="out" width="80" height="60"></canvas><div class="live" id="live">● DEMO</div></div>
+
+  <div class="panel">
+    <div class="row">
+      <button id="cam">Use camera</button>
+      <button class="ghost" id="demo">Demo reel</button>
+      <button class="ghost" id="rec">Record clip</button>
+    </div>
+    <div class="row" style="margin-top:8px">
+      <select id="fps"><option value="5">5 fps</option><option value="10" selected>10 fps</option><option value="15">15 fps</option></select>
+      <select id="cap"><option value="60">No airtime cap</option><option value="12" selected>LoRa budget (12 rows/tick)</option><option value="4">Slow link (4 rows/tick)</option></select>
+      <select id="inv"><option value="0">Green on black</option><option value="1">Inverted</option></select>
+    </div>
+    <div class="stats">
+      <div class="stat"><b id="sFps">0</b><span>frames per second (13 B each)</span></div>
+      <div class="stat"><b id="sBps">0</b><span>bytes per second on the wire</span></div>
+      <div class="stat"><b id="sSave">0%</b><span>saved vs sending whole pictures</span></div>
+      <div class="stat" id="airBox"><b id="sAir">0%</b><span>LoRa airtime at SF7 · 250 kHz</span></div>
+    </div>
+  </div>
+
+  <div class="panel">
+    <div class="small">Broadcast to other phones through a Ghost hub v3, or watch someone else's stream. Use ws://localhost when the hub runs on this phone, wss:// for one elsewhere.</div>
+    <div class="row" style="margin-top:6px"><input id="hubUrl" value="ws://localhost:8765"><input id="hubTok" type="password" placeholder="transmit token"></div>
+    <div class="row" style="margin-top:6px"><button class="ghost" id="hubGo">Connect</button><select id="mode"><option value="tx">Broadcast</option><option value="rx">Watch</option></select><span class="small" id="hubState">Local only</span></div>
+  </div>
+
+  <div class="panel"><div class="small" style="margin-bottom:6px">On the wire</div><div id="wire"></div></div>
+</main>
+<script type="module">
+import { W, H, FB, ROW, dither, Broadcaster, Receiver, airtimeMs } from "./tv.js";
+const $ = id => document.getElementById(id);
+const out = $("out"), g = out.getContext("2d"), img = g.createImageData(W, H);
+const grab = Object.assign(document.createElement("canvas"), { width: W, height: H }), gg = grab.getContext("2d", { willReadFrequently: true });
+const tx = new Broadcaster(0x7E57), rx = new Receiver();
+let video = null, hub = null, t0 = performance.now(), sent = [], wire = [];
+const now = () => Math.round(performance.now() - t0) + 1000;
+
+function demo(t) {
+  gg.fillStyle = "#000"; gg.fillRect(0, 0, W, H);
+  for (let y = 0; y < H; y += 2) for (let x = 0; x < W; x += 2) {
+    const v = 128 + 60 * Math.sin(x / 7 + t / 600) + 60 * Math.sin((x + y) / 11 - t / 900) + 40 * Math.sin(Math.hypot(x - 40, y - 30) / 5 - t / 300);
+    gg.fillStyle = `rgb(${v},${v},${v})`; gg.fillRect(x, y, 2, 2);
+  }
+  gg.fillStyle = "#000"; gg.fillRect(0, 22, W, 16); gg.fillStyle = "#fff"; gg.font = "bold 11px system-ui";
+  gg.fillText("VENICE MESH  ·  RP-13 TV  ·  13 BYTES AT A TIME  ·  ", 80 - ((t / 40) % 330), 34);
+  gg.font = "bold 9px ui-monospace,monospace"; gg.fillText(new Date().toLocaleTimeString([], { hour12: false }), 2, 57);
+}
+
+function luma() {
+  if (video && video.readyState >= 2) {
+    const vw = video.videoWidth, vh = video.videoHeight, s = Math.min(vw / 4, vh / 3);
+    gg.drawImage(video, (vw - 4 * s) / 2, (vh - 3 * s) / 2, 4 * s, 3 * s, 0, 0, W, H);
+  } else demo(performance.now());
+  const d = gg.getImageData(0, 0, W, H).data, l = new Float32Array(W * H);
+  for (let i = 0; i < W * H; i++) l[i] = 0.299 * d[4 * i] + 0.587 * d[4 * i + 1] + 0.114 * d[4 * i + 2];
+  return l;
+}
+
+function draw(fb) {
+  const inv = $("inv").value === "1";
+  for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
+    const on = (fb[y * ROW + (x >> 3)] >> (7 - (x & 7))) & 1, p = 4 * (y * W + x), lit = on !== +inv;
+    img.data[p] = lit ? 125 : 2; img.data[p + 1] = lit ? 255 : 8; img.data[p + 2] = lit ? 176 : 5; img.data[p + 3] = 255;
+  }
+  g.putImageData(img, 0, 0);
+}
+
+function log(f, dir) {
+  wire.unshift(`${dir} ${[...f].map(b => b.toString(16).padStart(2, "0")).join(" ")}  ${f[0] === 1 ? "HELLO (new picture)" : "FAX row " + ((f[1] << 8) | f[2])}`);
+  wire.length = 8; $("wire").textContent = wire.join("\n");
+}
+
+function hear(f, dir) { rx.hear(f, now()); sent.push([performance.now(), f.length]); if (Math.random() < 0.25 || f[0] === 1) log(f, dir); }
+
+let timer = null;
+function start() {
+  clearInterval(timer);
+  timer = setInterval(() => {
+    if (hub && $("mode").value === "rx") return;
+    const frames = tx.tick(dither(luma(), { contrast: video ? 1.3 : 1 }), now(), +$("cap").value);
+    for (const f of frames) { hear(f, "→"); if (hub && hub.readyState === 1) hub.send(f); }
+  }, 1000 / +$("fps").value);
+}
+$("fps").onchange = start; start();
+
+(function paint() {
+  const fb = rx.framebuffer; if (fb) draw(fb);
+  const t = performance.now(); sent = sent.filter(([ts]) => t - ts < 1000);
+  const n = sent.length, bytes = n * 13, raw = 600 * +$("fps").value;
+  $("sFps").textContent = n; $("sBps").textContent = bytes.toLocaleString();
+  $("sSave").textContent = (hub && $("mode").value === "rx") ? "—" : Math.max(0, Math.round(100 - 100 * bytes / raw)) + "%";
+  const air = n * airtimeMs(26) / 10; $("sAir").textContent = air.toFixed(0) + "%";
+  $("airBox").classList.toggle("warn", air > 100);
+  requestAnimationFrame(paint);
+})();
+
+$("cam").onclick = async () => {
+  try {
+    const s = await navigator.mediaDevices.getUserMedia({ video: { facingMode: "environment", width: 320, height: 240 }, audio: false });
+    video = Object.assign(document.createElement("video"), { srcObject: s, muted: true, playsInline: true }); await video.play();
+    $("live").textContent = "● LIVE CAMERA";
+  } catch (e) { $("live").textContent = "● DEMO (camera blocked)"; }
+};
+$("demo").onclick = () => { if (video) { video.srcObject.getTracks().forEach(t => t.stop()); video = null; } $("live").textContent = "● DEMO"; };
+
+$("rec").onclick = () => {
+  if (!window.MediaRecorder) { $("rec").textContent = "Recording not supported"; return; }
+  const big = Object.assign(document.createElement("canvas"), { width: 640, height: 480 }), bg = big.getContext("2d");
+  bg.imageSmoothingEnabled = false;
+  const copy = setInterval(() => bg.drawImage(out, 0, 0, 640, 480), 1000 / 30);
+  const mr = new MediaRecorder(big.captureStream(30), { mimeType: MediaRecorder.isTypeSupported("video/webm") ? "video/webm" : "" }), parts = [];
+  mr.ondataavailable = e => parts.push(e.data);
+  mr.onstop = () => { clearInterval(copy); const a = Object.assign(document.createElement("a"), { href: URL.createObjectURL(new Blob(parts, { type: "video/webm" })), download: "rp13-tv.webm" }); a.click(); $("rec").textContent = "Record clip"; };
+  mr.start(); $("rec").textContent = "Recording 10 s…"; setTimeout(() => mr.stop(), 10000);
+};
+
+$("hubGo").onclick = () => {
+  if (hub) { hub.close(); return; }
+  let ws; try { ws = new WebSocket($("hubUrl").value.trim()); } catch (e) { $("hubState").textContent = "That address didn't work."; return; }
+  ws.binaryType = "arraybuffer";
+  ws.onopen = () => ws.send(JSON.stringify({ hello: "canoe-tv", auth: $("hubTok").value, rp13: true }));
+  ws.onmessage = ev => {
+    if (typeof ev.data === "string") { const m = JSON.parse(ev.data); hub = ws; $("hubGo").textContent = "Disconnect";
+      tx.lastRefresh = -Infinity;                                   // repaint for anyone already watching
+      $("hubState").textContent = `Connected · ${m.mode === "tx" ? "can broadcast" : "watch only"}`; return; }
+    if ($("mode").value === "rx") { const f = new Uint8Array(ev.data); if (f.length === 13) hear(f, "←"); }
+  };
+  ws.onclose = () => { hub = null; $("hubGo").textContent = "Connect"; $("hubState").textContent = "Local only"; };
+  ws.onerror = () => { $("hubState").textContent = "Couldn't reach the hub. From an https page, use wss:// or a hub on this phone."; };
+};
+</script>
+</body>
