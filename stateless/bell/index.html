@@ -47,7 +47,7 @@ a{color:var(--accent)}
   </div>
 
   <div class="panel"><div class="small" style="margin-bottom:6px">On the wire: every frame is 13 bytes and passes the reference RP13 engine</div><div id="wire"></div></div>
-  <p class="small">The nodes on this page are automatic and simulated in your browser. The same Bell protocol runs between real nodes over UDP or radio in BlueBox. Nothing here transmits.</p>
+  <p class="small">The nodes on this page are automatic and simulated in your browser. The same protocol is in BlueBox (bell.py, tested against the Python engine); carrying it between real nodes over UDP and radio is the next step. Nothing here transmits.</p>
 </main>
 <script>setTimeout(()=>{const e=document.getElementById("engine");if(e&&e.textContent.startsWith("Verifying")){e.textContent="Engine check could not run in this browser";e.className="pill bad"}},8000)</script>
 <script type="module">
