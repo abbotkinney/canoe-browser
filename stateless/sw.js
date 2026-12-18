@@ -1,5 +1,5 @@
-const CACHE='canoe-shell-v1.3.0';
-const ASSETS=['./','./index.html','./runtime.js','./lweb-canoe.js','./lweb-spec-v1.js','./lweb-spec-v1.json','./sha256.js','./node-runtime.js','./browser-host.js','./manifest.webmanifest','./patch-manifest.json','./socal/','./socal/index.html','./socal/rp13-gate.js','./socal/socal.json','./socal/vendor/leaflet.js','./socal/vendor/leaflet.css','./socal/vendor/rp13_state_engine.js','./socal/vendor/rp13_atoms.js','./socal/vendor/vectors.json','./socal/vendor/ca-outline.json'];
+const CACHE='canoe-shell-v1.4.0';
+const ASSETS=['./','./index.html','./runtime.js','./lweb-canoe.js','./lweb-spec-v1.js','./lweb-spec-v1.json','./sha256.js','./node-runtime.js','./browser-host.js','./manifest.webmanifest','./patch-manifest.json','./socal/','./socal/index.html','./socal/rp13-gate.js','./socal/socal.json','./socal/vendor/leaflet.js','./socal/vendor/leaflet.css','./socal/vendor/rp13_state_engine.js','./socal/vendor/rp13_atoms.js','./socal/vendor/vectors.json','./socal/vendor/ca-outline.json','./bell/index.html','./bell/bell.js'];
 self.addEventListener('install',event=>event.waitUntil(caches.open(CACHE).then(c=>c.addAll(ASSETS)).then(()=>self.skipWaiting())));
 self.addEventListener('activate',event=>event.waitUntil((async()=>{for(const k of await caches.keys())if(k.startsWith('canoe-shell-')&&k!==CACHE)await caches.delete(k);await self.clients.claim()})()));
 self.addEventListener('message',event=>{if(event.data?.type==='SKIP_WAITING')self.skipWaiting()});

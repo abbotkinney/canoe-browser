@@ -1,0 +1,175 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#101b20">
+<title>Canoe · Bell</title>
+<style>
+:root{color-scheme:dark;--bg:#101b20;--panel:#19282e;--line:#30434b;--ink:#edf4f3;--muted:#a9b9b9;--accent:#9bd6bc;--bad:#ff7a7a;
+  --have:#7ee0a8;--none:#ffc56b;--silent:#6c7f86}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.45 system-ui,sans-serif}
+main{max-width:720px;margin:auto;padding:calc(14px + env(safe-area-inset-top)) 14px 40px}
+.eyebrow{color:var(--accent);font-size:.72rem;letter-spacing:.13em;text-transform:uppercase}h1{font-size:1.5rem;margin:2px 0 4px}
+.small{color:var(--muted);font-size:.82rem}.panel{background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:12px 14px;margin:12px 0}
+.pill{display:inline-block;border:1px solid var(--line);border-radius:999px;padding:2px 10px;font-size:.78rem}.ok{border-color:var(--accent);color:var(--accent)}.bad{border-color:var(--bad);color:var(--bad)}
+canvas#stage{width:100%;aspect-ratio:1/0.8;display:block;background:radial-gradient(circle at 50% 50%,#16252b,var(--bg));border-radius:16px;border:1px solid var(--line)}
+.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}input{flex:1;min-width:120px;background:var(--bg);color:var(--ink);border:1px solid var(--line);border-radius:10px;padding:8px 10px;font:inherit}
+button{background:var(--accent);color:var(--bg);border:0;border-radius:10px;padding:8px 14px;font:600 .9rem system-ui}button.ghost{background:transparent;color:var(--ink);border:1px solid var(--line)}
+.chips{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}.chip{border:1px solid var(--line);border-radius:999px;padding:3px 10px;font:600 .8rem ui-monospace,monospace;cursor:pointer}
+.out{display:grid;grid-template-columns:auto 1fr;gap:4px 10px;margin-top:8px;font-size:.9rem}.HAVE{color:var(--have)}.NONE{color:var(--none)}.SILENT{color:var(--silent)}.BAD{color:var(--bad)}
+#wire{font:12px/1.5 ui-monospace,monospace;color:var(--muted);max-height:180px;overflow:auto;white-space:pre}
+#fax{image-rendering:pixelated;width:240px;height:180px;border:1px solid var(--line);border-radius:8px;display:none;margin-top:8px}
+a{color:var(--accent)}
+</style>
+</head>
+<body>
+<main>
+  <a class="small" href="../index.html">← Canoe</a>
+  <div class="eyebrow" style="margin-top:8px">Canoe · LWeb · BlueBox</div>
+  <h1>Bell</h1>
+  <p class="small">Ring the mesh for a <b>sigil</b>, a 6-character fingerprint of a piece of something. Every node answers: <span class="HAVE">I have it</span>, <span class="NONE">I don't</span>, or <span class="SILENT">silence</span>. All three are evidence, and every answer is checked against the sigil.</p>
+  <div><span class="pill" id="engine">Verifying RP13 engine…</span> <span class="pill">simulated automatic nodes · real RP13 frames</span></div>
+
+  <canvas id="stage" width="720" height="576"></canvas>
+
+  <div class="panel">
+    <div class="row"><input id="ask" maxlength="6" placeholder="Sigil, e.g. NWBRH7" autocapitalize="characters" spellcheck="false"><button id="ring">Ring</button></div>
+    <div class="chips" id="known"></div>
+    <div class="out" id="out"></div>
+    <canvas id="fax" width="80" height="60"></canvas>
+    <div class="small" id="faxnote"></div>
+  </div>
+
+  <div class="panel">
+    <div class="small">Give something to the mesh. It becomes a sigil and lands on a random node.</div>
+    <div class="row" style="margin-top:6px"><input id="give" maxlength="300" placeholder="A message, up to 300 characters"><button class="ghost" id="offer">Offer</button></div>
+  </div>
+
+  <div class="panel"><div class="small" style="margin-bottom:6px">On the wire: every frame is 13 bytes and passes the reference RP13 engine</div><div id="wire"></div></div>
+  <p class="small">The nodes on this page are automatic and simulated in your browser. The same Bell protocol runs between real nodes over UDP or radio in BlueBox. Nothing here transmits.</p>
+</main>
+<script>setTimeout(()=>{const e=document.getElementById("engine");if(e&&e.textContent.startsWith("Verifying")){e.textContent="Engine check could not run in this browser";e.className="pill bad"}},8000)</script>
+<script type="module">
+import { verifyEngine } from "../socal/rp13-gate.js";
+import { Asker, Responder, sigil } from "./bell.js";
+const $ = id => document.getElementById(id);
+const gate = await verifyEngine("../socal/vendor/vectors.json");
+if (!gate.pass) { $("engine").textContent = "RP13 engine check failed: Bell is disabled"; $("engine").className = "pill bad"; throw Error("gate"); }
+$("engine").textContent = `RP13 engine verified · ${gate.vectors.length}/${gate.vectors.length} vectors · ${gate.admission.length}/${gate.admission.length} admission`;
+$("engine").className = "pill ok";
+
+// ---------- the little mesh ----------
+const css = getComputedStyle(document.documentElement), C = k => css.getPropertyValue(k).trim();
+const me = new Asker(100);
+const nodes = [
+  new Responder(201, {name:"Venice Pier"}), new Responder(202, {name:"Abbot Kinney"}), new Responder(203, {name:"Rose Ave"}),
+  new Responder(204, {name:"Windward"}), new Responder(205, {name:"Lincoln"}), new Responder(206, {name:"Quiet Station", mute:true}) ];
+const everyone = [me, ...nodes];
+const OPN = {1:"HELLO",0x20:"WEB_OPEN",0x22:"WEB_ACTION",0x23:"WEB_PATCH_EX"};
+const wire = [];
+function logFrame(f, from) {
+  wire.push(`${String(from).padStart(3)} ${(OPN[f[0] & 63] || "0x" + (f[0] & 63).toString(16)).padEnd(12)} ${[...f].map(b => b.toString(16).padStart(2, "0")).join(" ")}`);
+  if (wire.length > 60) wire.shift(); $("wire").textContent = wire.join("\n"); $("wire").scrollTop = 1e9;
+}
+function send(frames, now, src) {
+  const q = frames.map(f => [f, src]);
+  while (q.length) { const [f, s] = q.shift(); logFrame(f, s.nodeId);
+    for (const n of everyone) if (n !== s) for (const g of n.hear(f, now)) q.push([g, n]); }
+}
+const t0 = performance.now(), now = () => Math.round(performance.now() - t0) + 1000;
+for (const n of nodes) send(n.beacon(), now(), n);
+
+// seed: a fax page, a message, a longer note
+const fax = new Uint8Array(600);
+for (let y = 0; y < 60; y++) for (let x = 0; x < 80; x++) {
+  const wave = 30 + 9 * Math.sin(x / 7) + 4 * Math.sin(x / 2.3 + y / 9), sun = (x - 62) ** 2 + (y - 14) ** 2 < 49;
+  if (y > wave || sun || (y > wave - 2 && (x + y) % 5 === 0)) fax[y * 10 + (x >> 3)] |= 0x80 >> (x & 7);
+}
+const enc = new TextEncoder(), dec = new TextDecoder();
+const library = [];
+async function seed(node, bytes, label) { const s = await node.offer(bytes); library.push({s, label}); return s; }
+await seed(nodes[0], fax, "fax: waves at the pier");
+await seed(nodes[1], enc.encode("Welcome to LWeb. This message was found by its fingerprint, not its address."), "a message");
+await seed(nodes[2], enc.encode("Topology is the system: every answer, even silence, tells the mesh where things are."), "a note");
+library.push({s: "Z0Z0Z0", label: "nobody has this"});
+function chips() { $("known").replaceChildren(...library.map(({s, label}) => { const c = document.createElement("span"); c.className = "chip"; c.textContent = s; c.title = label;
+  c.onclick = () => { $("ask").value = s; ring(); }; return c; })); }
+chips();
+
+// ---------- drawing ----------
+const cv = $("stage"), g = cv.getContext("2d"), W = cv.width, H = cv.height, cx = W / 2, cy = H / 2, R = Math.min(W, H) * 0.36;
+const pos = new Map([[me.nodeId, [cx, cy]]]);
+nodes.forEach((n, i) => { const a = -Math.PI / 2 + i * 2 * Math.PI / nodes.length; pos.set(n.nodeId, [cx + R * Math.cos(a), cy + R * Math.sin(a)]); });
+const tally = new Map(nodes.map(n => [n.nodeId, {HAVE:0, NONE:0, SILENT:0, BAD:0}]));
+let pulse = null, replies = [];
+function draw(t) {
+  g.clearRect(0, 0, W, H);
+  for (const n of nodes) { const [x, y] = pos.get(n.nodeId), k = tally.get(n.nodeId), heard = k.HAVE + k.NONE;
+    g.strokeStyle = heard ? C("--accent") : C("--line"); g.globalAlpha = heard ? .55 : .35; g.setLineDash(heard ? [] : [4, 6]); g.lineWidth = 1 + Math.min(heard, 5) * .6;
+    g.beginPath(); g.moveTo(cx, cy); g.lineTo(x, y); g.stroke(); }
+  g.setLineDash([]); g.globalAlpha = 1;
+  if (pulse) { const p = (t - pulse.t) / 900; if (p < 1.4) { for (const k of [0, .25, .5]) { const q = p - k; if (q > 0 && q < 1) {
+      g.strokeStyle = C("--accent"); g.globalAlpha = 1 - q; g.lineWidth = 3; g.beginPath(); g.arc(cx, cy, q * R * 1.15, 0, 7); g.stroke(); } } g.globalAlpha = 1; } }
+  replies = replies.filter(r => t - r.t < 1600);
+  for (const r of replies) { const p = Math.min(1, (t - r.t) / 700), [x, y] = pos.get(r.node);
+    g.strokeStyle = C("--" + r.kind.toLowerCase()); g.lineWidth = 4; g.globalAlpha = 1 - Math.max(0, (t - r.t - 900) / 700);
+    if (r.kind === "SILENT") g.setLineDash([2, 8]);
+    g.beginPath(); g.moveTo(x, y); g.lineTo(x + (cx - x) * p, y + (cy - y) * p); g.stroke(); g.setLineDash([]); g.globalAlpha = 1; }
+  for (const n of nodes) { const [x, y] = pos.get(n.nodeId), k = tally.get(n.nodeId);
+    g.fillStyle = C("--panel"); g.strokeStyle = n.mute ? C("--silent") : C("--accent"); g.lineWidth = 2;
+    g.beginPath(); g.arc(x, y, 26, 0, 7); g.fill(); g.stroke();
+    g.fillStyle = C("--ink"); g.font = "600 15px system-ui"; g.textAlign = "center"; g.fillText(n.name, x, y + 46);
+    g.font = "12px ui-monospace,monospace"; g.fillStyle = C("--muted");
+    g.fillText(`${k.HAVE}✓ ${k.NONE}· ${k.SILENT}…`, x, y + 5); }
+  g.fillStyle = C("--accent"); g.beginPath(); g.arc(cx, cy, 30, 0, 7); g.fill();
+  g.fillStyle = C("--bg"); g.font = "700 14px system-ui"; g.textAlign = "center"; g.fillText("you", cx, cy + 5);
+  requestAnimationFrame(draw);
+}
+requestAnimationFrame(draw);
+
+// ---------- ring ----------
+async function ring() {
+  const s = $("ask").value.trim().toUpperCase();
+  let frame; try { frame = me.ring(s, now(), 1200); } catch { $("out").textContent = "That isn't a sigil: 6 characters from 0-9 and A-Z without I, L, O or U."; return; }
+  $("out").replaceChildren(); $("fax").style.display = "none"; $("faxnote").textContent = "";
+  pulse = {t: performance.now()};
+  send([frame], now(), me);
+  await new Promise(r => setTimeout(r, 1300));
+  const [res] = await me.settle(now(), true);
+  let i = 0;
+  for (const n of nodes) { const kind = res.outcomes.get(n.nodeId) || "SILENT"; tally.get(n.nodeId)[kind]++;
+    setTimeout(() => replies.push({node: n.nodeId, kind, t: performance.now()}), 120 * i++);
+    const a = document.createElement("span"); a.textContent = n.name; const b = document.createElement("span"); b.className = kind;
+    b.textContent = {HAVE:"has it ✓ (bytes match the sigil)", NONE:"doesn't have it", SILENT:"silence", BAD:"answered, but the bytes don't match: rejected"}[kind];
+    $("out").append(a, b); }
+  if (res.content) show(res.content);
+}
+$("ring").onclick = ring; $("ask").onkeydown = e => { if (e.key === "Enter") ring(); };
+
+function show(bytes) {
+  if (bytes.length === 600) {               // an RP13 fax framebuffer: render 96 frames locally from it
+    const c = $("fax"), x = c.getContext("2d"), img = x.createImageData(80, 60); c.style.display = "block";
+    let f = 0; const tick = () => {
+      for (let y = 0; y < 60; y++) for (let px = 0; px < 80; px++) {
+        const on = (bytes[y * 10 + (px >> 3)] >> (7 - (px & 7))) & 1, reveal = y <= f * 60 / 64;
+        const shimmer = on && y > 30 && ((px + f) % 11 === 0);
+        img.data.set(!reveal ? [16, 27, 32, 255] : on ? (shimmer ? [255, 255, 255, 255] : [155, 214, 188, 255]) : [16, 27, 32, 255], (y * 80 + px) * 4); }
+      x.putImageData(img, 0, 0); if (++f < 96) setTimeout(tick, 1000 / 24); };
+    tick();
+    $("faxnote").textContent = "One 600-byte fax page arrived by sigil. These 96 frames were rendered on your phone from it; only the page crossed the wire.";
+  } else {
+    $("faxnote").textContent = "“" + dec.decode(bytes) + "”";
+  }
+}
+
+$("offer").onclick = async () => {
+  const text = $("give").value.trim(); if (!text) return;
+  const node = nodes.filter(n => !n.mute)[Math.floor(Math.random() * 5)];
+  const s = await seed(node, enc.encode(text), "yours, on " + node.name);
+  chips(); $("give").value = ""; $("ask").value = s;
+  $("faxnote").textContent = `Your message is sigil ${s}. Ring it to find which node holds it.`;
+};
+</script>
+</body>
+</html>
