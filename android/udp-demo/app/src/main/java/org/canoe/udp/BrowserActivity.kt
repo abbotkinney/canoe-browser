@@ -103,7 +103,6 @@ class BrowserActivity : Activity() {
         browserRoot.addView(bar)
         val nav = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
-            setBackgroundColor(canoeCream)
         }
         nav.addView(Button(this).apply { text = "BACK"; setOnClickListener { if (web.canGoBack()) web.goBack() } })
         nav.addView(Button(this).apply { text = "FORWARD"; setOnClickListener { if (web.canGoForward()) web.goForward() } })
@@ -113,7 +112,6 @@ class BrowserActivity : Activity() {
         browserRoot.addView(nav)
         val offline = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
-            setBackgroundColor(canoeCream)
         }
         offline.addView(Button(this).apply { text = "SAVE OFFLINE"; setOnClickListener { saveOffline() } },
             LinearParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
@@ -122,7 +120,6 @@ class BrowserActivity : Activity() {
         browserRoot.addView(offline)
         val transfer = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
-            setBackgroundColor(canoeCream)
         }
         transfer.addView(Button(this).apply { text = "SEND PAGE"; setOnClickListener { showSendPage() } },
             LinearParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
@@ -151,7 +148,7 @@ class BrowserActivity : Activity() {
             setPadding(4, 2, 4, 6)
         }
         browserRoot.addView(localServicesView)
-        root.addView(Button(this).apply { text = "SHARE SAVED PAGE POINTER"; setOnClickListener { sharePointer() } })
+        browserRoot.addView(Button(this).apply { text = "SHARE SAVED PAGE POINTER"; setOnClickListener { sharePointer() } })
         status = TextView(this).apply { textSize = 11f; text = "Ready • Android System WebView" }
         browserRoot.addView(status)
         web = WebView(this)
