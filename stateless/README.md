@@ -22,3 +22,15 @@ The service worker precaches the resolver, fixture, shell, and runtime. Local LW
 ## Source of truth
 
 lweb-spec-v1.js and lweb-spec-v1.json are vendored from abbotkinney/lweb PR #7 (src/lweb-spec-v1.js and fixtures/lweb-spec-v1.json). Keep these copies synchronized with the LWeb conformance contract; do not create a second resolver implementation here.
+
+## Field console
+
+The shell includes persistent Quiet, Sunlight, and LWeb appearance skins. The service worker caches the field console and the local Scene96 renderer for offline use.
+
+- **Relay probe:** checks the public LWeb relay health endpoint and displays whether an authenticated host is connected. Relay availability is not radio availability.
+- **Local RP13 bus:** connects to the local binary WebSocket at 127.0.0.1:8765.
+- **Link status:** reads queue, peer-discovery, ACK and retry-exhaustion events on a separate JSON WebSocket at 127.0.0.1:8767. The RP13 binary channel remains binary-only.
+- **Image fax:** converts an image to the canonical 80x60 / 600-byte framebuffer and submits HELLO plus 60 FAX_DELTA rows. The host LoRa gateway serializes each peer's queue through stop-and-wait ACKs. The UI distinguishes queue submission from remote ACK; the receiver's complete 60-row reconstruction and resource CID are still required to prove fax completion.
+- **Scene96 video fax preview:** deterministic 96-frame local playback. It is not currently transmitted as an RF video stream.
+
+The browser only connects to loopback services that the local host has already started. It cannot create a radio, modem, BLE adapter, or privileged host capability from a web page.
