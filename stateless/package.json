@@ -3,7 +3,7 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "test:lweb-node": "node --test tests/lweb-node.test.mjs tests/node-runtime.test.mjs tests/browser-host.test.mjs tests/chirp-bridge-udp-adapter.test.mjs tests/rtt-ping-sdr-client.test.mjs tests/socal-gate.test.mjs tests/bell.test.mjs",
+    "test:lweb-node": "node --test tests/lweb-node.test.mjs tests/node-runtime.test.mjs tests/browser-host.test.mjs tests/chirp-bridge-udp-adapter.test.mjs tests/rtt-ping-sdr-client.test.mjs tests/socal-gate.test.mjs tests/bell.test.mjs tests/mobile-map.test.mjs",
     "check:lweb-node": "node --check lweb-canoe.js && node --check node-runtime.js && node --check browser-host.js && node --check chirp-bridge-udp-adapter.js && node --check rtt-ping-sdr-client.js && node --check socal/rp13-gate.js && node --check bell/bell.js"
   }
 }
