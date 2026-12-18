@@ -1,6 +1,6 @@
 {
   "schema": "canoe.patch.v1",
-  "version": "1.2.3",
+  "version": "1.2.4",
   "channel": "stable",
   "minShell": "1.2.0",
   "notes": "Canoe skins, live relay and local-node probes, RP13 image fax handoff, and offline Scene96 animation preview. Fax handoff reports local bridge submission separately from remote receipt.",
