@@ -15,7 +15,7 @@
     },
     {
       "path": "./sw.js",
-      "sha256": "1d8031f199034ccc5cef8ca8edf958e017337dd2eba891212411796a6c015a70"
+      "sha256": "00c9dc2d7e2b19d2231b3077dac9dd1cb8d1d13f9b595780612a958632d78142"
     },
     {
       "path": "./manifest.webmanifest",
