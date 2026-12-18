@@ -59,6 +59,14 @@ async function probeRelay() {
     setStatus("relay-status", text, true);
     $("probe-detail").textContent = JSON.stringify(data);
   } catch (error) {
+    try {
+      const opaque = await fetch(RELAY, {mode:"no-cors", cache:"no-store"});
+      if (opaque.type === "opaque") {
+        setStatus("relay-status", "Relay reachable · status restricted", true);
+        $("probe-detail").textContent = "The endpoint accepted a browser request, but its JSON health details are not readable until the relay CORS deployment is active.";
+        return;
+      }
+    } catch {}
     setStatus("relay-status", "Relay unreachable", false);
     $("probe-detail").textContent = String(error.message || error);
   }
