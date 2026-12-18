@@ -11,7 +11,7 @@
     },
     {
       "path": "./manifest.webmanifest",
-      "sha256": "061d620824bbe7834b349f6310f3c396ba0aca0c2aab499d39aa3f010a32df9d"
+      "sha256": "7ef1b28343c171730f00911b95d8b69873e35c094547d5a326c2a1225c5d743d"
     },
     {
       "path": "./lweb-canoe.js",
@@ -47,7 +47,7 @@
     },
     {
       "path": "./sw.js",
-      "sha256": "4c579c725e22a5f88a26d54469df93669c0aee1b404f71377c1d3f0261054a64"
+      "sha256": "87eba59d55ba71fa18fc9f4ba69e21b8a0b33dfc623e6865b9171d805845bc61"
     },
     {
       "path": "./field-console.js",
@@ -68,6 +68,14 @@
     {
       "path": "./canoe-icon.svg",
       "sha256": "0897a7a1d819802fb40b6a39a24ceb8457c3bcd26c19d6c6365cd5fef9a9ca18"
+    },
+    {
+      "path": "./canoe-192.png",
+      "sha256": "ef8d6dc0a87570ccfa265fe144a3d2869b205451a460efa72c5711a4fd1f4c4a"
+    },
+    {
+      "path": "./canoe-512.png",
+      "sha256": "06e705fb0b4edda17d430f3baf431c08ce8d504adbb328e9b956d2015dbdf2e0"
     }
   ]
 }
