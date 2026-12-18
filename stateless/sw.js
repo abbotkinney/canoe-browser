@@ -1,6 +1,15 @@
-const CACHE='canoe-shell-v1.4.1';
-const ASSETS=['./','./index.html','./runtime.js','./lweb-canoe.js','./lweb-spec-v1.js','./lweb-spec-v1.json','./sha256.js','./node-runtime.js','./browser-host.js','./manifest.webmanifest','./patch-manifest.json','./socal/','./socal/index.html','./socal/rp13-gate.js','./socal/socal.json','./socal/vendor/leaflet.js','./socal/vendor/leaflet.css','./socal/vendor/rp13_state_engine.js','./socal/vendor/rp13_atoms.js','./socal/vendor/vectors.json','./socal/vendor/ca-outline.json','./bell/index.html','./bell/bell.js','./icon-192.png','./icon-512.png'];
+const CACHE='canoe-shell-v1.5.3';
+const ASSETS=['./','./index.html','./runtime.js','./lweb-canoe.js','./lweb-spec-v1.js','./lweb-spec-v1.json','./sha256.js','./node-runtime.js','./browser-host.js','./manifest.webmanifest','./patch-manifest.json','./socal/','./socal/index.html','./socal/rp13-gate.js','./socal/socal.json','./socal/vendor/rp13_state_engine.js','./socal/vendor/topology-core.js','./socal/vendor/rp13_atoms.js','./socal/vendor/vectors.json','./socal/vendor/ca-outline.json','./bell/index.html','./bell/bell.js','./icon-192.png','./icon-512.png'];
 self.addEventListener('install',event=>event.waitUntil(caches.open(CACHE).then(c=>c.addAll(ASSETS)).then(()=>self.skipWaiting())));
 self.addEventListener('activate',event=>event.waitUntil((async()=>{for(const k of await caches.keys())if(k.startsWith('canoe-shell-')&&k!==CACHE)await caches.delete(k);await self.clients.claim()})()));
 self.addEventListener('message',event=>{if(event.data?.type==='SKIP_WAITING')self.skipWaiting()});
-self.addEventListener('fetch',event=>{const u=new URL(event.request.url);if(u.origin!==location.origin||event.request.method!=='GET')return;event.respondWith((async()=>{try{const response=await fetch(event.request);if(response.ok){const c=await caches.open(CACHE);c.put(event.request,response.clone())}return response}catch{const cached=await caches.match(event.request);return cached||caches.match('./index.html')}})())});
+self.addEventListener('fetch',event=>{
+ const u=new URL(event.request.url);
+ if(u.origin!==location.origin||event.request.method!=='GET')return;
+ const refresh=u.searchParams.has('refresh');
+ event.respondWith((async()=>{
+  if(!refresh){const cached=await caches.match(event.request);if(cached)return cached;}
+  try{const response=await fetch(event.request);if(response.ok){const c=await caches.open(CACHE);c.put(refresh?new Request(u.origin+u.pathname):event.request,response.clone())}return response}
+  catch{const cached=await caches.match(event.request);if(cached)return cached;return new Response('Canoe resource is not available offline.',{status:503,headers:{'Content-Type':'text/plain; charset=utf-8'}})}
+ })());
+});

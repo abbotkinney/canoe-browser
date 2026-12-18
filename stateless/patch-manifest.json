@@ -1,13 +1,13 @@
 {
   "schema": "canoe.patch.v1",
-  "version": "1.4.1",
+  "version": "1.4.3",
   "channel": "stable",
   "minShell": "1.2.0",
-  "notes": "Canoe local LWeb node with explicit WebCrypto Ed25519 identity provisioning, persistent IndexedDB epochs and publication replay guards, offline resolution, and opaque transport adapters. Adds Bell (sigils over RP13), the SoCal transmitter map behind an RP13 engine gate, a mobile dock and installable icons.",
+  "notes": "Canoe mobile shell with bottom dock and installable icons; offline-first SoCal topology map, cache-first app shell, touch navigation with anchored pinch zoom, optional snapshot refresh, canonical RP13 evidence decay, and directed APRS path routing.",
   "assets": [
     {
       "path": "./index.html",
-      "sha256": "88a03123cef81356fa181a45004b0b42c15f0489b9b292591d66b91c2ba11d66"
+      "sha256": "b7cda8882f557bafec36d280f63efdd879799fc3ba97d1f80403cb8ab632e220"
     },
     {
       "path": "./runtime.js",
@@ -15,7 +15,7 @@
     },
     {
       "path": "./sw.js",
-      "sha256": "e53e9fa4f74091e08f0b9c2cfb8b2b6d5ae5d7ce7b570b117d44df0cd5227eb5"
+      "sha256": "70a9742603974e523424dd85a59e396cac1efcba4df69dc49a802629eb4e0c5f"
     },
     {
       "path": "./manifest.webmanifest",
@@ -47,11 +47,19 @@
     },
     {
       "path": "./package.json",
-      "sha256": "27c989cd7a9c1b59c28b9f3b3d4ff9f215e641fb77a70741eb516e35da25973b"
+      "sha256": "db4c2728d22cf2188c45c9622c441f99b2426538b2e9ca7b52661fd3b1050f95"
     },
     {
       "path": "./NODE_RUNTIME.md",
       "sha256": "06187fcc1353a00435422e35d6c744b4ff9f438359982ab19a800352a4882cd4"
+    },
+    {
+      "path": "./socal/index.html",
+      "sha256": "2e1fa749a9f87b377fdfc04164acb3fb57e007fc76bf53dbdfed9cda6c142eb6"
+    },
+    {
+      "path": "./socal/vendor/topology-core.js",
+      "sha256": "c44dffab6131ec3572e55d3b5be8f4db31267dae3e1687227835fd8798c4838e"
     }
   ]
 }

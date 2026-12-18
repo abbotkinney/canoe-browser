@@ -1,164 +1,54 @@
 <!doctype html>
-<html lang="en">
-<head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<meta name="theme-color" content="#101b20">
-<title>Canoe · SoCal transmitters</title>
-<link rel="stylesheet" href="./vendor/leaflet.css">
-<script src="./vendor/leaflet.js"></script>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,viewport-fit=cover"><meta name="theme-color" content="#101b20"><link rel="manifest" href="../manifest.webmanifest"><title>Canoe · SoCal topology</title>
 <style>
-/* Canoe skin tokens. A skin overrides these; the map reads nothing else. */
-:root{color-scheme:dark;--bg:#101b20;--panel:#19282e;--line:#30434b;--ink:#edf4f3;--muted:#a9b9b9;--accent:#9bd6bc;--bad:#ff7a7a;
-  --net-meshtastic:#67e8a5;--net-meshcore:#c77dff;--net-aprs:#ffb547;--net-nwr:#5ab8ff}
-*{box-sizing:border-box}html,body{margin:0;height:100%;background:var(--bg);color:var(--ink);font:15px/1.45 system-ui,sans-serif}
-#map{position:absolute;inset:0;background:var(--bg)}
-#card{position:absolute;z-index:1000;left:10px;right:10px;bottom:calc(10px + env(safe-area-inset-bottom));max-width:440px;max-height:62vh;overflow:auto;
-  background:color-mix(in srgb,var(--panel) 94%,transparent);border:1px solid var(--line);border-radius:16px;padding:12px 14px}
-.eyebrow{color:var(--accent);font-size:.72rem;letter-spacing:.13em;text-transform:uppercase}h1{font-size:1.1rem;margin:2px 0}
-.small{color:var(--muted);font-size:.8rem}.pill{display:inline-block;border:1px solid var(--line);border-radius:999px;padding:2px 10px;font-size:.78rem}
-.ok{border-color:var(--accent);color:var(--accent)}.bad{border-color:var(--bad);color:var(--bad)}
-.chips{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0}.chip{border:1px solid var(--line);border-radius:999px;padding:8px 12px;font-size:.78rem;cursor:pointer;user-select:none}
-.chip.off{opacity:.4}.dot{display:inline-block;width:9px;height:9px;border-radius:50%;margin-right:5px}
-button{min-height:44px;touch-action:manipulation;background:var(--accent);color:var(--bg);border:0;border-radius:10px;padding:6px 12px;font:600 .85rem system-ui}button.ghost{background:transparent;color:var(--ink);border:1px solid var(--line)}
-#route{margin-top:6px}#route b{color:var(--ink)}details{margin-top:6px}summary{cursor:pointer;color:var(--muted);font-size:.8rem}
-.leaflet-container{background:var(--bg);font:inherit}.leaflet-popup-content{font:13px/1.35 system-ui}
-#top{position:absolute;z-index:1000;right:10px;top:calc(10px + env(safe-area-inset-top));display:flex;gap:6px}
-#blocked{position:absolute;inset:0;z-index:2000;display:none;align-items:center;justify-content:center;background:var(--bg);padding:24px;text-align:center}
-</style>
-</head>
-<body>
-<div id="map"></div>
-<div id="top"><a class="pill" href="../index.html" style="color:var(--ink);text-decoration:none;background:var(--panel)">← Canoe</a><button class="ghost" id="toggle" style="background:var(--panel)">☰</button></div>
-<div id="card">
-  <div class="eyebrow">Canoe · BlueBox observation layer</div>
-  <h1>SoCal transmitters</h1>
-  <div><span class="pill" id="engine">Verifying RP13 engine…</span> <span class="pill" id="basemap">map: checking</span></div>
-  <div class="small" id="meta" style="margin-top:6px"></div>
-  <div class="chips" id="chips"></div>
-  <div><button id="go">Find a path</button> <button class="ghost" id="clear">Clear</button>
-    <label class="small" style="margin-left:6px"><input type="checkbox" id="showlinks" checked> pathways</label></div>
-  <div id="route" class="small">Tap “Find a path”, then a start node and a destination.</div>
-  <details><summary>Evidence grades</summary><div class="small" id="grades"></div></details>
-  <details><summary>Engine check</summary><div class="small" id="enginedetail"></div></details>
-  <p class="small">Every node here is third-party and receive-only. Seeing a node is not permission to relay through it.</p>
-</div>
-<div id="blocked"></div>
-<noscript><p style="padding:20px">This page needs JavaScript: it runs the RP13 engine check before showing any data.</p></noscript>
-<script>setTimeout(()=>{const e=document.getElementById("engine");if(e&&e.textContent.startsWith("Verifying")){e.textContent="Engine check could not run in this browser";e.className="pill bad"}},8000)</script>
+:root{color-scheme:dark;--bg:#101b20;--panel:#19282e;--line:#30434b;--ink:#edf4f3;--muted:#a9b9b9;--accent:#9bd6bc;--meshtastic:#67e8a5;--meshcore:#c77dff;--aprs:#ffb547;--nwr:#5ab8ff}
+*{box-sizing:border-box}html,body{margin:0;width:100%;height:100%;overflow:hidden;background:var(--bg);color:var(--ink);font:14px/1.4 system-ui,-apple-system,sans-serif}body{display:grid;grid-template-rows:auto minmax(0,1fr) auto;padding-top:env(safe-area-inset-top);padding-bottom:env(safe-area-inset-bottom)}
+header{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:8px 12px;background:var(--panel);border-bottom:1px solid var(--line);min-height:52px}h1{font-size:1rem;margin:0}.sub,.small{font-size:.72rem;color:var(--muted)}a{color:var(--accent);text-decoration:none}
+#mapwrap{position:relative;min-height:0;overflow:hidden;background:#0c171c}#map{display:block;width:100%;height:100%;touch-action:none;user-select:none;-webkit-user-select:none}
+.controls{position:absolute;right:10px;top:10px;display:grid;gap:7px}button{min-height:42px;min-width:42px;padding:8px 12px;border:1px solid var(--line);border-radius:12px;background:#20343b;color:var(--ink);font:600 .88rem system-ui;touch-action:manipulation}button.primary{background:var(--accent);color:#102027;border-color:var(--accent)}button.active{border-color:var(--accent);color:var(--accent)}button:disabled{opacity:.45}
+#sheet{background:var(--panel);border-top:1px solid var(--line);border-radius:16px 16px 0 0;padding:8px 12px calc(9px + env(safe-area-inset-bottom));max-height:42dvh;overflow:auto;z-index:2}#grab{width:38px;height:4px;border-radius:9px;background:#60747b;margin:0 auto 8px}.row{display:flex;gap:7px;align-items:center;flex-wrap:wrap}.pill{border:1px solid var(--line);border-radius:999px;padding:3px 8px;font-size:.72rem;color:var(--muted)}#meta{color:var(--muted);font-size:.76rem;margin:5px 0 8px}#filters{display:flex;gap:6px;overflow-x:auto;padding:2px 0 7px}.chip{white-space:nowrap;min-height:34px;padding:5px 10px;font-size:.75rem;border-radius:999px}#detail,#route{font-size:.8rem;color:var(--muted);margin-top:6px;overflow-wrap:anywhere}#sheet.collapsed{max-height:58px;overflow:hidden}#collapse{min-height:30px;padding:3px 10px;font-size:.75rem}
+@media(min-width:760px){#sheet{max-height:30dvh}}
+</style></head><body>
+<header><div><div class="sub">CANOE · LWEB · RP13</div><h1>Southern California topology</h1></div><a href="../index.html">← Canoe</a></header>
+<div id="mapwrap"><canvas id="map" aria-label="Interactive offline map of Southern California mesh and radio observations"></canvas><div class="controls"><button id="plus" aria-label="Zoom in">＋</button><button id="minus" aria-label="Zoom out">−</button><button id="reset" aria-label="Reset map">⌖</button></div></div>
+<section id="sheet"><div id="grab"></div><div class="row"><strong>Offline regional map</strong><span class="pill" id="status">Loading local snapshot…</span><button id="collapse">Hide</button></div><div id="meta"></div><div id="filters"></div>
+<div class="row"><button class="primary" id="routeBtn">Find path</button><button id="clear">Clear</button><button id="refresh">Refresh data</button><button id="links" class="active">Links on</button></div>
+<div id="route">Tap “Find path”, then choose a start node and a destination.</div><div id="detail">One finger pans. Pinch to zoom. Tap a node to inspect it.</div><div class="small">Third-party observations · receive-only · paths are hypotheses, not permission or proof of a working radio route.</div></section>
+<script>if("serviceWorker" in navigator)navigator.serviceWorker.register("../sw.js").catch(()=>{});</script>
 <script type="module">
 import { verifyEngine } from "./rp13-gate.js";
-const $ = id => document.getElementById(id);
-const css = getComputedStyle(document.documentElement);
-const NET = {
-  meshtastic:{label:"Meshtastic"}, meshcore:{label:"MeshCore"}, aprs:{label:"APRS"}, nwr:{label:"NOAA Weather Radio"} };
-for (const k in NET) NET[k].color = css.getPropertyValue("--net-" + k).trim();
-const GRADE = { authorized:{rank:0,cost:0,dash:null,w:3}, received:{rank:1,cost:0,dash:null,w:2.5},
-  reported:{rank:2,cost:1,dash:null,w:2}, imported:{rank:3,cost:2,dash:"6 4",w:1.5}, inferred:{rank:4,cost:3,dash:"3 5",w:1} };
-const esc = s => String(s ?? "").replace(/[&<>"]/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
-const ago = t => { const d = (Date.now()/1000 - t)/86400; return d < 1 ? "today" : d < 2 ? "yesterday" : `${Math.round(d)} days ago`; };
-const fade = t => Math.max(.25, 1 - ((Date.now()/1000 - t)/86400) / 14);   // decay over the 14-day window
-$("toggle").onclick = () => $("card").hidden = !$("card").hidden;
-
-// 1. Gate: the RP13 engine must prove itself before any data is drawn.
-const gate = await verifyEngine();
-const nv = gate.vectors.filter(x => x.ok).length, na = gate.admission.filter(x => x.ok).length;
-$("enginedetail").innerHTML = [...gate.vectors.map(v => `${v.ok ? "✓" : "✗"} vector ${esc(v.name)}`),
-  ...gate.admission.map(a => `${a.ok ? "✓" : "✗"} ${esc(a.name)}`)].join("<br>") + `<br><br>${esc(gate.note)}`;
-if (!gate.pass) {
-  const b = $("blocked"); b.style.display = "flex";
-  b.innerHTML = `<div><h1>RP13 engine check failed</h1><p class="small">${nv}/${gate.vectors.length} golden vectors and ${na}/${gate.admission.length} admission checks passed.</p><p class="small">Canoe will not show network data from an engine it can't verify.</p></div>`;
-  throw new Error("RP13 engine gate failed");
-}
-$("engine").textContent = `RP13 engine verified · ${nv}/${gate.vectors.length} vectors · ${na}/${gate.admission.length} admission`;
-$("engine").className = "pill ok";
-
-// 2. Data: newest observation set wins (fresh file if reachable, else the cached copy).
-const DATA = await (await fetch("./socal.json", {cache: "no-cache"})).json();
-const byId = {}, adj = {};
-DATA.nodes.forEach(n => { byId[n.id] = n; adj[n.id] = []; });
-DATA.links.forEach(l => { adj[l.a].push([l.b, l]); adj[l.b].push([l.a, l]); });
-
-// 3. Map: online tiles when reachable; a bundled California outline when offline.
-const map = L.map("map", {zoomControl:false, preferCanvas:true}).fitBounds([[DATA.bbox[0], DATA.bbox[2]], [DATA.bbox[1], DATA.bbox[3]]]);
-L.geoJSON(await (await fetch("./vendor/ca-outline.json")).json(),
-  {style:{color:css.getPropertyValue("--line").trim(), weight:1.5, fill:true, fillColor:css.getPropertyValue("--panel").trim(), fillOpacity:.6}, interactive:false}).addTo(map);
-let tilesOk = false;
-if (navigator.onLine) {
-  const tiles = L.tileLayer("https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png", {maxZoom:18, subdomains:"abcd",
-    attribution:'&copy; OpenStreetMap &copy; CARTO'});
-  tiles.on("tileload", () => { if (!tilesOk) { tilesOk = true; $("basemap").textContent = "map: online tiles"; } });
-  tiles.on("tileerror", () => { if (!tilesOk) $("basemap").textContent = "map: offline outline"; });
-  tiles.addTo(map);
-}
-$("basemap").textContent = navigator.onLine ? "map: loading tiles" : "map: offline outline";
-
-const layers = {}, linkLayers = {};
-for (const k in NET) { layers[k] = L.layerGroup().addTo(map); linkLayers[k] = L.layerGroup().addTo(map); }
-for (const l of DATA.links) {
-  const a = byId[l.a], b = byId[l.b], g = GRADE[l.evidence] || GRADE.inferred;
-  L.polyline([[a.lat, a.lon], [b.lat, b.lon]], {color: NET[a.net].color, weight: g.w, dashArray: g.dash,
-    opacity: (g.rank <= 2 ? .85 : .3) * fade(l.seen ?? a.seen), interactive:false}).addTo(linkLayers[a.net]);
-}
-for (const n of DATA.nodes) {
-  const c = NET[n.net].color, o = fade(n.seen);
-  const m = n.net === "nwr"
-    ? L.circleMarker([n.lat, n.lon], {radius:9, color:c, weight:2, fillColor:c, fillOpacity:.25})
-    : L.circleMarker([n.lat, n.lon], {radius:n.infra ? 6 : 3.5, color:n.infra ? "#fff" : c, weight:n.infra ? 1.5 : 0,
-        opacity:o, fillColor:c, fillOpacity:.9 * o});
-  if (n.net === "nwr") L.circle([n.lat, n.lon], {radius:65000, color:c, weight:1, opacity:.25, fill:false, interactive:false}).addTo(layers.nwr);
-  m.bindPopup(() => `<b>${esc(n.name)}</b><br>${esc(NET[n.net].label)} · ${esc(n.kind)}<br>${esc(n.radio)}${n.radio_assumed ? " (default preset, assumed)" : ""}<br>` +
-    (n.detail ? esc(n.detail) + "<br>" : "") + `${n.net === "nwr" ? "Broadcast transmitter" : "Last heard " + ago(n.seen)} · ${adj[n.id].length} pathways<br>` +
-    `<span style="opacity:.7">evidence: ${esc(n.evidence)} · third-party · receive-only</span>`);
-  m.on("click", () => pick(n));
-  m.addTo(layers[n.net]);
-}
-const counts = {}; DATA.nodes.forEach(n => counts[n.net] = (counts[n.net] || 0) + 1);
-const on = {}; for (const k in NET) on[k] = true;
-for (const k in NET) {
-  if (!counts[k]) continue;
-  const ch = document.createElement("span"); ch.className = "chip";
-  ch.innerHTML = `<i class="dot" style="background:${NET[k].color}"></i>${NET[k].label} ${counts[k]}`;
-  ch.onclick = () => { on[k] = !on[k]; ch.classList.toggle("off", !on[k]);
-    if (on[k]) { layers[k].addTo(map); if ($("showlinks").checked) linkLayers[k].addTo(map); } else { map.removeLayer(layers[k]); map.removeLayer(linkLayers[k]); } };
-  $("chips").append(ch);
-}
-$("showlinks").onchange = () => { for (const k in NET) { if ($("showlinks").checked && on[k]) linkLayers[k].addTo(map); else map.removeLayer(linkLayers[k]); } };
-const gc = {}; DATA.links.forEach(l => gc[l.evidence] = (gc[l.evidence] || 0) + 1);
-$("grades").innerHTML = DATA.evidence_grades.map(g => `<b>${g}</b> ${gc[g] || 0} pathways · ` + ({
-  authorized:"a gateway granted it (never set for third-party nodes)", received:"heard by our own node",
-  reported:"a station says it heard it", imported:"from a public map", inferred:"same network, same settings, in plausible range"}[g])).join("<br>") +
-  "<br>A grade only rises with new evidence, never because a line is drawn. Old observations fade over 14 days.";
-$("meta").textContent = `${DATA.nodes.length} transmitters · ${DATA.links.length} pathways · crawled ${new Date(DATA.built).toLocaleString([], {dateStyle:"medium", timeStyle:"short"})}`;
-
-// 4. The topology is the router: least-cost path, preferring stronger evidence.
-let mode = 0, start = null; const pathLayer = L.layerGroup().addTo(map);
-$("go").onclick = () => { mode = 1; start = null; pathLayer.clearLayers(); $("route").innerHTML = "Tap a <b>start</b> node."; $("card").hidden = true; };
-$("clear").onclick = () => { mode = 0; pathLayer.clearLayers(); $("route").textContent = "Tap “Find a path”, then a start node and a destination."; };
-function route(a, b) {
-  const dist = {[a]:0}, prev = {}, done = new Set(), q = [[0, a]];
-  while (q.length) { q.sort((x, y) => x[0] - y[0]); const [d, u] = q.shift(); if (done.has(u)) continue; done.add(u); if (u === b) break;
-    for (const [v, l] of adj[u]) { const w = l.km + 5 + (GRADE[l.evidence] || GRADE.inferred).cost;
-      if (d + w < (dist[v] ?? Infinity)) { dist[v] = d + w; prev[v] = [u, l]; q.push([d + w, v]); } } }
-  if (!(b in dist)) return null;
-  const hops = []; let u = b; while (u !== a) { const [p, l] = prev[u]; hops.unshift([p, u, l]); u = p; } return hops;
-}
-function pick(n) {
-  if (!mode) return;
-  if (mode === 1) { start = n; mode = 2; $("route").innerHTML = `Start: <b>${esc(n.name)}</b>. Now tap a <b>destination</b>.`;
-    pathLayer.clearLayers(); L.circleMarker([n.lat, n.lon], {radius:12, color:"#fff", weight:2, fill:false}).addTo(pathLayer); return; }
-  mode = 0; $("card").hidden = false; map.closePopup();
-  if (n.net !== start.net) { $("route").innerHTML = `No path: <b>${esc(NET[start.net].label)}</b> and <b>${esc(NET[n.net].label)}</b> don't share a radio. That gap is where an LWeb gateway would go.`; return; }
-  const hops = route(start.id, n.id);
-  if (!hops) { $("route").innerHTML = `No path from <b>${esc(start.name)}</b> to <b>${esc(n.name)}</b> with the pathways seen so far. An island: a good spot for a repeater.`; return; }
-  const pts = [[start.lat, start.lon], ...hops.map(h => [byId[h[1]].lat, byId[h[1]].lon])];
-  L.polyline(pts, {color:"#fff", weight:4, opacity:.9}).addTo(pathLayer);
-  hops.forEach(h => L.circleMarker([byId[h[1]].lat, byId[h[1]].lon], {radius:7, color:"#fff", weight:2, fillColor:css.getPropertyValue("--accent").trim(), fillOpacity:1}).addTo(pathLayer));
-  const total = hops.reduce((s, h) => s + h[2].km, 0), g = {}; hops.forEach(h => g[h[2].evidence] = (g[h[2].evidence] || 0) + 1);
-  $("route").innerHTML = `<b>${hops.length} hops</b>, ${total.toFixed(0)} km: ` + [start, ...hops.map(h => byId[h[1]])].map(x => esc(x.name)).join(" → ") +
-    `<br>Evidence: ${Object.entries(g).map(([k, v]) => `${v} ${k}`).join(", ")}. A map path is a hypothesis, not a working route.`;
-  map.fitBounds(L.latLngBounds(pts).pad(.3));
-}
-</script>
-</body>
-</html>
+import { buildTopology, findPath } from "./vendor/topology-core.js";
+const $=id=>document.getElementById(id),css=getComputedStyle(document.documentElement);
+const colors={meshtastic:css.getPropertyValue("--meshtastic").trim(),meshcore:css.getPropertyValue("--meshcore").trim(),aprs:css.getPropertyValue("--aprs").trim(),nwr:css.getPropertyValue("--nwr").trim()};
+const gradeStyle={A:{width:3,dash:[]},B:{width:2.5,dash:[]},C:{width:2,dash:[]},D:{width:1.5,dash:[6,4]},E:{width:1,dash:[3,5]}};
+const canvas=$("map"),ctx=canvas.getContext("2d",{alpha:false});let data,outline,topology,nodes=new Map(),adj=new Map(),visible={meshtastic:true,meshcore:true,aprs:true,nwr:true},showLinks=true,selected=null,routeStart=null,routeMode=false,path=[],scale=1,panX=0,panY=0,base,dpr=1,pointers=new Map(),drag=null,pinch=null;
+const esc=s=>String(s??"").replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+const age=t=>{const d=Math.max(0,(Date.now()/1000-t)/86400);return d<1?"today":d<2?"yesterday":Math.round(d)+" days ago"};
+function fit(){const [south,north,west,east]=data.bbox,w=canvas.width,h=canvas.height,u=Math.min(w/(east-west),h/(north-south));return{u,ox:(w-(east-west)*u)/2,oy:(h-(north-south)*u)/2,west,east,south,north}}
+function pt(lat,lon){return[base.ox+(lon-base.west)*base.u,base.oy+(base.north-lat)*base.u]}
+function scr(p){return[(p[0]-canvas.width/2)*scale+canvas.width/2+panX,(p[1]-canvas.height/2)*scale+canvas.height/2+panY]}
+function size(){const r=canvas.getBoundingClientRect();dpr=Math.min(devicePixelRatio||1,2);canvas.width=Math.max(1,Math.round(r.width*dpr));canvas.height=Math.max(1,Math.round(r.height*dpr));if(data){base=fit();draw()}}
+function ring(coords){if(!coords?.length)return;ctx.beginPath();coords.forEach((v,i)=>{const p=scr(pt(v[1],v[0]));i?ctx.lineTo(...p):ctx.moveTo(...p)});ctx.closePath();ctx.fill();ctx.stroke()}
+function draw(){if(!data||!base)return;ctx.setTransform(1,0,0,1,0,0);ctx.fillStyle="#0c171c";ctx.fillRect(0,0,canvas.width,canvas.height);
+if(outline){ctx.fillStyle="#17272d";ctx.strokeStyle="#53666d";ctx.lineWidth=1.2*dpr;for(const f of (outline.type==="Feature"?[outline]:(outline.features||[]))){const g=f.geometry;if(!g)continue;const ps=g.type==="Polygon"?[g.coordinates]:g.type==="MultiPolygon"?g.coordinates:[];for(const poly of ps)for(const r of poly)ring(r)}}
+if(showLinks)for(const l of topology.links){const a=nodes.get(l.a),b=nodes.get(l.b);if(!a||!b||!visible[a.net]||!visible[b.net])continue;const g=gradeStyle[l.state.grade]||gradeStyle.E,p=scr(pt(a.lat,a.lon)),q=scr(pt(b.lat,b.lon));ctx.beginPath();ctx.moveTo(...p);ctx.lineTo(...q);ctx.strokeStyle=colors[a.net]||"#9ab";ctx.globalAlpha=l.state.opacity;ctx.lineWidth=Math.max(.7,g.width*dpr*scale*.65);ctx.setLineDash(g.dash.map(x=>x*dpr));ctx.stroke();if(l.directed){const angle=Math.atan2(q[1]-p[1],q[0]-p[0]),len=5*dpr;ctx.beginPath();ctx.moveTo(...q);ctx.lineTo(q[0]-len*Math.cos(angle-.55),q[1]-len*Math.sin(angle-.55));ctx.lineTo(q[0]-len*Math.cos(angle+.55),q[1]-len*Math.sin(angle+.55));ctx.closePath();ctx.fillStyle=ctx.strokeStyle;ctx.fill()}}ctx.setLineDash([]);ctx.globalAlpha=1;
+if(path.length>1){ctx.beginPath();path.forEach((id,i)=>{const n=nodes.get(id),p=scr(pt(n.lat,n.lon));i?ctx.lineTo(...p):ctx.moveTo(...p)});ctx.strokeStyle="#fff";ctx.lineWidth=4*dpr;ctx.stroke()}
+for(const n of data.nodes){if(!visible[n.net])continue;const p=scr(pt(n.lat,n.lon)),fade=Math.max(.25,1-Math.max(0,(Date.now()/1000-n.seen)/86400)/14);ctx.beginPath();ctx.arc(...p,(n.infra?5.5:3.2)*dpr*Math.min(1.5,scale),0,Math.PI*2);ctx.fillStyle=colors[n.net]||"#fff";ctx.globalAlpha=fade;ctx.fill();ctx.strokeStyle=selected?.id===n.id?"#fff":"#d8e2e5";ctx.lineWidth=(selected?.id===n.id?3:1)*dpr;ctx.stroke()}ctx.globalAlpha=1}
+function hit(x,y){let best=null,dist=19*dpr;for(const n of data.nodes){if(!visible[n.net])continue;const p=scr(pt(n.lat,n.lon)),d=Math.hypot(p[0]-x*dpr,p[1]-y*dpr);if(d<dist){best=n;dist=d}}return best}
+function route(a,b){const result=findPath(topology,a,b);return result?.nodes||null}
+function choose(n){selected=n;if(routeMode&&!routeStart){routeStart=n;$("route").textContent="Start: "+n.name+". Tap a destination.";draw()}else if(routeMode){path=route(routeStart.id,n.id)||[];routeMode=false;$("route").textContent=path.length?"Path: "+path.map(id=>nodes.get(id)?.name||id).join(" → "):"No path in the observed topology.";routeStart=null;draw()}$("detail").innerHTML="<b>"+esc(n.name)+"</b> · "+esc(n.net)+" · "+esc(n.kind)+"<br>"+esc(n.radio)+(n.radio_assumed?" (assumed preset)":"")+" · last heard "+age(n.seen)+"<br>Evidence: "+esc(n.evidence)+" · "+(adj.get(n.id)?.length||0)+" observed links";draw()}
+function build(d){data=d;const routed={...d,links:d.links.map(l=>({...l,directed:l.directed===true||(l.kind==="observed"&&String(l.a).startsWith("ap:")&&String(l.b).startsWith("ap:"))}))};topology=buildTopology(routed,Date.now());nodes=new Map(topology.nodes.map(n=>[n.id,n]));adj=new Map(d.nodes.map(n=>[n.id,[]]));for(const l of d.links){adj.get(l.a)?.push([l.b,l]);adj.get(l.b)?.push([l.a,l])}base=fit();$("meta").textContent=d.nodes.length.toLocaleString()+" nodes · "+d.links.length.toLocaleString()+" links · snapshot "+new Date(d.built).toLocaleString();$("filters").replaceChildren();for(const[k,label]of [["meshtastic","Meshtastic"],["meshcore","MeshCore"],["aprs","APRS"],["nwr","NOAA NWR"]]){const count=d.nodes.filter(n=>n.net===k).length;if(!count)continue;const b=document.createElement("button");b.className="chip active";b.textContent=label+" "+count;b.onclick=()=>{visible[k]=!visible[k];b.classList.toggle("active",visible[k]);draw()};$("filters").append(b)}draw()}
+function zoom(f,x,y){const old=scale;scale=Math.max(1,Math.min(12,scale*f));const k=scale/old;panX=(panX+x*dpr-canvas.width/2)*k-(x*dpr-canvas.width/2);panY=(panY+y*dpr-canvas.height/2)*k-(y*dpr-canvas.height/2);draw()}
+$("plus").onclick=()=>zoom(1.35,canvas.clientWidth/2,canvas.clientHeight/2);$("minus").onclick=()=>zoom(1/1.35,canvas.clientWidth/2,canvas.clientHeight/2);$("reset").onclick=()=>{scale=1;panX=panY=0;draw()};
+canvas.addEventListener("pointerdown",e=>{canvas.setPointerCapture(e.pointerId);pointers.set(e.pointerId,[e.clientX,e.clientY]);if(pointers.size===1)drag={x:e.clientX,y:e.clientY,px:panX,py:panY,moved:false};if(pointers.size===2){if(drag)drag.moved=true;const p=[...pointers.values()];pinch={d:Math.hypot(p[0][0]-p[1][0],p[0][1]-p[1][1]),s:scale,x:(p[0][0]+p[1][0])/2,y:(p[0][1]+p[1][1])/2,px:panX,py:panY}}});
+canvas.addEventListener("pointermove",e=>{if(!pointers.has(e.pointerId))return;pointers.set(e.pointerId,[e.clientX,e.clientY]);if(pointers.size===2&&pinch){const p=[...pointers.values()],d=Math.hypot(p[0][0]-p[1][0],p[0][1]-p[1][1]),mx=(p[0][0]+p[1][0])/2,my=(p[0][1]+p[1][1])/2;scale=Math.max(1,Math.min(12,pinch.s*d/Math.max(1,pinch.d)));panX=mx*dpr-canvas.width/2-((pinch.x*dpr-canvas.width/2-pinch.px)/pinch.s)*scale;panY=my*dpr-canvas.height/2-((pinch.y*dpr-canvas.height/2-pinch.py)/pinch.s)*scale;draw()}else if(drag){const dx=e.clientX-drag.x,dy=e.clientY-drag.y;if(Math.hypot(dx,dy)>5)drag.moved=true;panX=drag.px+dx*dpr;panY=drag.py+dy*dpr;draw()}});
+function up(e){const moved=drag?.moved;pointers.delete(e.pointerId);if(pointers.size===1){const [x,y]=[...pointers.values()][0];pinch=null;drag={x,y,px:panX,py:panY,moved:true};return}if(pointers.size===0){pinch=null;if(!moved){const r=canvas.getBoundingClientRect(),n=hit(e.clientX-r.left,e.clientY-r.top);if(n)choose(n)}drag=null}}
+canvas.addEventListener("pointerup",up);canvas.addEventListener("pointercancel",up);
+$("routeBtn").onclick=()=>{routeMode=true;routeStart=null;path=[];$("route").textContent="Tap a start node.";draw()};
+$("clear").onclick=()=>{routeMode=false;routeStart=null;path=[];selected=null;$("route").textContent="No route selected.";$("detail").textContent="One finger pans. Pinch to zoom. Tap a node to inspect it.";draw()};
+$("links").onclick=()=>{showLinks=!showLinks;$("links").textContent=showLinks?"Links on":"Links off";$("links").classList.toggle("active",showLinks);draw()};
+$("collapse").onclick=()=>{$("sheet").classList.toggle("collapsed");$("collapse").textContent=$("sheet").classList.contains("collapsed")?"Show":"Hide"};
+$("refresh").onclick=async()=>{const b=$("refresh");b.disabled=true;try{const r=await fetch("./socal.json?refresh="+Date.now(),{cache:"no-store"});if(!r.ok)throw Error("HTTP "+r.status);build(await r.json());$("status").textContent="Snapshot refreshed"}catch(e){$("status").textContent="Using offline snapshot";$("detail").textContent="Refresh unavailable: "+e.message+". Local map remains available."}finally{b.disabled=false}};
+addEventListener("resize",size);
+try{const [d,o]=await Promise.all([fetch("./socal.json").then(r=>{if(!r.ok)throw Error("Snapshot HTTP "+r.status);return r.json()}),fetch("./vendor/ca-outline.json").then(r=>r.ok?r.json():null)]);outline=o;build(d);size();$("status").textContent="Offline map ready";$("status").style.color="var(--accent)";try{const g=await verifyEngine();$("status").textContent=g.pass?"Map ready · RP13 checks passed":"Map ready · RP13 check warning"}catch{$("status").textContent="Map ready · protocol check unavailable"}}catch(e){$("status").textContent="Map data unavailable";$("detail").textContent=e.message}
+</script></body></html>
