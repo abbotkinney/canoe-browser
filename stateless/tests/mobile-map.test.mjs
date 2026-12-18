@@ -1,6 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import fs from "node:fs";
+import { buildTopology, findPath } from "../socal/vendor/topology-core.js";
 
 const read = path => fs.readFileSync(new URL(path, import.meta.url), "utf8");
 const page = read("../socal/index.html");
@@ -38,4 +39,16 @@ test("service worker caches the map, data, protocol vectors and outline before n
   assert.match(worker, /canoe-shell-v1\.5\.1/);
   assert.match(worker, /if\(!refresh\)\{const cached=await caches\.match/);
   assert.match(worker, /searchParams\.has\('refresh'\)/);
+});
+
+test("canonical topology preserves directed APRS observations and undirected inferred links", () => {
+  const now = Date.now();
+  const nodes = [{id:"ap:station"},{id:"ap:igate"},{id:"mt:a"},{id:"mt:b"}];
+  const graph = buildTopology({nodes,links:[
+    {a:"ap:station",b:"ap:igate",kind:"observed",evidence:"reported",seen:Math.floor(now/1000),directed:true},
+    {a:"mt:a",b:"mt:b",kind:"inferred",evidence:"inferred",radio_assumed:false,seen:Math.floor(now/1000)}
+  ]},now);
+  assert.deepEqual(findPath(graph,"ap:station","ap:igate")?.nodes,["ap:station","ap:igate"]);
+  assert.equal(findPath(graph,"ap:igate","ap:station"),null);
+  assert.deepEqual(findPath(graph,"mt:b","mt:a")?.nodes,["mt:b","mt:a"]);
 });
