@@ -62,7 +62,7 @@ class BrowserActivity : Activity() {
             Color.rgb(151, 164, 132), Color.rgb(54, 63, 49), Color.rgb(105, 113, 94),
             "#E8EBDD", "#3D4738", "#F1F2E8", "#D0D5C3", "#74866A")
     )
-    private var activeSkin = 2
+    private var activeSkin = 0 // Sunlight (boat yellow) by default
     private lateinit var browserRoot: LinearLayout
     private var internalPage = "home"
     private lateinit var address: EditText
@@ -91,7 +91,7 @@ class BrowserActivity : Activity() {
         super.onCreate(savedInstanceState)
         offlineDir = File(filesDir, "offline-pages").apply { mkdirs() }
         activeSkin = getSharedPreferences("canoe-browser", MODE_PRIVATE)
-            .getInt("skin-index", 2).coerceIn(0, skins.lastIndex)
+            .getInt("skin-index-v2", 0).coerceIn(0, skins.lastIndex)
         browserRoot = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             setPadding(12, 10, 12, 8)
@@ -322,7 +322,7 @@ class BrowserActivity : Activity() {
             .setSingleChoiceItems(labels, activeSkin) { dialog, which ->
                 activeSkin = which
                 getSharedPreferences("canoe-browser", MODE_PRIVATE).edit()
-                    .putInt("skin-index", which).apply()
+                    .putInt("skin-index-v2", which).apply()
                 applySkin()
                 when (internalPage) {
                     "home" -> showVeniceHome()
