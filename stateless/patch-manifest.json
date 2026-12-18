@@ -19,7 +19,7 @@
     },
     {
       "path": "./manifest.webmanifest",
-      "sha256": "3c84c84c4d88d362c8c921256206befbb7d313d8470d7f748aef3c1a6598655"
+      "sha256": "3c84c84b99cc3f29c4a6723960b918e30b28e17f06aca7fce11fc45e550d935a"
     },
     {
       "path": "./lweb-canoe.js",
