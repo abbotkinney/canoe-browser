@@ -1,0 +1,206 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#0f1420">
+<title>Canoe · L-Web Spaces</title>
+<style>
+:root{color-scheme:dark;--bg:#0f1420;--panel:#171f2e;--line:#2c3a52;--ink:#eef2fa;--muted:#a3b0c6;--accent:#8fd3ff;--good:#7ee0a8;--warn:#ffc56b;--bad:#ff8f8f}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.45 system-ui,sans-serif}
+main{max-width:680px;margin:auto;padding:calc(12px + env(safe-area-inset-top)) 14px 48px}
+a{color:var(--accent)}.small{color:var(--muted);font-size:.84rem}.eyebrow{color:var(--accent);font-size:.72rem;letter-spacing:.13em;text-transform:uppercase}
+h1{font-size:1.5rem;margin:2px 0 6px}
+.panel{background:var(--panel);border:1px solid var(--line);border-radius:18px;padding:14px;margin:12px 0}
+button,input,textarea{border-radius:12px;font:600 1rem system-ui;touch-action:manipulation}
+button{min-height:48px;background:var(--accent);color:var(--bg);border:0;padding:10px 16px}button.ghost{background:transparent;color:var(--ink);border:1px solid var(--line)}
+button:disabled{opacity:.5}
+input,textarea{width:100%;background:var(--bg);color:var(--ink);border:1px solid var(--line);padding:12px;font-size:16px;font-weight:400}
+textarea{min-height:120px;resize:vertical;font-family:system-ui}
+.row{display:flex;gap:8px;align-items:center;flex-wrap:wrap}.grow{flex:1;min-width:0}
+.bar{display:flex;gap:6px}.bar input{font:600 1.05rem ui-monospace,monospace;letter-spacing:.04em}
+.pill{display:inline-block;border:1px solid var(--line);border-radius:999px;padding:3px 10px;font-size:.78rem;color:var(--muted)}.pill.on{color:var(--good);border-color:var(--good)}
+.meter{height:8px;border-radius:4px;background:var(--bg);border:1px solid var(--line);overflow:hidden;width:90px}.meter i{display:block;height:100%;width:0;background:var(--accent)}
+#view{min-height:80px}#view h2{margin:0 0 6px;font-size:1.35rem}#view h3{margin:10px 0 4px}#view p{margin:4px 0}#view li{margin-left:18px}
+.addr{font:600 .9rem ui-monospace,monospace;color:var(--accent)}
+.lib{display:flex;justify-content:space-between;align-items:center;gap:8px;border-top:1px solid var(--line);padding:10px 0}
+.lib:first-child{border-top:0}.lib b{display:block}
+.status{margin-top:8px;font-size:.9rem;color:var(--muted)}.status.ok{color:var(--good)}.status.bad{color:var(--warn)}
+</style>
+</head>
+<body>
+<main>
+  <a class="small" href="../index.html">← Canoe</a>
+  <div class="eyebrow" style="margin-top:8px">Canoe · L-Web</div>
+  <h1>Spaces</h1>
+  <div class="small">Small pages on the L-Web. Each has an address made from its own contents, like lweb:MF1RX5. Open one and any Canoe nearby that has it answers, by sound or through a hub, with no internet needed. A copy only shows if it matches its address, and once you open a space you carry it too.</div>
+
+  <div class="panel">
+    <div class="bar"><input id="addr" class="grow" placeholder="lweb:XXXXXX" autocapitalize="characters" autocomplete="off" spellcheck="false"><button id="go">Open</button></div>
+    <div class="status" id="status"></div>
+  </div>
+
+  <div class="panel" id="viewPanel" hidden>
+    <div id="view"></div>
+    <div class="row" style="margin-top:10px"><span class="addr" id="viewAddr"></span><span class="grow"></span><button class="ghost" id="share">Share</button></div>
+  </div>
+
+  <div class="panel">
+    <div class="row"><b class="grow">Air</b><span class="pill" id="pSound">sound off</span><span class="pill" id="pHub">hub off</span></div>
+    <div class="row" style="margin-top:8px"><button id="sound">Turn on sound</button><div class="meter"><i id="lvl"></i></div><span class="small" id="me"></span></div>
+    <a id="chrome" hidden style="display:block;margin-top:8px"><button class="ghost" style="width:100%">Mic blocked here. Open in Chrome</button></a>
+    <details style="margin-top:8px"><summary class="small">Ghost hub</summary>
+      <div class="row" style="margin-top:6px"><input id="hubUrl" class="grow" value="ws://localhost:8765"><input id="hubTok" class="grow" type="password" placeholder="transmit token"></div>
+      <div class="row" style="margin-top:6px"><button class="ghost" id="hubGo">Connect</button><span class="small" id="hubState"></span></div>
+    </details>
+    <div class="small" style="margin-top:8px">Keep Canoe open with sound on, and phones nearby can open your spaces. Hold the phones a hand apart with the volume up.</div>
+  </div>
+
+  <div class="panel">
+    <b>Make a space</b>
+    <input id="title" style="margin-top:8px" maxlength="60" placeholder="Title">
+    <textarea id="body" style="margin-top:8px" placeholder="# Heading&#10;A line of text.&#10;- a list item&#10;Link another space: lweb:XXXXXX"></textarea>
+    <div class="row" style="margin-top:8px"><button id="make">Create</button><span class="small" id="size"></span></div>
+  </div>
+
+  <div class="panel"><b>Your spaces</b><div id="lib" style="margin-top:6px"></div></div>
+</main>
+<script type="module">
+import { Responder, Asker } from "../bell/bell.js";
+import { encodeSpace, decodeSpace, parseAddress, blocks, Library, soundSeconds, SOUND_BUDGET } from "./space.js";
+import { Air, SoundAdapter, HubAdapter } from "./air.js";
+const $ = id => document.getElementById(id);
+const lib = new Library();
+let me = +localStorage.getItem("chirp.node"); if (!(me >= 1 && me <= 65534)) { me = 1 + Math.floor(Math.random() * 65000); localStorage.setItem("chirp.node", me); }
+$("me").textContent = "node " + me;
+const responder = new Responder(me), asker = new Asker(me), air = new Air(), sound = air.add(new SoundAdapter());
+let hub = null, current = null;
+const now = () => performance.now();
+
+async function carryAll() { for (const { sigil } of lib.list()) { const b = lib.get(sigil); if (b) await responder.offer(b); } }
+await carryAll();
+
+air.onframe = (f, via) => {
+  asker.hear(f, now());
+  const reply = responder.hear(f, now());
+  if (reply.length) { status(`Someone asked for a space. Answering by ${via}…`); air.send(reply); }
+  lastHeard = now();
+};
+let lastHeard = 0;
+
+function status(t, cls = "") { const s = $("status"); s.textContent = t; s.className = "status " + cls; }
+
+function render(sg, bytes) {
+  const { title, body } = decodeSpace(bytes), v = $("view"); v.replaceChildren();
+  const h = document.createElement("h2"); h.textContent = title; v.append(h);
+  let list = null;
+  for (const b of blocks(body)) {
+    if (b.kind === "gap") { list = null; continue; }
+    const el = document.createElement(b.kind === "h" ? "h3" : b.kind === "li" ? "li" : "p");
+    for (const p of b.parts) {
+      if (p.text !== undefined) el.append(document.createTextNode(p.text));
+      else { const a = document.createElement("a"); a.href = "#lweb:" + p.link; a.textContent = "lweb:" + p.link; el.append(a); }
+    }
+    if (b.kind === "li") { if (!list) { list = document.createElement("ul"); list.style.padding = "0"; v.append(list); } list.append(el); }
+    else { list = null; v.append(el); }
+  }
+  $("viewAddr").textContent = "lweb:" + sg; $("viewPanel").hidden = false; current = sg;
+}
+
+async function open(input) {
+  const sg = parseAddress(input);
+  if (!sg) { status("That isn't an L-Web address. It's lweb: plus 6 characters (0-9, A-Z, no I, L, O or U).", "bad"); return; }
+  $("addr").value = "lweb:" + sg;
+  if (location.hash !== "#lweb:" + sg) history.replaceState(null, "", "#lweb:" + sg);
+  const have = lib.get(sg);
+  if (have) { render(sg, have); status("Opened from your copy. It matches its address.", "ok"); return; }
+  if (!air.up.length) { status("You don't have this one yet. Turn on sound (or connect a hub) to ask the phones nearby.", "bad"); $("viewPanel").hidden = true; return; }
+  status(`Asking nearby by ${air.up.join(" + ")}…`);
+  const ring = asker.ring(sg, now(), 5000);
+  air.send([ring]);
+  const t0 = now(); let found = null, last = null;
+  while (!found) {
+    await new Promise(r => setTimeout(r, 300));
+    for (const r of asker.rings.values()) if (r.sigil === sg && now() - lastHeard < 1500) r.deadline = Math.max(r.deadline, now() + 1500);   // still arriving
+    const done = await asker.settle(now());
+    const mine = done.find(d => d.sigil === sg);
+    if (mine) { last = mine; if (mine.content) found = mine.content; break; }
+    if (now() - t0 > 120000) break;
+  }
+  if (found) {
+    await lib.put(found); await responder.offer(found); listLib();
+    render(sg, found); status("Got it, and it matches its address. You carry it now too.", "ok");
+  } else {
+    const silent = last ? [...last.outcomes.values()].filter(v => v === "SILENT").length : 0;
+    const bad = last ? [...last.outcomes.values()].filter(v => v === "BAD").length : 0;
+    status(bad ? "A copy came back that didn't match its address, so it was refused." : `No one nearby answered with it${silent ? ` (${silent} stayed silent)` : ""}. Keep the other phone's Canoe open with sound on, and try again.`, "bad");
+  }
+}
+
+function listLib() {
+  const box = $("lib"); box.replaceChildren();
+  const items = lib.list();
+  if (!items.length) { box.innerHTML = '<div class="small">None yet. Make one, or open an address.</div>'; return; }
+  for (const it of items) {
+    const b = lib.get(it.sigil); let t = "?"; try { t = decodeSpace(b).title; } catch {}
+    const row = document.createElement("div"); row.className = "lib";
+    const left = document.createElement("div"); left.className = "grow";
+    const name = document.createElement("b"); name.textContent = t;
+    const meta = document.createElement("span"); meta.className = "small"; meta.textContent = `lweb:${it.sigil} · ${it.mine ? "yours" : "carried"} · ${b.length} B`;
+    left.append(name, meta);
+    const o = document.createElement("button"); o.className = "ghost"; o.textContent = "Open"; o.onclick = () => open(it.sigil);
+    row.append(left, o); box.append(row);
+  }
+}
+
+function sizeHint() {
+  try { const n = encodeSpace($("title").value || "x", $("body").value).length;
+    $("size").textContent = `${n} bytes · about ${soundSeconds(n)} s by sound` + (n > SOUND_BUDGET ? " · long for sound; fine over a hub" : "");
+  } catch (e) { $("size").textContent = e.message; }
+}
+$("title").oninput = $("body").oninput = sizeHint;
+$("make").onclick = async () => {
+  let bytes; try { bytes = encodeSpace($("title").value, $("body").value); } catch (e) { $("size").textContent = e.message; return; }
+  const sg = await lib.put(bytes, true); await responder.offer(bytes); listLib();
+  $("title").value = $("body").value = ""; sizeHint();
+  render(sg, bytes); history.replaceState(null, "", "#lweb:" + sg); $("addr").value = "lweb:" + sg;
+  status(`Created lweb:${sg}. Keep Canoe open with sound on so others can open it.`, "ok");
+  window.scrollTo({ top: 0, behavior: "smooth" });
+};
+
+$("go").onclick = () => open($("addr").value);
+$("addr").onkeydown = e => { if (e.key === "Enter") open($("addr").value); };
+window.addEventListener("hashchange", () => { const s = parseAddress(decodeURIComponent(location.hash.slice(1))); if (s && s !== current) open(s); });
+
+function offerChrome() {
+  const a = $("chrome"), u = new URL(location.href);
+  a.href = /Android/i.test(navigator.userAgent) ? `intent://${u.host}${u.pathname}${u.search}${u.hash}#Intent;scheme=https;package=com.android.chrome;S.browser_fallback_url=${encodeURIComponent(u.href)};end` : u.href;
+  a.target = "_blank"; a.hidden = false;
+}
+if (!navigator.mediaDevices?.getUserMedia || !window.isSecureContext) offerChrome();
+sound.onlevel = pk => { $("lvl").style.width = Math.min(100, pk * 160) + "%"; };
+$("sound").onclick = async () => {
+  try { await sound.start(); $("sound").disabled = true; $("sound").textContent = "Sound on"; $("pSound").textContent = "sound on"; $("pSound").classList.add("on"); status("Listening. Nearby phones can open your spaces."); }
+  catch { $("sound").textContent = "Mic blocked"; offerChrome(); }
+};
+$("hubGo").onclick = async () => {
+  if (hub?.up) { hub.stop(); return; }
+  hub = new HubAdapter($("hubUrl").value.trim(), $("hubTok").value);
+  hub.onstate = s => { $("pHub").textContent = s === "closed" ? "hub off" : "hub " + s; $("pHub").classList.toggle("on", s !== "closed"); $("hubGo").textContent = s === "closed" ? "Connect" : "Disconnect"; $("hubState").textContent = s === "listen" ? "listen-only: a token is needed to answer or ask" : ""; };
+  air.add(hub);
+  try { await hub.start(); air.send(responder.beacon()); } catch (e) { $("hubState").textContent = e.message; }
+};
+$("share").onclick = async () => {
+  if (!current) return;
+  const url = location.origin + location.pathname + "#lweb:" + current;
+  const text = `Open lweb:${current} in Canoe. Keep it near my phone with the sound on.`;
+  try { if (navigator.share) await navigator.share({ title: "L-Web space", text, url }); else { await navigator.clipboard.writeText(url); status("Link copied.", "ok"); } } catch {}
+};
+try { navigator.registerProtocolHandler?.("web+lweb", location.origin + location.pathname + "#%s"); } catch {}
+
+listLib(); sizeHint();
+const first = parseAddress(decodeURIComponent(location.hash.slice(1)));
+if (first) open(first); else status("Make a space, or open an address.");
+</script>
+</body>
+</html>

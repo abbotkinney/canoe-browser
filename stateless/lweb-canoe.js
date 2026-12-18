@@ -26,10 +26,13 @@ function render(r){
 function reportError(e){const code=e&&e.code?e.code:'ERR_SYNTAX';show('Address not resolved',code+' — not present in the local cartridge. No network or external-browser fallback was attempted.','Local resolution error')}
 async function navigate(input){
  const v=String(input||'').trim();if(!v)return false;
+ const sg=v.match(/^(?:web\+)?lweb:(\/\/)?([0-9a-hjkmnp-tv-z]{6})$/i);
+ if(sg&&!sg[1]){location.href='./spaces/index.html#lweb:'+sg[2].toUpperCase();return true}
  if(!verified){show('LWeb unavailable','Cartridge integrity verification has not passed. Local resolution is disabled.','Integrity failure');return false}
  try{
   if(v.startsWith('#x256=')){const frame=decodeWireFragment(v);location.hash=v;show('RP13E envelope representation','19 bytes · '+hex(frame)+' · Base64URL representation valid. Authentication, replay, and admission are not performed here.','Wire frame');byId('lweb-items').replaceChildren();return true}
   if(v.startsWith('#lweb=')){const r=resolveCanoeRoute(v,fixture.registry);location.hash=routeFor(r);render(r);return true}
+  if(sg){try{const r=resolveReference(v,fixture.registry);location.hash=routeFor(r);render(r);return true}catch{location.href='./spaces/index.html#lweb:'+sg[2].toUpperCase();return true}}
   if(v.startsWith('lweb://')||v.startsWith('@')){const r=resolveReference(v,fixture.registry);location.hash=routeFor(r);render(r);return true}
   const candidate=/^[a-z][a-z0-9+.-]*:/i.test(v)?v:'https://'+v;let url;
   try{url=new URL(candidate)}catch{throw Object.assign(Error('ERR_SYNTAX'),{code:'ERR_SYNTAX'})}
