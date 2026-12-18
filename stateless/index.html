@@ -50,7 +50,7 @@ button,.tile,input{min-height:48px}a.tile{touch-action:manipulation}
 
 <footer>Open implementation · no account · no tracking · no server-side user session.<br>Capabilities are granted by the trusted host, not by a web page. No arbitrary remote code is executed.</footer>
 <script>
-const KEY='canoe.stateless.state.v1'; const VERSION='1.4.2';
+const KEY='canoe.stateless.state.v1'; const VERSION='1.4.3';
 const $=id=>document.getElementById(id);
 let state={bookmarks:[]};
 try{state=Object.assign(state,JSON.parse(localStorage.getItem(KEY)||'{}'))}catch{}
