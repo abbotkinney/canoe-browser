@@ -1,13 +1,13 @@
 {
   "schema": "canoe.patch.v1",
-  "version": "1.4.4",
+  "version": "1.4.5",
   "channel": "stable",
   "minShell": "1.2.0",
-  "notes": "Canoe mobile shell with bottom dock and installable icons; offline-first SoCal topology map, cache-first app shell, touch navigation with anchored pinch zoom, optional snapshot refresh, canonical RP13 evidence decay, and directed APRS path routing, and RP-13 TV (live 80x60 video over 13-byte FAX frames).",
+  "notes": "Canoe mobile shell with bottom dock and installable icons; offline-first SoCal topology map, cache-first app shell, touch navigation with anchored pinch zoom, optional snapshot refresh, canonical RP13 evidence decay, and directed APRS path routing, and RP-13 TV (live 80x60 video over 13-byte FAX frames), and Chirp (phone-to-phone RP-13 over sound).",
   "assets": [
     {
       "path": "./index.html",
-      "sha256": "a4c9abdbfaabfd478dfd528dbff2e88decd946043f29741d5d6a9aa37c42fd94"
+      "sha256": "beaac723d3eba66f2f593a584a0c02de65d95c7c67dc5be3c06a29c006689313"
     },
     {
       "path": "./runtime.js",
@@ -15,7 +15,7 @@
     },
     {
       "path": "./sw.js",
-      "sha256": "50641d41c08779b029f9aeb1e1630151d94a52895f639cf22f44af825576958e"
+      "sha256": "1629bf55acf85bbc34b8169230cb8a0a8e94d5803bc51052d5edd2d856314de0"
     },
     {
       "path": "./manifest.webmanifest",
@@ -47,7 +47,7 @@
     },
     {
       "path": "./package.json",
-      "sha256": "561949c1674fd5932515937f9efadb462f0c8956aad8060453aeb15ae0660dd7"
+      "sha256": "7dc9cfc36c3aef42f145dbaeaa7940dcdb795e769f1cd93f6d8669f00784202d"
     },
     {
       "path": "./NODE_RUNTIME.md",
@@ -68,6 +68,18 @@
     {
       "path": "./tv/tv.js",
       "sha256": "6a5b5b425e9e589bbf352be798c468bbbade16e4d36722fa1c80830f46e0e528"
+    },
+    {
+      "path": "./chirp/index.html",
+      "sha256": "8d568f2877673e2a581cf13d243ba119d91fb882d0f8db6f94a36cf6d8aa2e51"
+    },
+    {
+      "path": "./chirp/modem.js",
+      "sha256": "4e3956b53d27413367419d11f65e791e8781602c576a91fabcac9f3e17672015"
+    },
+    {
+      "path": "./chirp/chat.js",
+      "sha256": "3b22b669b6e4e1d0b181cffa92965d680786f2f234a7aba7390b94b3756516fd"
     }
   ]
 }

@@ -1,0 +1,117 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#0f1420">
+<title>Canoe · Chirp</title>
+<style>
+:root{color-scheme:dark;--bg:#0f1420;--panel:#171f2e;--line:#2c3a52;--ink:#eef2fa;--muted:#a3b0c6;--accent:#8fd3ff;--good:#7ee0a8;--warn:#ffc56b}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.45 system-ui,sans-serif}
+main{max-width:640px;margin:auto;padding:calc(14px + env(safe-area-inset-top)) 14px 40px}
+a{color:var(--accent)}.eyebrow{color:var(--accent);font-size:.72rem;letter-spacing:.13em;text-transform:uppercase}
+h1{font-size:1.6rem;margin:2px 0 4px}.small{color:var(--muted);font-size:.84rem}
+.panel{background:var(--panel);border:1px solid var(--line);border-radius:18px;padding:14px;margin:12px 0}
+button,input{min-height:52px;border-radius:12px;font:600 1rem system-ui;touch-action:manipulation}
+button{background:var(--accent);color:var(--bg);border:0;padding:10px 18px}button.ghost{background:transparent;color:var(--ink);border:1px solid var(--line)}
+button:disabled{opacity:.5}input{width:100%;background:var(--bg);color:var(--ink);border:1px solid var(--line);padding:10px 12px;font-size:16px;font-weight:400}
+.row{display:flex;gap:8px;align-items:center;flex-wrap:wrap}.grow{flex:1}
+#big{width:100%;min-height:72px;font-size:1.15rem}
+.meter{height:10px;border-radius:5px;background:var(--bg);border:1px solid var(--line);overflow:hidden;flex:1}.meter i{display:block;height:100%;width:0;background:var(--accent);transition:width .08s}
+.tones{display:flex;gap:6px;margin-top:8px}.tone{flex:1;text-align:center;font:600 .75rem ui-monospace,monospace;border:1px solid var(--line);border-radius:10px;padding:6px;color:var(--muted)}.tone.on{border-color:var(--accent);color:var(--accent);box-shadow:0 0 12px #8fd3ff55}
+.msg{border:1px solid var(--line);border-radius:14px;padding:10px 12px;margin-top:8px}.msg b{color:var(--good)}.msg.wait b{color:var(--warn)}
+.msg .t{font-size:1.15rem;margin-top:2px;word-break:break-word}
+#wire{font:12px/1.5 ui-monospace,monospace;color:var(--muted);white-space:pre;overflow:hidden;max-height:160px}
+.steps{margin:6px 0 0 18px;padding:0;color:var(--muted);font-size:.86rem}
+</style>
+</head>
+<body>
+<main>
+  <a class="small" href="../index.html">← Canoe</a>
+  <div class="eyebrow" style="margin-top:8px">Canoe · RP-13 over sound</div>
+  <h1>Chirp</h1>
+  <div class="small">Two phones, no internet. Messages leave as real 13-byte RP-13 frames through the speaker and arrive through the other phone's microphone, checked by CRC and the RP-13 engine.</div>
+  <ol class="steps"><li>Open this link on both phones and tap Start on each.</li><li>Turn the volume up and hold them a hand apart.</li><li>Type and send. It sounds like an old modem; that's the data.</li></ol>
+
+  <div class="panel">
+    <button id="big">Start</button>
+    <div class="row" style="margin-top:10px"><span class="small">Mic</span><div class="meter"><i id="lvl"></i></div><span class="small" id="me"></span></div>
+    <div class="tones"><div class="tone" id="tM">1200 Hz · 1</div><div class="tone" id="tS">2200 Hz · 0</div></div>
+  </div>
+
+  <div class="panel">
+    <div class="row"><input id="text" class="grow" maxlength="64" placeholder="Say something (up to 64 characters)"></div>
+    <div class="row" style="margin-top:8px"><button id="send" disabled>Send</button><button class="ghost" id="ping" disabled>Ping</button><button class="ghost" id="share">Share link</button><span class="small" id="txs"></span></div>
+  </div>
+
+  <div class="panel"><div class="small">Heard</div><div id="inbox"><div class="small" style="margin-top:6px">Nothing yet.</div></div></div>
+  <div class="panel"><div class="small" style="margin-bottom:6px">On the air</div><div id="wire"></div></div>
+</main>
+<script type="module">
+import { modulate, Demodulator } from "./modem.js";
+import { encodeMessage, Inbox } from "./chat.js";
+const $ = id => document.getElementById(id);
+let me = +localStorage.getItem("chirp.node"); if (!(me >= 1 && me <= 65534)) { me = 1 + Math.floor(Math.random() * 65000); localStorage.setItem("chirp.node", me); }
+$("me").textContent = "you are node " + me;
+const inbox = new Inbox(me), msgs = new Map(), wire = [];
+let ctx = null, demod = null, sending = false, page = 1 + Math.floor(Math.random() * 254);
+const hex = f => [...f].map(b => b.toString(16).padStart(2, "0")).join("");
+const NAMES = { 1: "HELLO", 32: "WEB_OPEN", 35: "PATCH_EX" };
+function log(line) { wire.unshift(line); wire.length = Math.min(wire.length, 10); $("wire").textContent = wire.join("\n"); }
+
+function render() {
+  const box = $("inbox"); box.innerHTML = "";
+  for (const m of [...msgs.values()].reverse()) {
+    const d = document.createElement("div"); d.className = "msg" + (m.done ? "" : " wait");
+    const h = document.createElement("b"); h.textContent = `node ${m.node}` + (m.done ? " · verified" : " · arriving…");
+    const t = document.createElement("div"); t.className = "t"; t.textContent = m.text;          // text only, never HTML
+    d.append(h, t); box.append(d);
+  }
+}
+
+async function start() {
+  ctx = new (window.AudioContext || window.webkitAudioContext)();
+  const stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: false } });
+  const src = ctx.createMediaStreamSource(stream), proc = ctx.createScriptProcessor(4096, 1, 1);
+  demod = new Demodulator(ctx.sampleRate);
+  proc.onaudioprocess = e => {
+    const x = e.inputBuffer.getChannelData(0);
+    let pk = 0; for (const v of x) pk = Math.max(pk, Math.abs(v)); $("lvl").style.width = Math.min(100, pk * 160) + "%";
+    if (sending) return;
+    const tail = demod.d[demod.d.length - 1] || 0;
+    $("tM").classList.toggle("on", demod.level > 1e-6 && tail > 0.5); $("tS").classList.toggle("on", demod.level > 1e-6 && tail < -0.5);
+    for (const f of demod.push(x)) {
+      const r = inbox.hear(f, performance.now());
+      log(`← ${hex(f)}  ${NAMES[f[0]] || "op " + f[0]}  ${r.result}`);
+      if (r.message) { msgs.set(r.message.node + ":" + r.message.page, r.message); render(); if (r.message.done && navigator.vibrate) navigator.vibrate(60); }
+    }
+  };
+  src.connect(proc); proc.connect(ctx.destination);                 // destination keeps the processor running; it outputs silence
+  $("big").textContent = "Listening"; $("big").disabled = true; $("send").disabled = $("ping").disabled = false;
+}
+
+async function transmit(frames) {
+  if (!ctx || sending) return; sending = true; $("send").disabled = $("ping").disabled = true;
+  const gap = Math.round(ctx.sampleRate * 0.06), parts = frames.map(f => modulate(f, ctx.sampleRate, 0.9));
+  const n = parts.reduce((a, p) => a + p.length + gap, gap), buf = ctx.createBuffer(1, n, ctx.sampleRate), ch = buf.getChannelData(0);
+  let o = gap; for (const p of parts) { ch.set(p, o); o += p.length + gap; }
+  for (const f of frames) log(`→ ${hex(f)}  ${NAMES[f[0]] || "op " + f[0]}`);
+  const s = ctx.createBufferSource(); s.buffer = buf; s.connect(ctx.destination);
+  $("txs").textContent = `sending ${frames.length} frames · ${(n / ctx.sampleRate).toFixed(1)} s`;
+  await new Promise(res => { s.onended = res; s.start(); });
+  await new Promise(r => setTimeout(r, 250));                       // let our own echo die away
+  demod = new Demodulator(ctx.sampleRate);
+  sending = false; $("send").disabled = $("ping").disabled = false; $("txs").textContent = "sent";
+}
+
+$("big").onclick = () => start().catch(e => { $("big").textContent = "Mic blocked: allow the microphone and reload"; });
+$("send").onclick = () => { const t = $("text").value.trim(); if (!t) return; page = page % 254 + 1; transmit(encodeMessage(me, page, t)); $("text").value = ""; };
+$("text").onkeydown = e => { if (e.key === "Enter") $("send").click(); };
+$("ping").onclick = () => { page = page % 254 + 1; transmit(encodeMessage(me, page, "ping")); };
+$("share").onclick = async () => {
+  const url = location.href;
+  try { if (navigator.share) await navigator.share({ title: "Chirp", text: "Talk to my phone over sound, in RP-13 frames", url }); else { await navigator.clipboard.writeText(url); $("txs").textContent = "link copied"; } } catch {}
+};
+</script>
+</body>
+</html>
