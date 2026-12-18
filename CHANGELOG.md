@@ -1,5 +1,11 @@
 # Changelog
 
+## 2026-12-18 — Microphone for L-Web sound
+
+- **Fix:** The Canoe app's WebView had no microphone permission and no permission handler, so pages like Chirp and Spaces were always blocked. Adds `RECORD_AUDIO` and a `WebChromeClient.onPermissionRequest` handler.
+- **Scope:** Only audio capture is granted, only to https pages, only after the person allows that site (once per session), and never in offline mode. Camera and other resources are still denied.
+- **Compatibility:** No RP13, VCF, UDP, CHIRP, or transfer bytes are changed.
+
 ## 2026-12-18 — Persistent browser skins
 
 - **Presentation-only:** Adds three selectable Canoe skins: Sunlight (bright warm yellow), LWeb (the existing cool navy/green/teal direction), and Quiet (muted sage neutral).

@@ -16,6 +16,10 @@ import android.view.KeyEvent
 import android.view.View
 import android.view.ViewGroup
 import android.view.inputmethod.EditorInfo
+import android.Manifest
+import android.content.pm.PackageManager
+import android.webkit.PermissionRequest
+import android.webkit.WebChromeClient
 import android.webkit.WebResourceRequest
 import android.webkit.WebSettings
 import android.webkit.WebView
@@ -191,6 +195,12 @@ class BrowserActivity : Activity() {
             }
             override fun onReceivedError(view: WebView, request: WebResourceRequest, error: android.webkit.WebResourceError) {
                 if (request.isForMainFrame) status.text = "Could not load page: ${error.description}"
+            }
+        }
+        web.webChromeClient = object : WebChromeClient() {
+            override fun onPermissionRequest(request: PermissionRequest) { runOnUiThread { askMicrophone(request) } }
+            override fun onPermissionRequestCanceled(request: PermissionRequest) {
+                if (pendingMic === request) pendingMic = null
             }
         }
         browserRoot.addView(web, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f))
@@ -872,6 +882,48 @@ class BrowserActivity : Activity() {
         else if (offlineMode) navigate("https://example.com")
         else super.onBackPressed()
     }
+    // ---- Microphone for L-Web sound (Chirp, Spaces) ----
+    // Only audio capture is ever granted, only to https pages, and only after the person
+    // says yes for that site. The Android permission is asked the first time.
+    private var pendingMic: PermissionRequest? = null
+    private val micSites = mutableSetOf<String>()
+    private val micRequestCode = 4413
+
+    private fun askMicrophone(request: PermissionRequest) {
+        val origin = request.origin
+        val audioOnly = request.resources.all { it == PermissionRequest.RESOURCE_AUDIO_CAPTURE }
+        if (!audioOnly || origin.scheme != "https" || offlineMode) { request.deny(); return }
+        val site = "${origin.scheme}://${origin.host}"
+        val grant = {
+            if (checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED) {
+                request.grant(arrayOf(PermissionRequest.RESOURCE_AUDIO_CAPTURE))
+            } else {
+                pendingMic = request
+                requestPermissions(arrayOf(Manifest.permission.RECORD_AUDIO), micRequestCode)
+            }
+        }
+        if (site in micSites) { grant(); return }
+        AlertDialog.Builder(this)
+            .setTitle("Use the microphone?")
+            .setMessage("${origin.host} wants to listen for L-Web sound. Canoe only lets it hear; nothing is recorded or sent by Canoe itself.")
+            .setPositiveButton("Allow") { _, _ -> micSites.add(site); grant() }
+            .setNegativeButton("Block") { _, _ -> request.deny() }
+            .setOnCancelListener { request.deny() }
+            .show()
+    }
+
+    override fun onRequestPermissionsResult(requestCode: Int, permissions: Array<out String>, grantResults: IntArray) {
+        super.onRequestPermissionsResult(requestCode, permissions, grantResults)
+        if (requestCode != micRequestCode) return
+        val req = pendingMic ?: return
+        pendingMic = null
+        if (grantResults.firstOrNull() == PackageManager.PERMISSION_GRANTED) req.grant(arrayOf(PermissionRequest.RESOURCE_AUDIO_CAPTURE))
+        else {
+            req.deny()
+            status.text = "Microphone is off for Canoe. Turn it on in Settings → Apps → Canoe → Permissions."
+        }
+    }
+
     override fun onDestroy() {
         if (::web.isInitialized) { web.stopLoading(); web.destroy() }
         super.onDestroy()
