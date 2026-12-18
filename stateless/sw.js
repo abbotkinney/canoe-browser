@@ -9,7 +9,7 @@ self.addEventListener('fetch',event=>{
  const refresh=u.searchParams.has('refresh');
  event.respondWith((async()=>{
   if(!refresh){const cached=await caches.match(event.request);if(cached)return cached;}
-  try{const response=await fetch(event.request);if(response.ok){const c=await caches.open(CACHE);c.put(event.request,response.clone())}return response}
+  try{const response=await fetch(event.request);if(response.ok){const c=await caches.open(CACHE);c.put(refresh?new Request(u.origin+u.pathname):event.request,response.clone())}return response}
   catch{const cached=await caches.match(event.request);if(cached)return cached;return new Response('Canoe resource is not available offline.',{status:503,headers:{'Content-Type':'text/plain; charset=utf-8'}})}
  })());
 });
