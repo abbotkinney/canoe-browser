@@ -43,7 +43,7 @@
     },
     {
       "path": "./browser-host.js",
-      "sha256": "9eb1903dfee6798bf8f4b7e67e823f587890050166908a607a9d01468662b039"
+      "sha256": "f5fb0c062e335a41ad50dd5258f1113f2e830cee9a5d8f8479cfeb438b7c237c"
     },
     {
       "path": "./package.json",
@@ -59,7 +59,7 @@
     },
     {
       "path": "./socal/vendor/topology-core.js",
-      "sha256": "562c128aab616edaed3113d90b513a3417699329ecd390fc70e8a7c21dcfe9a4"
+      "sha256": "c44dffab6131ec3572e55d3b5be8f4db31267dae3e1687227835fd8798c4838e"
     }
   ]
 }
