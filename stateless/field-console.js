@@ -93,8 +93,15 @@ async function connectLocalNode() {
     const health = await response.json();
     if (health.service === "lweb-resource-node" && health.status === "ready") {
       localMode = "android";
-      await refreshAndroidStatus();
-      $("probe-detail").textContent = "Connected to the native Android LWeb host at loopback. BLE peer count is read from the native GATT bridge; the Tailnet health API remains read-only.";
+      try {
+        const nativeStatus = await refreshAndroidStatus();
+        $("probe-detail").textContent = "Native Android LWeb host connected. BLE peers: " + nativeStatus.connected_peers + ". Loopback send bridge active.";
+      } catch (bridgeError) {
+        androidBlePeers = 0;
+        setStatus("radio-status", "Android host online · BLE bridge unavailable", false);
+        $("probe-detail").textContent = "The LWeb host answered, but its native BLE send bridge did not: " + String(bridgeError.message || bridgeError);
+      }
+      setFaxEnabled();
       return;
     }
   } catch (androidError) {
@@ -167,7 +174,7 @@ async function sendFax() {
         setStatus("fax-status", "Queued RP13 frame " + (i + 1) + "/61 to " + result.queued_peers + " BLE peer(s)…", true);
       }
       const after = await refreshAndroidStatus();
-      setStatus("fax-status", "61 frames accepted into native BLE queues. Current queue: " + after.queued_frames + ". GATT writes are transport acceptance, not receiver reconstruction proof.", true);
+      setStatus("fax-status", "61 frames accepted into native BLE queues. Queue: " + after.queued_frames + " · GATT write failures: " + after.gatt_write_failures + ". Receiver reconstruction still needs verification.", after.gatt_write_failures === before.gatt_write_failures);
     } else if (localMode === "desktop" && localSocket && localSocket.readyState === WebSocket.OPEN) {
       for (let i = 0; i < frames.length; i++) {
         if (localSocket.readyState !== WebSocket.OPEN) throw new Error("Local bus disconnected at frame " + i);
