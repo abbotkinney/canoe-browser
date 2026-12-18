@@ -34,3 +34,4 @@ The shell includes persistent Quiet, Sunlight, and LWeb appearance skins. The se
 - **Scene96 video fax preview:** deterministic 96-frame local playback. It is not currently transmitted as an RF video stream.
 
 The browser only connects to loopback services that the local host has already started. It cannot create a radio, modem, BLE adapter, or privileged host capability from a web page.
+- **Receiver verification:** enter the receiving Android node's Tailscale IPv4 address. Canoe reads its private read-only resource catalog and compares the published fax CID against the locally prepared 600-byte framebuffer. A matching CID proves the receiver published the exact image bytes; a local GATT write alone does not.
