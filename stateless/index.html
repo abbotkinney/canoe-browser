@@ -10,6 +10,15 @@
 <style>
 :root{color-scheme:dark;--bg:#101b20;--panel:#19282e;--line:#30434b;--ink:#edf4f3;--muted:#a9b9b9;--accent:#9bd6bc}
 *{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 system-ui,sans-serif}header,main,footer{max-width:900px;margin:auto;padding:20px}header{padding-top:calc(22px + env(safe-area-inset-top));display:flex;justify-content:space-between;align-items:center;gap:12px}h1{font-size:1.8rem;margin:0;letter-spacing:.02em}h2{font-size:1.05rem;margin:0 0 12px}p{color:var(--muted);margin:.4rem 0}.eyebrow{color:var(--accent);font-size:.78rem;letter-spacing:.13em;text-transform:uppercase}.panel{background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:18px;margin:14px 0}.search{display:flex;gap:8px;margin-top:14px}.search input{flex:1;min-width:0}input,button{font:inherit;border-radius:10px;border:1px solid var(--line);padding:12px;background:#0d171b;color:var(--ink)}button{cursor:pointer;background:#29433d;border-color:#45685d}button:disabled{opacity:.5;cursor:wait}a{color:var(--accent);text-decoration:none}a:hover{text-decoration:underline}.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:10px}.tile{display:block;background:#132127;border:1px solid var(--line);border-radius:12px;padding:14px;min-height:88px}.tile strong{display:block;margin-bottom:4px}.small{font-size:.86rem;color:var(--muted)}.status{display:flex;gap:8px;flex-wrap:wrap}.pill{border:1px solid var(--line);border-radius:999px;padding:5px 10px;font-size:.78rem;color:var(--muted)}#update{display:none}footer{padding-bottom:calc(28px + env(safe-area-inset-bottom));color:var(--muted);font-size:.82rem}
+
+/* mobile-first: phone layout is the default; wider screens only relax it */
+html{-webkit-text-size-adjust:100%}body{padding-bottom:calc(72px + env(safe-area-inset-bottom));-webkit-tap-highlight-color:transparent}
+header,main,footer{padding-left:14px;padding-right:14px}.panel{padding:14px}
+button,.tile,input{min-height:48px}a.tile{touch-action:manipulation}
+#dock{position:fixed;left:0;right:0;bottom:0;z-index:50;display:grid;grid-template-columns:repeat(4,1fr);background:rgba(16,27,32,.96);border-top:1px solid var(--line);padding-bottom:env(safe-area-inset-bottom);backdrop-filter:blur(8px)}
+#dock a{display:flex;flex-direction:column;align-items:center;justify-content:center;min-height:58px;color:var(--muted);font-size:.74rem;gap:2px;text-decoration:none}
+#dock a b{font-size:1.25rem;line-height:1;color:var(--ink)}#dock a:active{background:#19282e}
+@media (min-width:760px){header,main,footer{padding-left:20px;padding-right:20px}.panel{padding:18px}#dock{max-width:520px;margin:0 auto 12px;border:1px solid var(--line);border-radius:18px}}
 </style>
 <script src="./runtime.js"></script>
 </head>
@@ -37,9 +46,11 @@
 <section class="panel"><h2>Your local Canoe state</h2><p>Saved references stay in this browser profile. They are not uploaded to Canoe's host.</p><form class="search" id="save"><input id="bookmark" type="text" placeholder="@venice/a1 or https://… to save" aria-label="Reference to save"><button>Save</button></form><ul id="saved"></ul><button id="export" type="button">Export local state</button> <button id="import" type="button">Import state</button><input id="import-file" type="file" accept="application/json" hidden></section>
 <section class="panel"><h2>Patch manager</h2><div class="status"><span class="pill" id="version">Shell v1.2.0</span><span class="pill" id="patch">Manifest: checking</span><span class="pill" id="integrity">Integrity: checking</span></div><p class="small" id="update-note">Checks release compatibility and SHA-256 hashes for published Canoe assets. Updates affect Canoe files only; they never grant browser or operating-system permissions.</p><button id="update" type="button">Install Canoe shell update</button></section>
 </main>
+<nav id="dock" aria-label="Canoe"><a href="#nav"><b>⌕</b>Go</a><a href="./bell/index.html"><b>◎</b>Bell</a><a href="./socal/index.html"><b>⌖</b>Map</a><a href="#saved"><b>☆</b>Saved</a></nav>
+
 <footer>Open implementation · no account · no tracking · no server-side user session.<br>Capabilities are granted by the trusted host, not by a web page. No arbitrary remote code is executed.</footer>
 <script>
-const KEY='canoe.stateless.state.v1'; const VERSION='1.2.0';
+const KEY='canoe.stateless.state.v1'; const VERSION='1.4.2';
 const $=id=>document.getElementById(id);
 let state={bookmarks:[]};
 try{state=Object.assign(state,JSON.parse(localStorage.getItem(KEY)||'{}'))}catch{}
