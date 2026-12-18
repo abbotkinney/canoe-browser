@@ -1,5 +1,12 @@
 # Changelog
 
+## 2026-12-18 — Canoe native browser frame theme
+
+- **Presentation-only:** Adds a warm ochre/golden outer app frame, cream native navigation/toolbars, and matching Android status/navigation bars.
+- **Content isolation:** The WebView document, its CSS, loaded pages, offline MHTML snapshots, and page rendering are not recolored or modified.
+- **Wire compatibility:** No RP13, VCF, UDP, CHIRP, or transfer codec code or bytes are changed. Navigation, discovery, saved-page, and transfer behavior remain as before.
+- **Implementation:** Native Android view colors only in `BrowserActivity`; no new dependencies.
+
 Compatibility-affecting changes are recorded with the frozen baseline hash they extend. The baseline is the exact prior repository commit, not a moving branch name.
 
 ## 2026-12-09 — Experimental offline-page transfer over VCF/UDP
