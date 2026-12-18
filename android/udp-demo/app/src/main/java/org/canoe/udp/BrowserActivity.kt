@@ -10,6 +10,7 @@ import android.os.Build
 import android.net.Uri
 import android.os.Bundle
 import android.graphics.Color
+import android.content.res.ColorStateList
 import android.util.Base64
 import android.view.KeyEvent
 import android.view.View
@@ -32,6 +33,34 @@ import java.net.URL
 
 /** Canoe browser with app-private MHTML snapshots for offline reading. */
 class BrowserActivity : Activity() {
+    private data class CanoeSkin(
+        val label: String,
+        val outer: Int,
+        val surface: Int,
+        val accent: Int,
+        val text: Int,
+        val muted: Int,
+        val page: String,
+        val pageText: String,
+        val card: String,
+        val cardBorder: String,
+        val highlight: String
+    )
+
+    private val skins = listOf(
+        CanoeSkin("Sunlight", Color.rgb(244, 218, 145), Color.rgb(250, 238, 198),
+            Color.rgb(214, 166, 69), Color.rgb(69, 52, 24), Color.rgb(119, 94, 48),
+            "#F8EBC3", "#443719", "#F2D98F", "#D5B96E", "#9A762B"),
+        CanoeSkin("LWeb", Color.rgb(19, 31, 43), Color.rgb(28, 43, 58),
+            Color.rgb(66, 151, 139), Color.rgb(237, 244, 244), Color.rgb(174, 195, 197),
+            "#101827", "#F4F7FB", "#1C2B40", "#344760", "#79D8D0"),
+        CanoeSkin("Quiet", Color.rgb(222, 225, 207), Color.rgb(235, 237, 222),
+            Color.rgb(151, 164, 132), Color.rgb(54, 63, 49), Color.rgb(105, 113, 94),
+            "#E8EBDD", "#3D4738", "#F1F2E8", "#D0D5C3", "#74866A")
+    )
+    private var activeSkin = 2
+    private lateinit var browserRoot: LinearLayout
+    private var internalPage = "home"
     private lateinit var address: EditText
     private lateinit var web: WebView
     private lateinit var status: TextView
@@ -57,27 +86,13 @@ class BrowserActivity : Activity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         offlineDir = File(filesDir, "offline-pages").apply { mkdirs() }
-        // Native Canoe frame only: this palette never reaches the WebView document or wire codecs.
-        val canoeGold = Color.rgb(232, 207, 137)       // warm outer window
-        val canoeCream = Color.rgb(248, 239, 213)      // native toolbar surfaces
-        val canoeOchre = Color.rgb(196, 145, 45)       // Canoe identity strip
-        val canoeInk = Color.rgb(62, 48, 25)
-        val root = LinearLayout(this).apply {
+        activeSkin = getSharedPreferences("canoe-browser", MODE_PRIVATE)
+            .getInt("skin-index", 2).coerceIn(0, skins.lastIndex)
+        browserRoot = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            setPadding(12, 16, 12, 8)
-            setBackgroundColor(canoeGold)
+            setPadding(12, 10, 12, 8)
         }
-        root.addView(TextView(this).apply {
-            text = "CANOE BROWSER"
-            textSize = 22f
-            setTextColor(canoeInk)
-            setBackgroundColor(canoeOchre)
-            setPadding(12, 10, 12, 10)
-        })
-        val bar = LinearLayout(this).apply {
-            orientation = LinearLayout.HORIZONTAL
-            setBackgroundColor(canoeCream)
-        }
+        val bar = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
         address = EditText(this).apply {
             hint = "Enter a website or search"; setSingleLine(true)
             inputType = android.text.InputType.TYPE_CLASS_TEXT or android.text.InputType.TYPE_TEXT_VARIATION_URI
@@ -85,7 +100,7 @@ class BrowserActivity : Activity() {
         }
         bar.addView(address, LinearParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
         bar.addView(Button(this).apply { text = "GO"; setOnClickListener { navigate(address.text.toString()) } })
-        root.addView(bar)
+        browserRoot.addView(bar)
         val nav = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             setBackgroundColor(canoeCream)
@@ -94,7 +109,8 @@ class BrowserActivity : Activity() {
         nav.addView(Button(this).apply { text = "FORWARD"; setOnClickListener { if (web.canGoForward()) web.goForward() } })
         nav.addView(Button(this).apply { text = "RELOAD"; setOnClickListener { web.reload() } })
         nav.addView(Button(this).apply { text = "HOME"; setOnClickListener { showVeniceHome() } })
-        root.addView(nav)
+        nav.addView(Button(this).apply { text = "SKIN"; setOnClickListener { showSkinPicker() } })
+        browserRoot.addView(nav)
         val offline = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             setBackgroundColor(canoeCream)
@@ -103,7 +119,7 @@ class BrowserActivity : Activity() {
             LinearParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
         offline.addView(Button(this).apply { text = "SAVED PAGES"; setOnClickListener { showSavedPages() } },
             LinearParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
-        root.addView(offline)
+        browserRoot.addView(offline)
         val transfer = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             setBackgroundColor(canoeCream)
@@ -112,8 +128,8 @@ class BrowserActivity : Activity() {
             LinearParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
         transfer.addView(Button(this).apply { text = "RECEIVE PAGE"; setOnClickListener { receivePage() } },
             LinearParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
-        root.addView(transfer)
-        root.addView(Button(this).apply {
+        browserRoot.addView(transfer)
+        browserRoot.addView(Button(this).apply {
             text = "FIND NEARBY CANOE PEERS"
             setOnClickListener { startPeerDiscovery() }
         })
@@ -122,22 +138,22 @@ class BrowserActivity : Activity() {
             text = "Nearby peers: discovery not started"
             setPadding(4, 2, 4, 6)
         }
-        root.addView(peersView)
+        browserRoot.addView(peersView)
         val discoveryButton = Button(this).apply {
             text = "FIND LOCAL WEB SERVICES"
             setOnClickListener { toggleLocalServiceDiscovery(this) }
         }
         localDiscoveryButton = discoveryButton
-        root.addView(discoveryButton)
+        browserRoot.addView(discoveryButton)
         localServicesView = TextView(this).apply {
             textSize = 11f
             text = "Local services: discovery not started"
             setPadding(4, 2, 4, 6)
         }
-        root.addView(localServicesView)
+        browserRoot.addView(localServicesView)
         root.addView(Button(this).apply { text = "SHARE SAVED PAGE POINTER"; setOnClickListener { sharePointer() } })
         status = TextView(this).apply { textSize = 11f; text = "Ready • Android System WebView" }
-        root.addView(status)
+        browserRoot.addView(status)
         web = WebView(this)
         web.settings.apply {
             javaScriptEnabled = true; domStorageEnabled = true
@@ -180,13 +196,9 @@ class BrowserActivity : Activity() {
                 if (request.isForMainFrame) status.text = "Could not load page: ${error.description}"
             }
         }
-        root.addView(web, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f))
-        setContentView(root)
-        // Match Android system chrome to Canoe; WebView pixels and page CSS remain untouched.
-        window.statusBarColor = canoeGold
-        window.navigationBarColor = canoeGold
-        window.decorView.systemUiVisibility =
-            View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR or View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR
+        browserRoot.addView(web, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f))
+        setContentView(browserRoot)
+        applySkin()
         address.setOnEditorActionListener { _, actionId, event ->
             if (actionId == EditorInfo.IME_ACTION_GO ||
                 (event?.keyCode == KeyEvent.KEYCODE_ENTER && event.action == KeyEvent.ACTION_DOWN)) {
@@ -202,6 +214,7 @@ class BrowserActivity : Activity() {
 
     /** Render the Venice.local directory entirely on-device; no gateway or WAN is required. */
     private fun showVeniceHome() {
+        internalPage = "home"
         offlineMode = false
         web.settings.allowFileAccess = false
         web.settings.javaScriptEnabled = true
@@ -252,11 +265,12 @@ class BrowserActivity : Activity() {
             </script>
             </body></html>
         """.trimIndent()
-        web.loadDataWithBaseURL("https://venice.local/", html, "text/html", "UTF-8", null)
+        web.loadDataWithBaseURL("https://venice.local/", skinHtml(html), "text/html", "UTF-8", null)
     }
 
     /** Curated Internet directory for LoRa and mesh-network research. */
     private fun showLoraDirectory() {
+        internalPage = "lora"
         detachRuntimeBridge()
         offlineMode = false
         web.settings.allowFileAccess = false
@@ -291,8 +305,79 @@ class BrowserActivity : Activity() {
             <p><a class="back" href="canoe://action/home">← Back to Venice.local</a></p>
             </body></html>
         """.trimIndent()
-        web.loadDataWithBaseURL("https://venice.local/lora/", html, "text/html", "UTF-8", null)
+        web.loadDataWithBaseURL("https://venice.local/lora/", skinHtml(html), "text/html", "UTF-8", null)
     }
+
+    private fun showSkinPicker() {
+        val labels = skins.map { it.label }.toTypedArray()
+        AlertDialog.Builder(this)
+            .setTitle("Canoe appearance")
+            .setSingleChoiceItems(labels, activeSkin) { dialog, which ->
+                activeSkin = which
+                getSharedPreferences("canoe-browser", MODE_PRIVATE).edit()
+                    .putInt("skin-index", which).apply()
+                applySkin()
+                when (internalPage) {
+                    "home" -> showVeniceHome()
+                    "lora" -> showLoraDirectory()
+                }
+                dialog.dismiss()
+            }
+            .setNegativeButton("CLOSE", null)
+            .show()
+    }
+
+    private fun applySkin() {
+        val skin = skins[activeSkin]
+        fun tint(view: View) {
+            if (view is WebView) return // Never recolor arbitrary websites or saved page content.
+            when (view) {
+                is LinearLayout -> view.setBackgroundColor(
+                    if (view === browserRoot) skin.outer else skin.surface
+                )
+                is Button -> {
+                    view.backgroundTintList = ColorStateList.valueOf(skin.surface)
+                    view.setTextColor(skin.text)
+                }
+                is EditText -> {
+                    view.setTextColor(skin.text)
+                    view.setHintTextColor(skin.muted)
+                    view.backgroundTintList = ColorStateList.valueOf(skin.accent)
+                }
+                is TextView -> view.setTextColor(skin.muted)
+            }
+            if (view is ViewGroup) {
+                for (i in 0 until view.childCount) tint(view.getChildAt(i))
+            }
+        }
+        tint(browserRoot)
+        window.statusBarColor = skin.outer
+        window.navigationBarColor = skin.outer
+        window.decorView.systemUiVisibility =
+            if (activeSkin == 1) 0 else
+                View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR or View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR
+    }
+
+    private fun skinHtml(source: String): String {
+        val skin = skins[activeSkin]
+        val replacements = listOf(
+            "#101827" to skin.page,
+            "#f4f7fb" to skin.pageText,
+            "#79d8d0" to skin.highlight,
+            "#b9c6d8" to skin.mutedHex(),
+            "#1c2b40" to skin.card,
+            "#344760" to skin.cardBorder,
+            "#91a2b8" to skin.mutedHex(),
+            "#172235" to skin.card,
+            "#c8d4e3" to skin.pageText
+        )
+        var result = source
+        replacements.forEach { (from, to) -> result = result.replace(from, to, ignoreCase = true) }
+        return result
+    }
+
+    private fun CanoeSkin.mutedHex(): String =
+        String.format("#%06X", 0xFFFFFF and muted)
 
     private fun handleHomeAction(action: String) {
         when (action) {
@@ -310,6 +395,7 @@ class BrowserActivity : Activity() {
     }
 
     private fun navigate(raw: String) {
+        internalPage = "web"
         detachRuntimeBridge()
         val target = raw.trim()
         if (target.isEmpty()) return
