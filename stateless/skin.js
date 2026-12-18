@@ -7,11 +7,11 @@
     lweb:     { label: "LWeb",     scheme: "dark",  bg: "#101827", panel: "#1C2B40", line: "#344760", ink: "#F4F7FB", muted: "#AEC3C5", accent: "#79D8D0", good: "#7EE0A8", warn: "#FFC56B", bad: "#FF8F8F", frame: "#131F2B" },
     quiet:    { label: "Quiet",    scheme: "light", bg: "#E8EBDD", panel: "#F1F2E8", line: "#C6CCB6", ink: "#3D4738", muted: "#5E6653", accent: "#5F7155", good: "#3F7A4A", warn: "#8A5D1A", bad: "#A3402F", frame: "#DEE1CF" },
   };
-  const KEY = "canoe.skin";
-  const current = () => { try { const k = localStorage.getItem(KEY); return SKINS[k] ? k : "lweb"; } catch { return "lweb"; } };
+  const KEY = "canoe.skin.v2"; // v2: Sunlight (boat yellow) is the default; earlier picks reset once
+  const current = () => { try { const k = localStorage.getItem(KEY); return SKINS[k] ? k : "sunlight"; } catch { return "sunlight"; } };
 
   function apply(key) {
-    const s = SKINS[key] || SKINS.lweb, r = document.documentElement.style;
+    const s = SKINS[key] || SKINS.sunlight, r = document.documentElement.style;
     for (const v of ["bg", "panel", "line", "ink", "muted", "accent", "good", "warn", "bad"]) r.setProperty("--" + v, s[v]);
     r.setProperty("color-scheme", s.scheme);
     r.setProperty("--chip", `color-mix(in srgb, ${s.accent} 18%, ${s.panel})`);

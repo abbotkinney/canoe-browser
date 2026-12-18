@@ -27,8 +27,8 @@ test("skins match the Android app and apply as CSS variables", () => {
   vm.runInNewContext(fs.readFileSync("skin.js", "utf8"), ctx);
   const S = win.CanoeSkin;
   assert.deepEqual(Object.values(S.skins).map(s => s.label), ["Sunlight", "LWeb", "Quiet"]);
-  assert.equal(props["--bg"], "#101827");                       // LWeb by default
-  S.set("sunlight"); assert.equal(props["--bg"], "#F8EBC3"); assert.equal(props["color-scheme"], "light");
-  assert.equal(store.get("canoe.skin"), "sunlight");
-  S.set("nope"); assert.equal(store.get("canoe.skin"), "sunlight");
+  assert.equal(props["--bg"], "#F8EBC3");                       // Sunlight (boat yellow) by default
+  assert.equal(props["color-scheme"], "light");
+  S.set("lweb"); assert.equal(props["--bg"], "#101827"); assert.equal(store.get("canoe.skin.v2"), "lweb");
+  S.set("nope"); assert.equal(store.get("canoe.skin.v2"), "lweb");
 });

@@ -4,8 +4,8 @@
   "start_url": "./",
   "scope": "./",
   "display": "standalone",
-  "background_color": "#101b20",
-  "theme_color": "#101b20",
+  "background_color": "#F8EBC3",
+  "theme_color": "#F4DA91",
   "description": "Stateless local-first LWeb browser node",
   "icons": [
     {
