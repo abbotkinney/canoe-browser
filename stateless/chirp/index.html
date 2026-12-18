@@ -35,6 +35,7 @@ button:disabled{opacity:.5}input{width:100%;background:var(--bg);color:var(--ink
 
   <div class="panel">
     <button id="big">Start</button>
+    <a id="chrome" hidden style="display:block;margin-top:8px"><button class="ghost" style="width:100%">Mic blocked here. Open in Chrome</button></a>
     <div class="row" style="margin-top:10px"><span class="small">Mic</span><div class="meter"><i id="lvl"></i></div><span class="small" id="me"></span></div>
     <div class="tones"><div class="tone" id="tM">1200 Hz · 1</div><div class="tone" id="tS">2200 Hz · 0</div></div>
   </div>
@@ -104,7 +105,16 @@ async function transmit(frames) {
   sending = false; $("send").disabled = $("ping").disabled = false; $("txs").textContent = "sent";
 }
 
-$("big").onclick = () => start().catch(e => { $("big").textContent = "Mic blocked: allow the microphone and reload"; });
+// In-app browsers (chat apps' link viewers) often block the microphone. Offer Chrome.
+function offerChrome() {
+  const a = $("chrome"), u = new URL(location.href);
+  a.href = /Android/i.test(navigator.userAgent)
+    ? `intent://${u.host}${u.pathname}${u.search}#Intent;scheme=https;package=com.android.chrome;S.browser_fallback_url=${encodeURIComponent(u.href)};end`
+    : u.href;
+  a.target = "_blank"; a.hidden = false;
+}
+if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia || !window.isSecureContext) offerChrome();
+$("big").onclick = () => start().catch(e => { $("big").textContent = "Mic blocked"; offerChrome(); });
 $("send").onclick = () => { const t = $("text").value.trim(); if (!t) return; page = page % 254 + 1; transmit(encodeMessage(me, page, t)); $("text").value = ""; };
 $("text").onkeydown = e => { if (e.key === "Enter") $("send").click(); };
 $("ping").onclick = () => { page = page % 254 + 1; transmit(encodeMessage(me, page, "ping")); };
