@@ -43,27 +43,27 @@
     },
     {
       "path": "./index.html",
-      "sha256": "5c4bb954d80f1cf958b68d2f8219f3653ee85caf2d484efeec84fa0f4ecfab75"
+      "sha256": "ae4184a1b5d7cdb5135f4f802479f369cbc3ae3e1604e645a920073691d867c6"
     },
     {
       "path": "./sw.js",
-      "sha256": "a4460313b8d8f8a953ca971b8710052da6bf57ba3d4d34407ecb89e40aafcd57"
+      "sha256": "34f78b86803abb52735462c008b39fc739dbb0aa0c286f551c2298042fd57a7b"
     },
     {
       "path": "./field-console.js",
-      "sha256": "bf5ecfc9cf0f53d2e0095751654e71eaa57cf749bf2cd311743ba023cb36a489"
+      "sha256": "abd91319a18aa6d1acd54389e969c7853d6c8decd8555a435b8eb1261e340e19"
     },
     {
       "path": "./scene96.js",
-      "sha256": "db304ad95e7cf0343c6027d22bea9cf0efb2d5a6d62ff19a0c057917aae4d5df"
+      "sha256": "908734f3a3c3e2c8b13fa47e6df8ccdc9706e8b1635f59db9d02824fd12245b3"
     },
     {
       "path": "./scene96-demo.html",
-      "sha256": "727623e551a8d651979840fd8be901fb3f22f25fd0a31a647707af9e13f41fc2"
+      "sha256": "ffe7abe041efc043ccced3c5ac2bde6218716bbcd48686a1213c8088742f1931"
     },
     {
       "path": "./package.json",
-      "sha256": "495813258e1c95df8d95c88e5dc5416e0b1e41688f0c125bddad47542c30313a"
+      "sha256": "ffaf6568c1b7c343bf5595daafeb498aa5b8fadc19a1d41fa994c16ec8cef89b"
     }
   ]
 }
