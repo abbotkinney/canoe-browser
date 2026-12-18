@@ -64,41 +64,45 @@ async function probeRelay() {
   }
 }
 function connectLocalNode() {
-  if (localSocket && (localSocket.readyState === WebSocket.OPEN || localSocket.readyState === WebSocket.CONNECTING)) {
-    if (localSocket.readyState === WebSocket.OPEN) { setStatus("radio-status", "Local bridge connected", true); return; }
-    setStatus("radio-status", "Connecting to local bridge…"); return;
+  if (!localSocket || localSocket.readyState === WebSocket.CLOSED) {
+    setStatus("radio-status", "Connecting to 127.0.0.1:8765…");
+    try {
+      localSocket = new WebSocket(LOCAL_WS); localSocket.binaryType = "arraybuffer";
+      localSocket.onopen = () => { setStatus("radio-status", "Local RP13 binary bus connected", true); setFaxEnabled(); };
+      localSocket.onerror = () => { setStatus("radio-status", "Local binary bus connection failed", false); setFaxEnabled(); };
+      localSocket.onclose = () => { setStatus("radio-status", "Local binary bus disconnected", false); setFaxEnabled(); };
+      localSocket.onmessage = (event) => {
+        if (event.data instanceof ArrayBuffer) $("probe-detail").textContent = "Binary response " + event.data.byteLength + " bytes";
+      };
+    } catch (error) { setStatus("radio-status", "Local bridge unavailable", false); $("probe-detail").textContent = String(error.message || error); }
+  } else if (localSocket.readyState === WebSocket.CONNECTING) {
+    setStatus("radio-status", "Connecting to local RP13 binary bus…");
   }
-  setStatus("radio-status", "Connecting to 127.0.0.1:8765…");
-  try {
-    localSocket = new WebSocket(LOCAL_WS); localSocket.binaryType = "arraybuffer";
-    localSocket.onopen = () => { setStatus("radio-status", "Local WebSocket bridge connected", true); $("probe-detail").textContent = "Connected to " + LOCAL_WS + ". This proves the local socket answers, not that a radio peer is present."; setFaxEnabled(); };
-    localSocket.onerror = () => { setStatus("radio-status", "Local bridge connection failed", false); setFaxEnabled(); };
-    localSocket.onclose = () => { setStatus("radio-status", "Local bridge disconnected", false); setFaxEnabled(); };
-    localSocket.onmessage = (event) => {
-      if (event.data instanceof ArrayBuffer) $("probe-detail").textContent = "Binary response " + event.data.byteLength + " bytes";
-    };
-    statusSocket = new WebSocket("ws://127.0.0.1:8767");
-    statusSocket.onopen = () => { $("probe-detail").textContent = "Binary RP13 socket and separate link-status socket connected."; };
-    statusSocket.onmessage = (event) => {
-      if (typeof event.data !== "string") return;
-      let message; try { message = JSON.parse(event.data); } catch { return; }
-      if (message?.type === "lora_queued") {
-        setStatus("fax-status", "Queued frame for radio peer " + message.destination + " · queue depth " + message.queue_depth, true);
-      } else if (message?.type === "lora_ack") {
-        setStatus("fax-status", "Radio ACK from peer " + message.destination + " · sequence " + message.sequence + " · remaining queue " + message.remaining, true);
-      } else if (message?.type === "lora_delivery_failed") {
-        setStatus("fax-status", "Radio delivery failed for peer " + message.destination + " · sequence " + message.sequence, false);
-      } else if (message?.type === "lora_no_peers") {
-        setStatus("fax-status", "Local bridge is open, but no radio peers have been discovered. Fax is not being transmitted.", false);
-      } else if (message?.type === "lora_unavailable") {
-        setStatus("fax-status", "Local bus has no active LoRa gateway. " + message.reason, false);
-      } else if (message?.type === "lora_queue_rejected") {
-        setStatus("fax-status", "Radio queue rejected peer " + message.destination + ": " + message.reason, false);
-      }
-      $("probe-detail").textContent = JSON.stringify(message);
-    };
-    statusSocket.onerror = () => { $("probe-detail").textContent = "Binary bus connected; separate link-status channel unavailable."; };
-  } catch (error) { setStatus("radio-status", "Local bridge unavailable", false); $("probe-detail").textContent = String(error.message || error); }
+  if (!statusSocket || statusSocket.readyState === WebSocket.CLOSED) {
+    try {
+      statusSocket = new WebSocket("ws://127.0.0.1:8767");
+      statusSocket.onopen = () => { $("probe-detail").textContent = "Separate LoRa queue/ACK status channel connected."; };
+      statusSocket.onmessage = (event) => {
+        if (typeof event.data !== "string") return;
+        let message; try { message = JSON.parse(event.data); } catch { return; }
+        if (message?.type === "lora_queued") {
+          setStatus("fax-status", "Queued frame for radio peer " + message.destination + " · queue depth " + message.queue_depth, true);
+        } else if (message?.type === "lora_ack") {
+          setStatus("fax-status", "Radio ACK from peer " + message.destination + " · sequence " + message.sequence + " · remaining queue " + message.remaining, true);
+        } else if (message?.type === "lora_delivery_failed") {
+          setStatus("fax-status", "Radio delivery failed for peer " + message.destination + " · sequence " + message.sequence, false);
+        } else if (message?.type === "lora_no_peers") {
+          setStatus("fax-status", "Local bridge is open, but no radio peers have been discovered. Fax is not being transmitted.", false);
+        } else if (message?.type === "lora_unavailable") {
+          setStatus("fax-status", "Local bus has no active LoRa gateway. " + message.reason, false);
+        } else if (message?.type === "lora_queue_rejected") {
+          setStatus("fax-status", "Radio queue rejected peer " + message.destination + ": " + message.reason, false);
+        }
+        $("probe-detail").textContent = JSON.stringify(message);
+      };
+      statusSocket.onerror = () => { $("probe-detail").textContent = "Binary bus status channel unavailable."; };
+    } catch (error) { $("probe-detail").textContent = "Status channel failed: " + String(error.message || error); }
+  }
 }
 async function loadFaxImage(file) {
   if (!file) return;
