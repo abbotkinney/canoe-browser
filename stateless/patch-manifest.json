@@ -1,13 +1,13 @@
 {
   "schema": "canoe.patch.v1",
-  "version": "1.2.2",
+  "version": "1.2.3",
   "channel": "stable",
   "minShell": "1.2.0",
-  "notes": "Canoe local LWeb node with explicit WebCrypto Ed25519 identity provisioning, persistent IndexedDB epochs and publication replay guards, offline resolution, and opaque transport adapters.",
+  "notes": "Mobile-first offline SoCal topology map, cache-first app shell, touch navigation, and optional snapshot refresh.",
   "assets": [
     {
       "path": "./index.html",
-      "sha256": "ff7306d3dea07c334965e1b7f6d55fe7ceef9f2503513efc8d8eaf6be97a4c84"
+      "sha256": "e9ace0c4ff66ce29149b24c59e91ff32433f4a05d6e82aed1d724ff2803dde19"
     },
     {
       "path": "./runtime.js",
@@ -15,7 +15,7 @@
     },
     {
       "path": "./sw.js",
-      "sha256": "15a18e6d2e5185eaca9a3b27fd57a74e035ae106be4bdb9064425f460608d5e0"
+      "sha256": "1d8031f199034ccc5cef8ca8edf958e017337dd2eba891212411796a6c015a70"
     },
     {
       "path": "./manifest.webmanifest",
@@ -47,11 +47,15 @@
     },
     {
       "path": "./package.json",
-      "sha256": "0711cfd455ea8a56f56b00bea0b4869968547acfa35a5fc0720604ea364e0cae"
+      "sha256": "04e0d3d769a165f8646ba8c09bdb936445f151d1feafd0ae8ce89f1b40ca5d37"
     },
     {
       "path": "./NODE_RUNTIME.md",
       "sha256": "06187fcc1353a00435422e35d6c744b4ff9f438359982ab19a800352a4882cd4"
+    },
+    {
+      "path": "./socal/index.html",
+      "sha256": "c294560da4772ac2aeda4c665893fe21eef15a3fbd70bc0269d9a14c497793fa"
     }
   ]
 }
