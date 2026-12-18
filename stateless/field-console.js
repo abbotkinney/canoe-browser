@@ -92,7 +92,7 @@ async function refreshAndroidStatus() {
   if (!response.ok) throw new Error("BLE status HTTP " + response.status);
   const data = await response.json();
   androidBlePeers = Number(data.connected_peers || 0);
-  setStatus("radio-status", "Android LWeb host · " + androidBlePeers + " BLE peer(s) · " + Number(data.queued_frames || 0) + " queued", androidBlePeers > 0);
+  setStatus("radio-status", "Android LWeb host · " + androidBlePeers + " BLE peer(s) · " + Number(data.pending_frames ?? data.queued_frames ?? 0) + " pending", androidBlePeers > 0);
   setFaxEnabled();
   return data;
 }
@@ -217,14 +217,14 @@ async function sendFax() {
         setStatus("fax-status", "Queued RP13 frame " + (i + 1) + "/61 to " + result.queued_peers + " BLE peer(s)…", true);
       }
       let after = await refreshAndroidStatus();
-      for (let poll = 0; poll < 60 && after.queued_frames > 0; poll++) {
+      for (let poll = 0; poll < 60 && Number(after.pending_frames ?? after.queued_frames ?? 0) > 0; poll++) {
         await new Promise(resolve => setTimeout(resolve, 250));
         after = await refreshAndroidStatus();
       }
       const successfulWrites = after.gatt_write_successes - before.gatt_write_successes;
       const failedWrites = after.gatt_write_failures - before.gatt_write_failures;
-      const complete = after.queued_frames === 0 && successfulWrites >= expectedWrites && failedWrites === 0;
-      setStatus("fax-status", (complete ? "GATT transport accepted " : "GATT transport incomplete: ") + successfulWrites + "/" + expectedWrites + " frame writes · failures " + failedWrites + " · queue " + after.queued_frames + ". Verify the receiver CID below to prove image reconstruction.", complete);
+      const complete = Number(after.pending_frames ?? after.queued_frames ?? 0) === 0 && successfulWrites >= expectedWrites && failedWrites === 0;
+      setStatus("fax-status", (complete ? "GATT transport accepted " : "GATT transport incomplete: ") + successfulWrites + "/" + expectedWrites + " frame writes · failures " + failedWrites + " · pending " + Number(after.pending_frames ?? after.queued_frames ?? 0) + ". Verify the receiver CID below to prove image reconstruction.", complete);
     } else if (localMode === "desktop" && localSocket && localSocket.readyState === WebSocket.OPEN) {
       for (let i = 0; i < frames.length; i++) {
         if (localSocket.readyState !== WebSocket.OPEN) throw new Error("Local bus disconnected at frame " + i);
