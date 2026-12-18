@@ -47,7 +47,7 @@
     },
     {
       "path": "./sw.js",
-      "sha256": "87eba59d55ba71fa18fc9f4ba69e21b8a0b33dfc623e6865b9171d805845bc61"
+      "sha256": "4264efdf203eb7400452c897834c40350fc81619685397ec4593431e93807db0"
     },
     {
       "path": "./field-console.js",
