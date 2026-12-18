@@ -1,0 +1,129 @@
+/* Canoe field console: real endpoint probes and canonical RP13 fax framing. */
+const $ = (id) => document.getElementById(id);
+const RELAY = "https://lweb-topology-relay.onrender.com/healthz";
+const LOCAL_WS = "ws://127.0.0.1:8765";
+const TABLE_HASH = 0xed5de7e1;
+let localSocket = null;
+let installPrompt = null;
+let faxFramebuffer = null;
+
+export function packHello(nodeId, uptimeSeconds = 0) {
+  if (!Number.isInteger(nodeId) || nodeId < 1 || nodeId > 65534) throw new RangeError("node ID must be 1..65534");
+  const frame = new Uint8Array(13), view = new DataView(frame.buffer);
+  frame[0] = 0x01; view.setUint16(1, nodeId); view.setUint16(3, 0x0004);
+  view.setUint32(5, TABLE_HASH); view.setUint32(9, uptimeSeconds >>> 0);
+  return frame;
+}
+export function packFaxDelta(row, xorMask) {
+  if (!Number.isInteger(row) || row < 0 || row > 59) throw new RangeError("fax row must be 0..59");
+  const mask = Uint8Array.from(xorMask ?? []);
+  if (mask.length !== 10) throw new RangeError("fax row mask must be 10 bytes");
+  const frame = new Uint8Array(13); frame[0] = 0x12;
+  new DataView(frame.buffer).setUint16(1, row); frame.set(mask, 3); return frame;
+}
+export function buildFaxTransfer(framebuffer, nodeId, uptimeSeconds = 0) {
+  const target = Uint8Array.from(framebuffer ?? []);
+  if (target.length !== 600) throw new RangeError("fax framebuffer must be 600 bytes");
+  const frames = [packHello(nodeId, uptimeSeconds)];
+  for (let row = 0; row < 60; row++) frames.push(packFaxDelta(row, target.slice(row * 10, row * 10 + 10)));
+  return frames;
+}
+export function imageDataToFramebuffer(imageData, threshold = 128) {
+  if (!imageData || imageData.width !== 80 || imageData.height !== 60 || imageData.data.length !== 80 * 60 * 4) throw new RangeError("expected 80x60 RGBA image data");
+  const out = new Uint8Array(600);
+  for (let y = 0; y < 60; y++) for (let x = 0; x < 80; x++) {
+    const p = (y * 80 + x) * 4, gray = Math.round(.299 * imageData.data[p] + .587 * imageData.data[p + 1] + .114 * imageData.data[p + 2]);
+    if (gray >= threshold && imageData.data[p + 3] >= 128) out[y * 10 + (x >> 3)] |= 0x80 >> (x & 7);
+  }
+  return out;
+}
+function setStatus(id, text, ok = null) {
+  const el = $(id); if (!el) return; el.textContent = text;
+  el.classList.toggle("status-ok", ok === true); el.classList.toggle("status-bad", ok === false);
+}
+function setFaxEnabled() { if ($("fax-send")) $("fax-send").disabled = !faxFramebuffer || !localSocket || localSocket.readyState !== WebSocket.OPEN; }
+function applySkin(value) {
+  const skin = ["quiet", "sunlight", "lweb"].includes(value) ? value : "quiet";
+  document.body.dataset.skin = skin; if ($("skin")) $("skin").value = skin;
+  try { localStorage.setItem("canoe.skin.v1", skin); } catch {}
+}
+async function probeRelay() {
+  setStatus("relay-status", "Checking relay…");
+  $("probe-detail").textContent = RELAY;
+  try {
+    const response = await fetch(RELAY, {cache:"no-store", headers:{accept:"application/json"}});
+    if (!response.ok) throw new Error("HTTP " + response.status);
+    const data = await response.json();
+    const text = data.hostConnected ? "Relay online · host connected" : "Relay online · no radio host attached";
+    setStatus("relay-status", text, true);
+    $("probe-detail").textContent = JSON.stringify(data);
+  } catch (error) {
+    setStatus("relay-status", "Relay unreachable", false);
+    $("probe-detail").textContent = String(error.message || error);
+  }
+}
+function connectLocalNode() {
+  if (localSocket && (localSocket.readyState === WebSocket.OPEN || localSocket.readyState === WebSocket.CONNECTING)) {
+    if (localSocket.readyState === WebSocket.OPEN) { setStatus("radio-status", "Local bridge connected", true); return; }
+    setStatus("radio-status", "Connecting to local bridge…"); return;
+  }
+  setStatus("radio-status", "Connecting to 127.0.0.1:8765…");
+  try {
+    localSocket = new WebSocket(LOCAL_WS); localSocket.binaryType = "arraybuffer";
+    localSocket.onopen = () => { setStatus("radio-status", "Local WebSocket bridge connected", true); $("probe-detail").textContent = "Connected to " + LOCAL_WS + ". This proves the local socket answers, not that a radio peer is present."; setFaxEnabled(); };
+    localSocket.onerror = () => { setStatus("radio-status", "Local bridge connection failed", false); setFaxEnabled(); };
+    localSocket.onclose = () => { setStatus("radio-status", "Local bridge disconnected", false); setFaxEnabled(); };
+    localSocket.onmessage = (event) => {
+      const detail = event.data instanceof ArrayBuffer ? "Binary response " + event.data.byteLength + " bytes" : "Bridge response: " + String(event.data).slice(0,160);
+      $("probe-detail").textContent = detail;
+    };
+  } catch (error) { setStatus("radio-status", "Local bridge unavailable", false); $("probe-detail").textContent = String(error.message || error); }
+}
+async function loadFaxImage(file) {
+  if (!file) return;
+  const url = URL.createObjectURL(file), image = new Image();
+  try {
+    await new Promise((resolve,reject)=>{image.onload=resolve;image.onerror=reject;image.src=url;});
+    const canvas=$("fax-preview"), ctx=canvas.getContext("2d",{willReadFrequently:true});
+    ctx.fillStyle="#000";ctx.fillRect(0,0,80,60);
+    const sourceRatio=image.width/image.height,targetRatio=4/3;
+    let sx=0,sy=0,sw=image.width,sh=image.height;
+    if(sourceRatio>targetRatio){sw=Math.floor(image.height*targetRatio);sx=Math.floor((image.width-sw)/2);}
+    else{sh=Math.floor(image.width/targetRatio);sy=Math.floor((image.height-sh)/2);}
+    ctx.drawImage(image,sx,sy,sw,sh,0,0,80,60);
+    const data=ctx.getImageData(0,0,80,60);faxFramebuffer=imageDataToFramebuffer(data);
+    const rgba=ctx.getImageData(0,0,80,60);for(let i=0;i<rgba.data.length;i+=4){const on=(faxFramebuffer[(i/4/8)|0]&(0x80>>((i/4)%8)))!==0;rgba.data[i]=on?255:0;rgba.data[i+1]=on?255:0;rgba.data[i+2]=on?255:0;rgba.data[i+3]=255;}ctx.putImageData(rgba,0,0);
+    setStatus("fax-status","Image converted to 600 bytes. 61 RP13 frames ready; connect the local bridge to send.",true);
+  } catch(error) {faxFramebuffer=null;setStatus("fax-status","Image conversion failed: "+String(error.message||error),false);}
+  finally {URL.revokeObjectURL(url);setFaxEnabled();}
+}
+async function sendFax() {
+  if (!faxFramebuffer || !localSocket || localSocket.readyState !== WebSocket.OPEN) return;
+  const nodeId=Number($("fax-node").value);
+  let frames;
+  try { frames=buildFaxTransfer(faxFramebuffer,nodeId,Math.floor(Date.now()/1000)); }
+  catch(error){setStatus("fax-status",String(error.message||error),false);return;}
+  $("fax-send").disabled=true;
+  try {
+    for(let i=0;i<frames.length;i++){
+      if(localSocket.readyState!==WebSocket.OPEN)throw new Error("Local bridge disconnected at frame "+i);
+      localSocket.send(frames[i]);
+      setStatus("fax-status","Handing off RP13 frame "+(i+1)+"/"+frames.length+"…",true);
+      if(localSocket.bufferedAmount>65536) await new Promise(resolve=>setTimeout(resolve,30));
+      else await new Promise(resolve=>setTimeout(resolve,8));
+    }
+    setStatus("fax-status","61 frames handed to the local bridge. Remote ACK and completed-image receipt are not confirmed by this socket.",true);
+  } catch(error){setStatus("fax-status","Fax handoff stopped: "+String(error.message||error),false);}
+  finally{setFaxEnabled();}
+}
+function init() {
+  try { applySkin(localStorage.getItem("canoe.skin.v1") || "quiet"); } catch { applySkin("quiet"); }
+  $("skin")?.addEventListener("change",e=>applySkin(e.target.value));
+  $("probe-relay")?.addEventListener("click",probeRelay);
+  $("connect-node")?.addEventListener("click",connectLocalNode);
+  $("fax-image")?.addEventListener("change",e=>loadFaxImage(e.target.files?.[0]));
+  $("fax-send")?.addEventListener("click",sendFax);
+  window.addEventListener("beforeinstallprompt",e=>{e.preventDefault();installPrompt=e;if($("install"))$("install").hidden=false;});
+  $("install")?.addEventListener("click",async()=>{if(!installPrompt)return;installPrompt.prompt();await installPrompt.userChoice;installPrompt=null;$("install").hidden=true;});
+}
+if (typeof document !== "undefined") { if(document.readyState==="loading")document.addEventListener("DOMContentLoaded",init,{once:true});else init(); }
