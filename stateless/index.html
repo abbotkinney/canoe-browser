@@ -34,7 +34,7 @@ button,.tile,input{min-height:48px}a.tile{touch-action:manipulation}
 <section class="panel"><h2>Local node & LWeb cartridge</h2><div class="status"><span class="pill" id="lweb-status">Loading local cartridge…</span></div><p class="small" id="node-status">Canoe browser node · checking host capabilities</p><div class="panel" id="lweb-resource" hidden><div class="eyebrow" id="lweb-kind">LWeb resource</div><h2 id="lweb-title"></h2><p id="lweb-detail"></p><ul id="lweb-items"></ul></div></section>
 <section class="panel"><h2>LWeb network map</h2><p>Open the live map served by a private LWeb Node over your Tailscale network. The node host keeps frame ingress local; Canoe reads the map snapshot.</p><form class="search" id="map-nav"><input id="map-host" type="text" inputmode="url" placeholder="100.x.x.x · Tailscale IP of the LWeb host" aria-label="LWeb host Tailscale IP"><button>Open node map</button></form><p class="small">Uses the node host on port 8765. Only the private map and read-only resource APIs are exposed to the tailnet.</p></section>
 <section class="panel"><h2>Bell</h2><p>Ring the mesh for a sigil, a 6-character fingerprint of something, and every node answers: I have it, I don't, or silence. Fax pages arrive by sigil and play as 96 frames rendered on your phone.</p><a class="tile" href="./bell/index.html"><strong>Open Bell</strong><span class="small">Real RP13 frames · automatic nodes · verified answers</span></a></section>
-<section class="panel"><h2>SoCal transmitters</h2><p>Meshtastic, MeshCore, APRS and NOAA Weather Radio transmitters across Southern California, with the pathways between them and a path finder. Canoe verifies the RP13 engine before it shows any of it, and the map works offline.</p><a class="tile" href="./socal/index.html"><strong>Open the SoCal map</strong><span class="small">Third-party nodes · receive-only · BlueBox observation layer</span></a></section>
+<section class="panel"><h2>SoCal transmitters</h2><p>Southern California topology across Meshtastic, MeshCore, APRS and NOAA Weather Radio. The regional snapshot and map engine are stored with Canoe; no online tiles or connection are required. Refresh is optional.</p><a class="tile" href="./socal/index.html"><strong>Open offline-first SoCal map</strong><span class="small">Phone-first · pinch to zoom · touch routing · BlueBox observations</span></a></section>
 <section class="panel"><h2>LoRa & mesh field directory</h2><div class="grid">
 <a class="tile" href="https://meshtastic.org/docs/"><strong>Meshtastic</strong><span class="small">Mesh radio documentation</span></a>
 <a class="tile" href="https://meshcore.co.uk/"><strong>MeshCore</strong><span class="small">Mesh networking project</span></a>
@@ -50,7 +50,7 @@ button,.tile,input{min-height:48px}a.tile{touch-action:manipulation}
 
 <footer>Open implementation · no account · no tracking · no server-side user session.<br>Capabilities are granted by the trusted host, not by a web page. No arbitrary remote code is executed.</footer>
 <script>
-const KEY='canoe.stateless.state.v1'; const VERSION='1.2.0';
+const KEY='canoe.stateless.state.v1'; const VERSION='1.4.2';
 const $=id=>document.getElementById(id);
 let state={bookmarks:[]};
 try{state=Object.assign(state,JSON.parse(localStorage.getItem(KEY)||'{}'))}catch{}
