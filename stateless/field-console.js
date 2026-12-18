@@ -208,14 +208,23 @@ async function sendFax() {
     if (localMode === "android") {
       const before = await refreshAndroidStatus();
       if (androidBlePeers < 1) throw new Error("No connected BLE peers. Fax not sent.");
+      let expectedWrites = 0;
       for (let i = 0; i < frames.length; i++) {
         const response = await fetch(ANDROID_SEND, {method:"POST", headers:{"Content-Type":"application/octet-stream"}, body:frames[i]});
         const result = await response.json();
         if (!response.ok || result.accepted !== true) throw new Error(result.error || "Native BLE bridge rejected frame " + (i + 1));
+        expectedWrites += Number(result.queued_peers || 0);
         setStatus("fax-status", "Queued RP13 frame " + (i + 1) + "/61 to " + result.queued_peers + " BLE peer(s)…", true);
       }
-      const after = await refreshAndroidStatus();
-      setStatus("fax-status", "61 frames accepted into native BLE queues. Queue: " + after.queued_frames + " · GATT write failures: " + after.gatt_write_failures + ". Receiver reconstruction still needs verification.", after.gatt_write_failures === before.gatt_write_failures);
+      let after = await refreshAndroidStatus();
+      for (let poll = 0; poll < 60 && after.queued_frames > 0; poll++) {
+        await new Promise(resolve => setTimeout(resolve, 250));
+        after = await refreshAndroidStatus();
+      }
+      const successfulWrites = after.gatt_write_successes - before.gatt_write_successes;
+      const failedWrites = after.gatt_write_failures - before.gatt_write_failures;
+      const complete = after.queued_frames === 0 && successfulWrites >= expectedWrites && failedWrites === 0;
+      setStatus("fax-status", (complete ? "GATT transport accepted " : "GATT transport incomplete: ") + successfulWrites + "/" + expectedWrites + " frame writes · failures " + failedWrites + " · queue " + after.queued_frames + ". Verify the receiver CID below to prove image reconstruction.", complete);
     } else if (localMode === "desktop" && localSocket && localSocket.readyState === WebSocket.OPEN) {
       for (let i = 0; i < frames.length; i++) {
         if (localSocket.readyState !== WebSocket.OPEN) throw new Error("Local bus disconnected at frame " + i);
