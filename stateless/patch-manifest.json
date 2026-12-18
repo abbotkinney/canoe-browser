@@ -15,7 +15,7 @@
     },
     {
       "path": "./sw.js",
-      "sha256": "e085224301ea371a6a6dd44d99e89e9416ef68beafcaa0a60e965d9d5fb19ba8"
+      "sha256": "ebae8b4783b01de6665a4e7a267007ca59aef96913fbd63bcae4a589b010adaf"
     },
     {
       "path": "./manifest.webmanifest",
@@ -47,7 +47,7 @@
     },
     {
       "path": "./package.json",
-      "sha256": "0d128854838768638c533eae44dc23dfc27234d5890bc77eb1424c2f8a52c9c1"
+      "sha256": "db4c2728d22cf2188c45c9622c441f99b2426538b2e9ca7b52661fd3b1050f95"
     },
     {
       "path": "./NODE_RUNTIME.md",
@@ -55,7 +55,7 @@
     },
     {
       "path": "./socal/index.html",
-      "sha256": "b62ab260e51d89fecb79f14246f53d410dea7c4e4b3849b51d122bcc9af7a910"
+      "sha256": "178b4cca4e862cd630e13d91a99728f94f5936a60370fb2b4908a752f0303661"
     },
     {
       "path": "./socal/vendor/topology-core.js",
