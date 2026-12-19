@@ -8,9 +8,9 @@ function set(id,text){const e=$(id);if(e)e.textContent=text}
 export function parseOscarRequest(line){
  if(typeof line!=="string"||line.length>512||!/^RESOLVE /.test(line)||/[^\x20-\x7e]/.test(line))return {ok:false,reason:"Use printable ASCII: RESOLVE <reference> [budget=…]."};
  const parts=line.trim().split(/\s+/);if(parts.length<2||parts.length>3)return {ok:false,reason:"Expected one reference and optional budget."};
- const ref=parts[1];let valid=ref==="self"||/^obj:[0-9a-f]{64}$/.test(ref)||/^route:[A-Za-z0-9_.-]{1,64}$/.test(ref)||/^(table|row):[A-Za-z0-9_.-]{1,64}@[1-9][0-9]*#[0-9a-f]{64}(?:\/[0-9]+)?$/.test(ref);
+ const ref=parts[1];let valid=ref==="self"||/^obj:[0-9a-f]{64}$/.test(ref)||/^route:[A-Za-z0-9_.-]{1,64}$/.test(ref)||/^table:[A-Za-z0-9_.-]{1,64}@[1-9][0-9]*#[0-9a-f]{64}$/.test(ref)||/^row:[A-Za-z0-9_.-]{1,64}@[1-9][0-9]*#[0-9a-f]{64}\\/[0-9]+$/.test(ref);
  if(!valid)return {ok:false,reason:"Reference is not valid OSCAR syntax."};
- if(parts[2]&&!/^budget=(?:(?:bytes|cpu_ms|wall_ms|retries):[0-9]+)(?:,(?:bytes|cpu_ms|wall_ms|retries):[0-9]+)*$/.test(parts[2]))return {ok:false,reason:"Budget syntax is invalid."};
+ if(parts[2]){if(!/^budget=(?:(?:bytes|cpu_ms|wall_ms|retries):[0-9]+)(?:,(?:bytes|cpu_ms|wall_ms|retries):[0-9]+)*$/.test(parts[2]))return {ok:false,reason:"Budget syntax is invalid."};const keys=parts[2].slice(7).split(",").map(x=>x.split(":")[0]);if(new Set(keys).size!==keys.length)return {ok:false,reason:"Budget keys cannot repeat."};}
  if(ref==="self"&&parts[2])return {ok:false,reason:"RESOLVE self is constant-size; omit the budget."};
  return {ok:true,request:line.trim(),reference:ref};
 }
