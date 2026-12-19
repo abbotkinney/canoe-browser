@@ -1,9 +1,9 @@
 {
   "schema": "canoe.patch.v1",
-  "version": "1.2.4",
+  "version": "1.2.5",
   "channel": "stable",
   "minShell": "1.2.0",
-  "notes": "Canoe skins, live relay and local-node probes, RP13 image fax handoff, and offline Scene96 animation preview. Fax handoff reports local bridge submission separately from remote receipt.",
+  "notes": "Canoe field console adds nearby BLE peer status, OSCAR RESOLVE request validation/export, and automatic hands-free voice segmentation to local WebM files. Audio transfer over RP13 is not yet defined.",
   "assets": [
     {
       "path": "./runtime.js",
@@ -43,11 +43,11 @@
     },
     {
       "path": "./index.html",
-      "sha256": "f275af0f1df2a314dee1f22d6cbbafa762e8012c633346916db02034ab6147ff"
+      "sha256": "431e12120a2faed7d7abde8eb962382999e7c0ab5596cd3b62af9578097b02f1"
     },
     {
       "path": "./sw.js",
-      "sha256": "4264efdf203eb7400452c897834c40350fc81619685397ec4593431e93807db0"
+      "sha256": "0eff2eea387d3a8ea89154a7c25224ec1f2d4060642584bf51edf8ca246289a2"
     },
     {
       "path": "./field-console.js",
@@ -76,6 +76,14 @@
     {
       "path": "./canoe-512.png",
       "sha256": "06e705fb0b4edda17d430f3baf431c08ce8d504adbb328e9b956d2015dbdf2e0"
+    },
+    {
+      "path": "./field.html",
+      "sha256": "6dd2c3f38fcc104fb687b1990742071226afb3783b44d7f68d0cd3f244c4a1fa"
+    },
+    {
+      "path": "./field-talk.js",
+      "sha256": "ec5e23b270c0b622e0fb0abf88903a7f92ecfe9302521f4ee8bcd9f77387cf94"
     }
   ]
 }
