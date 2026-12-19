@@ -77,7 +77,9 @@ export class LWebRTCDataChannelMesh {
   async start() {
     if (this.started) return;
     this.started = true;
-    this.unsubscribe = await this.subscribeSignals(message => this.handleSignal(message));
+    this.unsubscribe = await this.subscribeSignals(message => {
+      this.handleSignal(message).catch(error => this.onPeer({ state:"signal-rejected", message:String(error?.message || error) }));
+    });
     const announcement = await createSignedPeerAnnouncement({ nodeRuntime: this.nodeRuntime });
     await this.sendSignal({ op: "announce", announcement });
     this.onPeer({ state: "announced", gateway_id: announcement.gateway_id });
@@ -114,7 +116,7 @@ export class LWebRTCDataChannelMesh {
     const state = { peer, pc, channel: null, makingOffer: true, polite: localId > peer.gateway_id };
     this.peers.set(peer.gateway_id, state);
     pc.onicecandidate = event => {
-      if (event.candidate) this.emitSignal({ op: "ice", to: peer.gateway_id, from: localId, candidate: event.candidate }).catch(error => this.onPeer({state:"signal-error",gateway_id:peer.gateway_id,message:String(error.message||error)}));
+      if (event.candidate) this.emitSignal({ op: "ice", to: peer.gateway_id, from: localId, candidate: event.candidate.toJSON ? event.candidate.toJSON() : { candidate:event.candidate.candidate, sdpMid:event.candidate.sdpMid, sdpMLineIndex:event.candidate.sdpMLineIndex, usernameFragment:event.candidate.usernameFragment } }).catch(error => this.onPeer({state:"signal-error",gateway_id:peer.gateway_id,message:String(error.message||error)}));
     };
     pc.ondatachannel = event => this.attachChannel(state, event.channel);
     pc.onconnectionstatechange = () => this.onPeer({ state: pc.connectionState, gateway_id: peer.gateway_id });
@@ -123,7 +125,7 @@ export class LWebRTCDataChannelMesh {
     try {
       const offer = await pc.createOffer();
       await pc.setLocalDescription(offer);
-      await this.emitSignal({ op: "offer", to: peer.gateway_id, from: localId, description: pc.localDescription });
+      await this.emitSignal({ op: "offer", to: peer.gateway_id, from: localId, description: { type:pc.localDescription.type, sdp:pc.localDescription.sdp } });
       state.makingOffer = false;
     } catch (error) {
       this.peers.delete(peer.gateway_id); pc.close(); throw error;
@@ -161,12 +163,12 @@ export class LWebRTCDataChannelMesh {
       const pc = new this.RTCPeerConnectionImpl(this.rtcConfiguration);
       const created = { peer, pc, channel: null, makingOffer: false, polite: this.nodeRuntime.getIdentity().gateway_id > peer.gateway_id };
       this.peers.set(peer.gateway_id, created);
-      pc.onicecandidate = event => { if (event.candidate) this.emitSignal({ op:"ice", to:peer.gateway_id, from:this.nodeRuntime.getIdentity().gateway_id, candidate:event.candidate }).catch(()=>{}); };
+      pc.onicecandidate = event => { if (event.candidate) this.emitSignal({ op:"ice", to:peer.gateway_id, from:this.nodeRuntime.getIdentity().gateway_id, candidate:event.candidate.toJSON ? event.candidate.toJSON() : { candidate:event.candidate.candidate, sdpMid:event.candidate.sdpMid, sdpMLineIndex:event.candidate.sdpMLineIndex, usernameFragment:event.candidate.usernameFragment } }).catch(()=>{}); };
       pc.ondatachannel = event => this.attachChannel(created, event.channel);
       pc.onconnectionstatechange = () => this.onPeer({ state:pc.connectionState, gateway_id:peer.gateway_id });
       await pc.setRemoteDescription(message.description);
       const answer = await pc.createAnswer(); await pc.setLocalDescription(answer);
-      await this.emitSignal({ op:"answer", to:peer.gateway_id, from:this.nodeRuntime.getIdentity().gateway_id, description:pc.localDescription });
+      await this.emitSignal({ op:"answer", to:peer.gateway_id, from:this.nodeRuntime.getIdentity().gateway_id, description:{ type:pc.localDescription.type, sdp:pc.localDescription.sdp } });
       return;
     }
     if (!state || state.peer.gateway_id !== verifiedPeer.gateway_id) return;
