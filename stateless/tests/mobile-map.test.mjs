@@ -43,7 +43,7 @@ test("service worker caches the map, data, protocol vectors and outline before n
   for (const asset of ["./socal/index.html","./socal/socal.json","./socal/vendor/ca-outline.json","./socal/vendor/vectors.json","./socal/vendor/rp13_state_engine.js","./socal/vendor/topology-core.js","./icon-192.png","./icon-512.png"]) {
     assert.ok(worker.includes(asset), "missing offline asset: " + asset);
   }
-  assert.match(worker, /canoe-shell-v1\.7\.1/);
+  assert.match(worker, /canoe-shell-v1\.7\.2/);
   assert.match(worker, /if\(!refresh\)\{const cached=await caches\.match/);
   assert.match(worker, /searchParams\.has\('refresh'\)/);
 });
