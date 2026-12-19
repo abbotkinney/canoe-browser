@@ -1,9 +1,9 @@
 {
   "schema": "canoe.patch.v1",
-  "version": "1.2.5",
+  "version": "1.2.6",
   "channel": "stable",
   "minShell": "1.2.0",
-  "notes": "Canoe field console adds nearby BLE peer status, OSCAR RESOLVE request validation/export, automatic hands-free voice segmentation to local audio files, and playback for compatible node text/audio events. Audio transfer over RP13 is not yet defined.",
+  "notes": "Field console adds RP13 HELLO submission to connected BLE peers, OSCAR RESOLVE request validation/export, hands-free voice segmentation to local audio files, and barge-in playback for compatible node text/audio events. The bridge does not yet define radio audio-file transport or the five-bit parent-child handshake.",
   "assets": [
     {
       "path": "./runtime.js",
@@ -79,11 +79,11 @@
     },
     {
       "path": "./field.html",
-      "sha256": "e84890fb252b46132be1278151dd3b49185e39ab0e33603a6e0e0374503617d9"
+      "sha256": "62f2abb04c439477dbda10fe226eef170328a1731bbee835ab4aef9757d3cc78"
     },
     {
       "path": "./field-talk.js",
-      "sha256": "ec974a023bb3057d6393fcac4b2d159053c8a70bd948a58b2bd49c94e4fb6515"
+      "sha256": "435d837840924e5b830ab7bbc6d5738492ee5f9fd6a98495e0c0070fa8a3c741"
     }
   ]
 }
