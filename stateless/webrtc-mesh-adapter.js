@@ -9,7 +9,13 @@ const validFrame = frame => {
   const b = asBytes(frame);
   return (b.length === 13 || b.length === 19) && (b[0] >>> 6) === 1;
 };
-const canonical = value => JSON.stringify(value, Object.keys(value).sort());
+const stable = value => {
+  if (Array.isArray(value)) return value.map(stable);
+  if (value && typeof value === "object") return Object.fromEntries(Object.keys(value).sort().map(key => [key, stable(value[key])]));
+  return value;
+};
+const canonical = value => JSON.stringify(stable(value));
+const announcementBytes = value => enc.encode("lweb.peer-announcement/1\\0" + canonical(value));
 
 export async function createSignedPeerAnnouncement({ nodeRuntime, now = () => Math.floor(Date.now()/1000), ttlSeconds = 90, carriers = ["webrtc"] } = {}) {
   if (!nodeRuntime?.getIdentity || !nodeRuntime?.identityProvider?.sign) throw new TypeError("initialized Canoe node runtime is required");
@@ -22,7 +28,7 @@ export async function createSignedPeerAnnouncement({ nodeRuntime, now = () => Ma
     table_hash: identity.cartridges[0][0], issued_at: issued, expires_at: issued + ttlSeconds,
     carriers: [...new Set(carriers)].sort()
   };
-  const signature = await nodeRuntime.identityProvider.sign("lweb.peer-announcement/1", enc.encode(JSON.stringify(unsigned)));
+  const signature = await nodeRuntime.identityProvider.sign("lweb.peer-announcement/1", announcementBytes(unsigned));
   return Object.freeze({ ...unsigned, signature: hex(signature) });
 }
 
@@ -90,7 +96,7 @@ export class LWebRTCDataChannelMesh {
     try {
       const offer = await pc.createOffer();
       await pc.setLocalDescription(offer);
-      await this.sendSignal({ op: "offer", to: peer.gateway_id, from: localId, description: pc.localDescription });
+      await this.sendSignal({ op: "offer", to: peer.gateway_id, from: localId, announcement: await createSignedPeerAnnouncement({ nodeRuntime: this.nodeRuntime }), description: pc.localDescription });
       state.makingOffer = false;
     } catch (error) {
       this.peers.delete(peer.gateway_id); pc.close(); throw error;
@@ -131,7 +137,7 @@ export class LWebRTCDataChannelMesh {
       pc.onconnectionstatechange = () => this.onPeer({ state:pc.connectionState, gateway_id:peer.gateway_id });
       await pc.setRemoteDescription(message.description);
       const answer = await pc.createAnswer(); await pc.setLocalDescription(answer);
-      await this.sendSignal({ op:"answer", to:peer.gateway_id, from:this.nodeRuntime.getIdentity().gateway_id, description:pc.localDescription });
+      await this.sendSignal({ op:"answer", to:peer.gateway_id, from:this.nodeRuntime.getIdentity().gateway_id, announcement: await createSignedPeerAnnouncement({ nodeRuntime:this.nodeRuntime }), description:pc.localDescription });
       return;
     }
     if (!state) return;
