@@ -255,7 +255,8 @@ document.querySelectorAll("[data-request]").forEach(el=>el.addEventListener("cli
 $("validateAsk").addEventListener("click",()=>{const p=parseOscarRequest($("oscarRequest").value.trim());set("askResult",p.ok?"VALID OSCAR RESOLVE REQUEST\n"+p.request:"REFUSED\n"+p.reason)});
 $("askNodes").addEventListener("click",async()=>{const p=parseOscarRequest($("oscarRequest").value.trim());if(!p.ok){set("askResult","REFUSED\n"+p.reason);return}try{const d=await sendApp("oscar.request",{request:p.request,to_node_id:0});set("askResult","OSCAR request queued to "+d.queued_peers+" nearby peer(s). Waiting for node replies…");}catch(e){set("askResult","OSCAR send failed: "+String(e.message||e))}});
 $("saveAsk").addEventListener("click",()=>{const p=parseOscarRequest($("oscarRequest").value.trim());if(!p.ok){set("askResult","REFUSED\n"+p.reason);return}download(new Blob([JSON.stringify({protocol:"oscar.resolve/1",request:p.request},null,2)],{type:"application/json"}),"oscar-request.json");set("askResult","Saved oscar-request.json.")});
-$("connect").addEventListener("click",connectNode);\n$("connectMesh").addEventListener("click",connectBrowserMesh);
+$("connect").addEventListener("click",connectNode);
+$("connectMesh").addEventListener("click",connectBrowserMesh);
 $("refresh").addEventListener("click",()=>refreshPeers().catch(e=>set("peerList",String(e.message||e))));
 $("sendHello").addEventListener("click",sendHello);
 $("startTalk").addEventListener("click",startTalk);
