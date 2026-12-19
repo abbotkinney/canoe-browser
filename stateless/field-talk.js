@@ -1,4 +1,6 @@
 import { RPJWebSocketAdapter, CanoeMeshLifecycle } from "./rpj-websocket-adapter.js";
+import { LWebRTCDataChannelMesh } from "./webrtc-mesh-adapter.js";
+import { createRPJSessionBridge } from "./browser-host.js";
 const $=id=>document.getElementById(id);
 const ANDROID_HEALTH="http://127.0.0.1:8765/v1/health";
 const ANDROID_STATUS="http://127.0.0.1:8766/v1/status";
@@ -6,7 +8,7 @@ const ANDROID_MESSAGES="http://127.0.0.1:8766/v1/messages";
 const ANDROID_SEND="http://127.0.0.1:8766/v1/message/send";
 const ANDROID_LINK="http://127.0.0.1:8765/v1/hyperlink";
 const RP13_SEND="http://127.0.0.1:8766/v1/rp13/send";
-let peerCount=0,peers=[],localNodeId=0,active=false,stream=null,context=null,analyser=null,source=null,raf=0,recorder=null,speechStarted=0,lastVoice=0,pollHandle=0,peerRefreshHandle=0,pollBusy=false,mediaMime="",meshLifecycle=null;
+let peerCount=0,peers=[],localNodeId=0,active=false,stream=null,context=null,analyser=null,source=null,raf=0,recorder=null,speechStarted=0,lastVoice=0,pollHandle=0,peerRefreshHandle=0,pollBusy=false,mediaMime="",meshLifecycle=null,rtcMesh=null,rpjSession=null;
 const VOICE_THRESHOLD=0.035,SILENCE_MS=850,MIN_SEGMENT_MS=300,MAX_SEGMENT_MS=2000,MAX_AUDIO_BYTES=5600;
 const phySessions=new Map(),verifiedPeers=new Set(),sentOffers=new Set();
 const incomingAudioQueue=[];let incomingPlaying=false;
@@ -55,22 +57,47 @@ async function connectNode(){
 
 async function connectBrowserMesh(){
  const config=window.__LWEB_MESH_BOOTSTRAP__;
- if(!config){set("meshState","Browser stream not provisioned");set("meshDetail","This stateless page needs a host-issued short-lived read token and a provisioned LWebNodeRuntime. No shared secret is embedded in the page.");return}
+ if(!config){set("meshState","Browser stream not provisioned");set("meshDetail","This stateless page needs a host-issued one-use join code and a provisioned LWebNodeRuntime. No shared secret is embedded in the page.");return}
  try{
+  if(rtcMesh)await rtcMesh.stop();
   if(meshLifecycle)await meshLifecycle.stop();
+  if(rpjSession)rpjSession.close();
+  let localIdentity;
+  try{localIdentity=config.nodeRuntime.getIdentity();}catch{localIdentity=await config.nodeRuntime.initialize();}
+  rpjSession=config.sessionBridge||await createRPJSessionBridge({
+   apiBase:config.apiBase,joinCode:config.joinCode,gatewayId:localIdentity.gateway_id
+  });
   const adapter=new RPJWebSocketAdapter({
-   url:config.streamUrl,tokenProvider:config.tokenProvider,signEnvelope:config.signEnvelope,
+   url:config.streamUrl,tokenProvider:rpjSession.tokenProvider,signEnvelope:rpjSession.signEnvelope,
    onStatus:s=>{set("meshState",s.state);if(s.message)set("meshDetail",s.message);else if(s.anchor_crc32)set("meshDetail","Subscribed · anchors "+s.anchor_crc32);},
    WebSocketImpl:config.WebSocketImpl
   });
+  if(config.rtcConfiguration){
+   if(typeof config.verifyPinnedKey!=="function"||typeof config.sentinelAuthorize!=="function"||typeof config.crawlwayObserve!=="function")
+    throw new Error("WebRTC requires pinned identity verification, Sentinel authorization and Crawlway observation callbacks");
+   rtcMesh=new LWebRTCDataChannelMesh({
+    nodeRuntime:config.nodeRuntime,sendSignal:message=>adapter.sendSignal(message),
+    subscribeSignals:handler=>adapter.subscribeSignals(handler),
+    verifyPinnedKey:config.verifyPinnedKey,sentinelAuthorize:config.sentinelAuthorize,
+    crawlwayObserve:config.crawlwayObserve,rtcConfiguration:config.rtcConfiguration,
+    onPeer:async event=>{
+     set("meshDetail","WebRTC "+event.state+" · peer "+(event.gateway_id??""));
+     if(event.state==="discovered"&&config.autoConnectPeers===true&&localIdentity.gateway_id<event.gateway_id){
+      try{await rtcMesh.connect(event.announcement)}catch(error){set("meshDetail","Peer connect rejected: "+String(error.message||error));}
+     }
+    }
+   });
+   if(!config.adapterHub.adapters?.has(rtcMesh.adapter_id))config.adapterHub.addAdapter(rtcMesh);
+  }
   meshLifecycle=new CanoeMeshLifecycle({
    nodeRuntime:config.nodeRuntime,adapterHub:config.adapterHub,adapter,
    anchorIds:config.anchorIds||[],
-   onFrame:item=>{set("meshDetail","RPJ frame received via "+item.adapter_id+" · "+item.frame.length+" bytes · "+(item.status||"admitted"));if(typeof config.onFrame==="function")config.onFrame(item);}
+   onFrame:item=>{set("meshDetail","RP-13 frame received via "+item.adapter_id+" · "+item.frame.length+" bytes · "+(item.status||"admitted"));if(typeof config.onFrame==="function")config.onFrame(item);}
   });
   const identity=await meshLifecycle.start();
+  if(rtcMesh)await rtcMesh.start();
   set("meshState","Browser node online · "+identity.gateway_id);
-  set("meshDetail","Canoe runtime identity initialized; RPJ WebSocket attached. Peer discovery and authorization remain separate layers.");
+  set("meshDetail","Host-issued session active. Signed peer discovery and WebRTC are enabled when a pinned peer verifier and ICE configuration are provisioned.");
  }catch(e){set("meshState","Browser mesh unavailable");set("meshDetail",String(e.message||e));}
 }
 
@@ -80,19 +107,8 @@ async function sendHello(){
  try{const r=await fetch(RP13_SEND,{method:"POST",headers:{"Content-Type":"application/octet-stream"},body:frame});const d=await r.json();if(!r.ok||d.accepted!==true)throw Error(d.error||"HELLO rejected");set("hostDetail","13-byte RP13 HELLO queued to "+d.queued_peers+" peer(s). Application messages use the separate LWeb PHY channel.");}catch(e){set("hostDetail","HELLO failed: "+String(e.message||e))}
 }
 async function startParentChildDiscovery(){
- if(!localNodeId)return;
- for(const peer of peers){
-  const peerId=Number(peer.id);if(!Number.isInteger(peerId)||peerId<1||peerId>65534||peerId===localNodeId)continue;
-  const prior=phySessions.get(peerId);
-  if(prior&&prior.state!=="round-trip-observed"&&Date.now()-prior.startedAt>15000){phySessions.delete(peerId);sentOffers.delete(peerId);}
-  if(localNodeId>peerId||verifiedPeers.has(peerId)||sentOffers.has(peerId))continue;
-  const parentSigil=fiveBitSigil(localNodeId),childSigil=fiveBitSigil(peerId),edgeToken=fiveBitEdge(parentSigil,childSigil);
-  if(edgeToken>31||parentSigil===childSigil){set("phyState","Sigil collision");set("phyDetail","Five-bit collision between nodes "+localNodeId+" and "+peerId+"; no PHY edge claimed.");continue;}
-  const session={sessionId:randomHex(8),parentId:localNodeId,childId:peerId,parentSigil,childSigil,edgeToken,tableHash:"ed5de7e1",parentNonce:randomHex(16),role:"parent",state:"offer-sent",startedAt:Date.now()};
-  phySessions.set(peerId,session);sentOffers.add(peerId);
-  try{await sendApp("sigil.parent.offer",{to_node_id:peerId,session_id:session.sessionId,parent_node_id:localNodeId,child_node_id:peerId,parent_sigil:parentSigil,child_sigil:childSigil,edge_token:edgeToken,table_hash:session.tableHash,parent_nonce:session.parentNonce});set("phyState","Negotiating");set("phyDetail","Parent offer sent to node "+peerId+" · 5-bit edge "+edgeToken+". Waiting for reciprocal challenge.");}
-  catch(e){sentOffers.delete(peerId);set("phyState","PHY transport unavailable");set("phyDetail",String(e.message||e));}
- }
+ set("phyState","Legacy sigil challenge disabled");
+ set("phyDetail","The five-bit XOR challenge is retained only for compatibility tests. No live membership or reachability edge is created until the upgraded 36/72-symbol specification is ratified.");
 }
 function validFiveBit(n){return Number.isInteger(n)&&n>=0&&n<=31}
 async function recordPhyLink(peerId,session){
@@ -139,7 +155,7 @@ async function handlePhy(m){
 }
 function answerOscar(request){
  const parsed=parseOscarRequest(request);if(!parsed.ok)return {status:"REFUSE",detail:parsed.reason};
- if(parsed.reference==="self")return {status:"OK",ref:"self",info:{identity:"lweb-node-"+localNodeId,node_id:localNodeId,caps:["rp13-v1","lweb.app-message/1","sigil.parent-child/1","voice.audio"],routes:["map","resource","rp13","voice"],authority:"none-implied"}};
+ if(parsed.reference==="self")return {status:"OK",ref:"self",info:{identity:"lweb-node-"+localNodeId,node_id:localNodeId,caps:["rp13-v1","lweb.app-message/1","voice.audio"],routes:["map","resource","rp13","voice"],authority:"none-implied"}};
  if(parsed.reference.startsWith("route:")){
   const route=parsed.reference.slice(6),routes={map:"/v1/map",resource:"/v1/catalog",rp13:"RP13 v1 BLE frame transport",voice:"LWeb application audio messages"};
   return routes[route]?{status:"OK",ref:parsed.reference,info:{route,target:routes[route],authority:"none"}}:{status:"DEFER",ref:parsed.reference,info:{missing:"route_not_available"}};

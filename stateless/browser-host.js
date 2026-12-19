@@ -208,3 +208,79 @@ export async function createBrowserLWebNode({
     throw error;
   }
 }
+
+
+/* Obtain a short-lived host-issued RPJ session and keep the RPJ HMAC key server-side.
+ * The one-use join code should be entered by the operator, never baked into the static bundle.
+ */
+export async function createRPJSessionBridge({
+  apiBase,joinCode,gatewayId,fetchImpl=globalThis.fetch,now=()=>Math.floor(Date.now()/1000)
+}={}) {
+  if(typeof apiBase!=="string"||!/^https:\/\//i.test(apiBase)&&!/^http:\/\/(localhost|127\.0.0.1)(:\d+)?$/i.test(apiBase))fail("ERR_RPJ_API_ORIGIN");
+  if(typeof joinCode!=="string"||joinCode.length<16||joinCode.length>256)fail("ERR_RPJ_JOIN_CODE");
+  if(!validU32(gatewayId)||gatewayId===0)fail("ERR_RPJ_GATEWAY_ID");
+  if(typeof fetchImpl!=="function")fail("ERR_FETCH_UNAVAILABLE");
+  const base=apiBase.replace(/\/$/,"");
+  const response=await fetchImpl(base+"/v1/session",{
+    method:"POST",cache:"no-store",credentials:"omit",
+    headers:{"Content-Type":"application/json"},
+    body:JSON.stringify({join_code:joinCode,gateway_id:gatewayId})
+  });
+  const session=await response.json();
+  if(!response.ok||typeof session.token!=="string"||session.token_type!=="Bearer"||
+     session.gateway_id!==gatewayId||!Number.isSafeInteger(session.expires_at)||
+     !Array.isArray(session.scopes)||!session.scopes.includes("read")||!session.scopes.includes("publish"))
+    fail("ERR_RPJ_SESSION_ISSUE");
+  let token=session.token,expiresAt=session.expires_at,closed=false;
+  const tokenProvider=async()=>{
+    if(closed)fail("ERR_RPJ_SESSION_CLOSED");
+    if(expiresAt<=now()+20)fail("ERR_RPJ_SESSION_EXPIRED_REJOIN_REQUIRED");
+    return token;
+  };
+  const signEnvelope=async(frame)=>{
+    if(closed)fail("ERR_RPJ_SESSION_CLOSED");
+    const bytes=copyBytes(frame);
+    if(bytes.length!==13)fail("ERR_RPJ_SIGN_FRAME_SIZE");
+    const binary=Array.from(bytes,x=>String.fromCharCode(x)).join("");
+    const encoded=btoa(binary);
+    const signed=await fetchImpl(base+"/v1/sign",{
+      method:"POST",cache:"no-store",credentials:"omit",
+      headers:{"Content-Type":"application/json","Authorization":"Bearer "+token},
+      body:JSON.stringify({frame:encoded})
+    });
+    const envelope=await signed.json();
+    if(!signed.ok||envelope.rpj!==1||envelope.n!==session.node_id||
+       !Array.isArray(envelope.f)||envelope.f.length!==1||envelope.f[0]!==encoded||
+       typeof envelope.sig!=="string")fail("ERR_RPJ_HOST_SIGNING");
+    return envelope;
+  };
+  return Object.freeze({
+    nodeId:session.node_id,gatewayId:session.gateway_id,expiresAt,
+    tokenProvider,signEnvelope,
+    close(){closed=true;token="";expiresAt=0;}
+  });
+}
+
+
+/* Compose the stateless field-console bootstrap from an already provisioned and pinned
+ * browser identity. The join code is one-use and is held only in page memory.
+ */
+export async function createCanoeMeshBootstrap({
+  pinnedFingerprint,activeTableHash,activeDictCrc32,registry,anchorIds=[],
+  capabilities=["telemetry.read"],apiBase,streamUrl,joinCode,
+  verifyPinnedKey,sentinelAuthorize,crawlwayObserve,rtcConfiguration,
+  autoConnectPeers=false,indexedDB=globalThis.indexedDB,crypto=globalThis.crypto
+}={}) {
+  if(typeof streamUrl!=="string"||!/^wss:\/\//i.test(streamUrl)&&!/^ws:\/\/(localhost|127\.0\.0\.1)(:\d+)?\//i.test(streamUrl))
+    fail("ERR_RPJ_STREAM_URL");
+  if(typeof verifyPinnedKey!=="function"||typeof sentinelAuthorize!=="function"||typeof crawlwayObserve!=="function")
+    fail("ERR_MESH_POLICY_HOOKS_REQUIRED");
+  const host=await createBrowserLWebNode({
+    pinnedFingerprint,activeTableHash,activeDictCrc32,registry,anchorIds,capabilities,indexedDB,crypto
+  });
+  return Object.freeze({
+    nodeRuntime:host.node,adapterHub:host.adapterHub,apiBase,streamUrl,joinCode,
+    verifyPinnedKey,sentinelAuthorize,crawlwayObserve,rtcConfiguration,autoConnectPeers,
+    close:host.close
+  });
+}
