@@ -31,3 +31,8 @@ Provision both STUN and TURN in `rtcConfiguration.iceServers`. TURN credentials 
 ## Not claimed
 
 Automated browser-mock tests validate signature, signaling, ICE configuration and DataChannel frame preservation. They do not prove two real browsers can connect through a deployed TURN service, nor do they prove physical LoRa, BLE, Reticulum or LXMF interoperability. Those require a live two-host test and radio hardware.
+
+
+## Sentinel and Crawlway hooks
+
+The adapter requires host-provided `sentinelAuthorize` and `crawlwayObserve` callbacks. Sentinel authorization is default-deny and is checked before initiating or accepting a peer connection. Crawlway receives verified peer encounter evidence but cannot grant membership. These are integration hooks, not an implementation of the not-yet-ratified upgraded Sentinel/Crawlway/MNP specification. The MNP group-hydration adapter remains disabled until its identity, hydration, cache-admission and splice contracts are authoritative.
