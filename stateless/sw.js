@@ -1,5 +1,5 @@
-const CACHE='canoe-shell-v1.2.4';
-const ASSETS=['./','./index.html','./runtime.js','./lweb-canoe.js','./lweb-spec-v1.js','./lweb-spec-v1.json','./sha256.js','./node-runtime.js','./browser-host.js','./field-console.js','./scene96.js','./scene96-demo.html','./manifest.webmanifest','./canoe-icon.svg','./canoe-192.png','./canoe-512.png','./patch-manifest.json'];
+const CACHE='canoe-shell-v1.2.5';
+const ASSETS=['./','./index.html','./runtime.js','./lweb-canoe.js','./lweb-spec-v1.js','./lweb-spec-v1.json','./sha256.js','./node-runtime.js','./browser-host.js','./field-console.js','./field.html','./field-talk.js','./scene96.js','./scene96-demo.html','./manifest.webmanifest','./canoe-icon.svg','./canoe-192.png','./canoe-512.png','./patch-manifest.json'];
 self.addEventListener('install',event=>event.waitUntil(caches.open(CACHE).then(c=>c.addAll(ASSETS)).then(()=>self.skipWaiting())));
 self.addEventListener('activate',event=>event.waitUntil((async()=>{for(const k of await caches.keys())if(k.startsWith('canoe-shell-')&&k!==CACHE)await caches.delete(k);await self.clients.claim()})()));
 self.addEventListener('message',event=>{if(event.data?.type==='SKIP_WAITING')self.skipWaiting()});
