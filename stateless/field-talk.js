@@ -59,8 +59,8 @@ async function connectBrowserMesh(){
  const config=window.__LWEB_MESH_BOOTSTRAP__;
  if(!config){set("meshState","Browser stream not provisioned");set("meshDetail","This stateless page needs a host-issued one-use join code and a provisioned LWebNodeRuntime. No shared secret is embedded in the page.");return}
  try{
-  if(meshLifecycle)await meshLifecycle.stop();
   if(rtcMesh)await rtcMesh.stop();
+  if(meshLifecycle)await meshLifecycle.stop();
   if(rpjSession)rpjSession.close();
   let localIdentity;
   try{localIdentity=config.nodeRuntime.getIdentity();}catch{localIdentity=await config.nodeRuntime.initialize();}
@@ -72,32 +72,30 @@ async function connectBrowserMesh(){
    onStatus:s=>{set("meshState",s.state);if(s.message)set("meshDetail",s.message);else if(s.anchor_crc32)set("meshDetail","Subscribed · anchors "+s.anchor_crc32);},
    WebSocketImpl:config.WebSocketImpl
   });
-  meshLifecycle=new CanoeMeshLifecycle({
-   nodeRuntime:config.nodeRuntime,adapterHub:config.adapterHub,adapter,
-   anchorIds:config.anchorIds||[],
-   onFrame:item=>{set("meshDetail","RPJ frame received via "+item.adapter_id+" · "+item.frame.length+" bytes · "+(item.status||"admitted"));if(typeof config.onFrame==="function")config.onFrame(item);}
-  });
-  const identity=await meshLifecycle.start();
-  if(config.rtcConfiguration&&typeof config.verifyPinnedKey==="function"){
+  if(config.rtcConfiguration){
+   if(typeof config.verifyPinnedKey!=="function"||typeof config.sentinelAuthorize!=="function"||typeof config.crawlwayObserve!=="function")
+    throw new Error("WebRTC requires pinned identity verification, Sentinel authorization and Crawlway observation callbacks");
    rtcMesh=new LWebRTCDataChannelMesh({
     nodeRuntime:config.nodeRuntime,sendSignal:message=>adapter.sendSignal(message),
     subscribeSignals:handler=>adapter.subscribeSignals(handler),
-    verifyPinnedKey:config.verifyPinnedKey,
-    sentinelAuthorize:config.sentinelAuthorize,crawlwayObserve:config.crawlwayObserve,
-    rtcConfiguration:config.rtcConfiguration,
+    verifyPinnedKey:config.verifyPinnedKey,sentinelAuthorize:config.sentinelAuthorize,
+    crawlwayObserve:config.crawlwayObserve,rtcConfiguration:config.rtcConfiguration,
     onPeer:async event=>{
      set("meshDetail","WebRTC "+event.state+" · peer "+(event.gateway_id??""));
-     if(event.state==="discovered"&&config.autoConnectPeers===true&&identity.gateway_id<event.gateway_id){
+     if(event.state==="discovered"&&config.autoConnectPeers===true&&localIdentity.gateway_id<event.gateway_id){
       try{await rtcMesh.connect(event.announcement)}catch(error){set("meshDetail","Peer connect rejected: "+String(error.message||error));}
      }
-    },
-    onFrame:item=>{
-     set("meshDetail","RP-13 frame received over WebRTC DataChannel · "+item.frame.length+" bytes");
-     if(typeof config.onFrame==="function")config.onFrame(item);
     }
    });
-   await rtcMesh.start();
+   if(!config.adapterHub.adapters?.has(rtcMesh.adapter_id))config.adapterHub.addAdapter(rtcMesh);
   }
+  meshLifecycle=new CanoeMeshLifecycle({
+   nodeRuntime:config.nodeRuntime,adapterHub:config.adapterHub,adapter,
+   anchorIds:config.anchorIds||[],
+   onFrame:item=>{set("meshDetail","RP-13 frame received via "+item.adapter_id+" · "+item.frame.length+" bytes · "+(item.status||"admitted"));if(typeof config.onFrame==="function")config.onFrame(item);}
+  });
+  const identity=await meshLifecycle.start();
+  if(rtcMesh)await rtcMesh.start();
   set("meshState","Browser node online · "+identity.gateway_id);
   set("meshDetail","Host-issued session active. Signed peer discovery and WebRTC are enabled when a pinned peer verifier and ICE configuration are provisioned.");
  }catch(e){set("meshState","Browser mesh unavailable");set("meshDetail",String(e.message||e));}
