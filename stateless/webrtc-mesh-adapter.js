@@ -29,7 +29,7 @@ export async function createSignedPeerAnnouncement({ nodeRuntime, now = () => Ma
     table_hash: identity.cartridges[0][0], issued_at: issued, expires_at: issued + ttlSeconds,
     carriers: [...new Set(carriers)].sort()
   };
-  const signature = await nodeRuntime.identityProvider.sign("lweb.peer-announcement/1", announcementBytes(unsigned));
+  const signature = await nodeRuntime.identityProvider.sign("lweb.peer-announcement/1", enc.encode(canonical(unsigned)));
   return Object.freeze({ ...unsigned, signature: hex(signature) });
 }
 
@@ -50,7 +50,7 @@ export async function verifyPeerAnnouncement(announcement, { verifyPinnedKey, no
   if (hex(digest) !== unsigned.fingerprint) throw new Error("peer fingerprint mismatch");
   const key = await crypto.subtle.importKey("raw", rawKey, { name: "Ed25519" }, false, ["verify"]);
   const sig = Uint8Array.from(signature.match(/../g), x => parseInt(x,16));
-  const ok = await crypto.subtle.verify({ name: "Ed25519" }, key, sig, enc.encode(JSON.stringify(unsigned)));
+  const ok = await crypto.subtle.verify({ name: "Ed25519" }, key, sig, announcementBytes(unsigned));
   if (!ok) throw new Error("peer announcement signature invalid");
   return Object.freeze({ ...unsigned });
 }
