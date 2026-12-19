@@ -58,6 +58,7 @@ test("WebRTC mesh uses authenticated signaling and preserves RP13 frame bytes",a
     sendSignal:async m=>sent.push(m),
     subscribeSignals:async handler=>{handlers.push(handler);return ()=>{};},
     verifyPinnedKey:async d=>d.gateway_id===20,
+    sentinelAuthorize:async()=>true,crawlwayObserve:async()=>{},
     rtcConfiguration:{iceServers:[{urls:"stun:stun.example.test:3478"},{urls:"turn:turn.example.test:3478",username:"u",credential:"p"}]},
     RTCPeerConnectionImpl:MockPeerConnection
   });
@@ -85,7 +86,7 @@ test("higher gateway ID cannot initiate a competing offer",async()=>{
   const remoteAnnouncement=await createSignedPeerAnnouncement({nodeRuntime:remote});
   const mesh=new LWebRTCDataChannelMesh({
     nodeRuntime:local,sendSignal:async()=>{},subscribeSignals:async()=>()=>{},
-    verifyPinnedKey:async()=>true,rtcConfiguration:{iceServers:[{urls:"stun:stun.example.test"}]},
+    verifyPinnedKey:async()=>true,sentinelAuthorize:async()=>true,crawlwayObserve:async()=>{},rtcConfiguration:{iceServers:[{urls:"stun:stun.example.test"}]},
     RTCPeerConnectionImpl:MockPeerConnection
   });
   await assert.rejects(()=>mesh.connect(remoteAnnouncement),/lower gateway ID/);
