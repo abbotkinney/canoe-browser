@@ -1,4 +1,6 @@
 import { RPJWebSocketAdapter, CanoeMeshLifecycle } from "./rpj-websocket-adapter.js";
+import { LWebRTCDataChannelMesh } from "./webrtc-mesh-adapter.js";
+import { createRPJSessionBridge } from "./browser-host.js";
 const $=id=>document.getElementById(id);
 const ANDROID_HEALTH="http://127.0.0.1:8765/v1/health";
 const ANDROID_STATUS="http://127.0.0.1:8766/v1/status";
@@ -6,7 +8,7 @@ const ANDROID_MESSAGES="http://127.0.0.1:8766/v1/messages";
 const ANDROID_SEND="http://127.0.0.1:8766/v1/message/send";
 const ANDROID_LINK="http://127.0.0.1:8765/v1/hyperlink";
 const RP13_SEND="http://127.0.0.1:8766/v1/rp13/send";
-let peerCount=0,peers=[],localNodeId=0,active=false,stream=null,context=null,analyser=null,source=null,raf=0,recorder=null,speechStarted=0,lastVoice=0,pollHandle=0,peerRefreshHandle=0,pollBusy=false,mediaMime="",meshLifecycle=null;
+let peerCount=0,peers=[],localNodeId=0,active=false,stream=null,context=null,analyser=null,source=null,raf=0,recorder=null,speechStarted=0,lastVoice=0,pollHandle=0,peerRefreshHandle=0,pollBusy=false,mediaMime="",meshLifecycle=null,rtcMesh=null,rpjSession=null;
 const VOICE_THRESHOLD=0.035,SILENCE_MS=850,MIN_SEGMENT_MS=300,MAX_SEGMENT_MS=2000,MAX_AUDIO_BYTES=5600;
 const phySessions=new Map(),verifiedPeers=new Set(),sentOffers=new Set();
 const incomingAudioQueue=[];let incomingPlaying=false;
@@ -55,11 +57,16 @@ async function connectNode(){
 
 async function connectBrowserMesh(){
  const config=window.__LWEB_MESH_BOOTSTRAP__;
- if(!config){set("meshState","Browser stream not provisioned");set("meshDetail","This stateless page needs a host-issued short-lived read token and a provisioned LWebNodeRuntime. No shared secret is embedded in the page.");return}
+ if(!config){set("meshState","Browser stream not provisioned");set("meshDetail","This stateless page needs a host-issued one-use join code and a provisioned LWebNodeRuntime. No shared secret is embedded in the page.");return}
  try{
   if(meshLifecycle)await meshLifecycle.stop();
+  if(rtcMesh)await rtcMesh.stop();
+  if(rpjSession)rpjSession.close();
+  rpjSession=config.sessionBridge||await createRPJSessionBridge({
+   apiBase:config.apiBase,joinCode:config.joinCode,gatewayId:config.nodeRuntime.getIdentity().gateway_id
+  });
   const adapter=new RPJWebSocketAdapter({
-   url:config.streamUrl,tokenProvider:config.tokenProvider,signEnvelope:config.signEnvelope,
+   url:config.streamUrl,tokenProvider:rpjSession.tokenProvider,signEnvelope:rpjSession.signEnvelope,
    onStatus:s=>{set("meshState",s.state);if(s.message)set("meshDetail",s.message);else if(s.anchor_crc32)set("meshDetail","Subscribed · anchors "+s.anchor_crc32);},
    WebSocketImpl:config.WebSocketImpl
   });
@@ -69,8 +76,26 @@ async function connectBrowserMesh(){
    onFrame:item=>{set("meshDetail","RPJ frame received via "+item.adapter_id+" · "+item.frame.length+" bytes · "+(item.status||"admitted"));if(typeof config.onFrame==="function")config.onFrame(item);}
   });
   const identity=await meshLifecycle.start();
+  if(config.rtcConfiguration&&typeof config.verifyPinnedKey==="function"){
+   rtcMesh=new LWebRTCDataChannelMesh({
+    nodeRuntime:config.nodeRuntime,sendSignal:message=>adapter.sendSignal(message),
+    subscribeSignals:handler=>adapter.subscribeSignals(handler),
+    verifyPinnedKey:config.verifyPinnedKey,rtcConfiguration:config.rtcConfiguration,
+    onPeer:async event=>{
+     set("meshDetail","WebRTC "+event.state+" · peer "+(event.gateway_id??""));
+     if(event.state==="discovered"&&config.autoConnectPeers===true){
+      try{await rtcMesh.connect(event.announcement)}catch(error){set("meshDetail","Peer connect rejected: "+String(error.message||error));}
+     }
+    },
+    onFrame:item=>{
+     set("meshDetail","RP-13 frame received over WebRTC DataChannel · "+item.frame.length+" bytes");
+     if(typeof config.onFrame==="function")config.onFrame(item);
+    }
+   });
+   await rtcMesh.start();
+  }
   set("meshState","Browser node online · "+identity.gateway_id);
-  set("meshDetail","Canoe runtime identity initialized; RPJ WebSocket attached. Peer discovery and authorization remain separate layers.");
+  set("meshDetail","Host-issued session active. Signed peer discovery and WebRTC are enabled when a pinned peer verifier and ICE configuration are provisioned.");
  }catch(e){set("meshState","Browser mesh unavailable");set("meshDetail",String(e.message||e));}
 }
 
