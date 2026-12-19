@@ -31,6 +31,9 @@ function sendApp(type,fields={}){
 async function refreshPeers(){
  const r=await fetch(ANDROID_STATUS,{cache:"no-store"});if(!r.ok)throw Error("BLE status HTTP "+r.status);
  const d=await r.json();peerCount=Number(d.connected_peers||0);peers=Array.isArray(d.peers)?d.peers:[];
+ const present=new Set(peers.map(p=>Number(p.id)));
+ for(const id of Array.from(verifiedPeers))if(!present.has(id))verifiedPeers.delete(id);
+ for(const id of Array.from(sentOffers))if(!present.has(id)){sentOffers.delete(id);phySessions.delete(id);}
  set("peerState",peerCount+" connected BLE peer(s)");set("peerList",peers.length?peers.map(p=>"Node "+p.id).join(" · "):"Connected radio links are present; peer HELLO identities are still being learned.");
  $("sendHello").disabled=!(localNodeId>0&&peerCount>0);
  set("phyPeers",verifiedPeers.size+" PHY links");
