@@ -3,7 +3,6 @@ import assert from "node:assert/strict";
 import { webcrypto } from "node:crypto";
 import { createSignedPeerAnnouncement, verifyPeerAnnouncement, LWebRTCDataChannelMesh } from "../webrtc-mesh-adapter.js";
 
-globalThis.crypto = webcrypto;
 const bytesToHex = b => Array.from(new Uint8Array(b),x=>x.toString(16).padStart(2,"0")).join("");
 async function identity(gatewayId) {
   const pair=await webcrypto.subtle.generateKey({name:"Ed25519"},false,["sign","verify"]);
