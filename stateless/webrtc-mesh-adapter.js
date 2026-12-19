@@ -27,6 +27,8 @@ export async function createSignedPeerAnnouncement({ nodeRuntime, now = () => Ma
     v: 1, gateway_id: identity.gateway_id, key_epoch: identity.key_epoch,
     fingerprint: identity.fingerprint, pubkey_ed25519: hex(identity.pubkey_ed25519),
     table_hash: identity.cartridges[0][0], issued_at: issued, expires_at: issued + ttlSeconds,
+    can_relay: identity.can_relay === true,
+    capabilities: nodeRuntime.capabilities?.list?.() || [],
     carriers: [...new Set(carriers)].sort()
   };
   const signature = await nodeRuntime.identityProvider.sign("lweb.peer-announcement/1", enc.encode(canonical(unsigned)));
@@ -41,6 +43,8 @@ export async function verifyPeerAnnouncement(announcement, { verifyPinnedKey, no
       !/^[0-9a-f]{64}$/.test(announcement.pubkey_ed25519 || "") ||
       !/^[0-9a-f]{64}$/.test(announcement.fingerprint || "") ||
       !/^[0-9a-f]{128}$/.test(announcement.signature || "") ||
+      !Array.isArray(announcement.capabilities) || announcement.capabilities.some(x => typeof x !== "string") ||
+      typeof announcement.can_relay !== "boolean" ||
       typeof verifyPinnedKey !== "function") throw new Error("invalid or expired peer announcement");
   const { signature, ...unsigned } = announcement;
   const trusted = await verifyPinnedKey(unsigned);
@@ -56,12 +60,14 @@ export async function verifyPeerAnnouncement(announcement, { verifyPinnedKey, no
 }
 
 export class LWebRTCDataChannelMesh {
-  constructor({ nodeRuntime, sendSignal, subscribeSignals, verifyPinnedKey, rtcConfiguration,
+  constructor({ nodeRuntime, sendSignal, subscribeSignals, verifyPinnedKey, sentinelAuthorize, crawlwayObserve, rtcConfiguration,
     onFrame = () => {}, onPeer = () => {}, RTCPeerConnectionImpl = globalThis.RTCPeerConnection,
     maxMessageBytes = 64 * 1024 } = {}) {
     if (!nodeRuntime?.getIdentity || !nodeRuntime?.identityProvider?.sign) throw new TypeError("nodeRuntime is required");
     if (typeof sendSignal !== "function" || typeof subscribeSignals !== "function") throw new TypeError("authenticated signaling callbacks are required");
     if (typeof verifyPinnedKey !== "function") throw new TypeError("pinned peer verifier is required");
+    if (typeof sentinelAuthorize !== "function") throw new TypeError("sentinel authorization policy is required");
+    if (typeof crawlwayObserve !== "function") throw new TypeError("crawlway observation hook is required");
     if (typeof RTCPeerConnectionImpl !== "function") throw new TypeError("WebRTC is unavailable");
     if (!rtcConfiguration || !Array.isArray(rtcConfiguration.iceServers) ||
         !rtcConfiguration.iceServers.some(s => (Array.isArray(s.urls) ? s.urls : [s.urls]).some(u => /^stun:/i.test(u || ""))) ||
@@ -69,7 +75,8 @@ export class LWebRTCDataChannelMesh {
       throw new TypeError("both STUN and TURN ICE servers are required");
     }
     this.nodeRuntime = nodeRuntime; this.sendSignal = sendSignal; this.subscribeSignals = subscribeSignals;
-    this.verifyPinnedKey = verifyPinnedKey; this.rtcConfiguration = rtcConfiguration;
+    this.verifyPinnedKey = verifyPinnedKey; this.sentinelAuthorize = sentinelAuthorize;
+    this.crawlwayObserve = crawlwayObserve; this.rtcConfiguration = rtcConfiguration;
     this.onFrame = onFrame; this.onPeer = onPeer; this.RTCPeerConnectionImpl = RTCPeerConnectionImpl;
     this.maxMessageBytes = maxMessageBytes; this.peers = new Map(); this.started = false; this.unsubscribe = null;
   }
@@ -108,6 +115,8 @@ export class LWebRTCDataChannelMesh {
 
   async connect(announcement) {
     const peer = await verifyPeerAnnouncement(announcement, { verifyPinnedKey: this.verifyPinnedKey });
+    await this.crawlwayObserve(peer, { carrier:"webrtc-signaling", observed_at:Math.floor(Date.now()/1000) });
+    if (await this.sentinelAuthorize(peer, { action:"connect", carrier:"webrtc" }) !== true) throw new Error("sentinel policy denied peer connection");
     const localId = this.nodeRuntime.getIdentity().gateway_id;
     if (peer.gateway_id === localId) throw new Error("cannot connect a node to itself");
     if (localId > peer.gateway_id) throw new Error("only the lower gateway ID initiates the WebRTC offer");
@@ -153,10 +162,15 @@ export class LWebRTCDataChannelMesh {
     if (message.to !== undefined && message.to !== localId) return;
     if (message.op === "announce") {
       const peer = await verifyPeerAnnouncement(message.announcement, { verifyPinnedKey: this.verifyPinnedKey });
-      this.onPeer({ state: "discovered", gateway_id: peer.gateway_id, announcement: peer });
+      await this.crawlwayObserve(peer, { carrier:"webrtc-signaling", observed_at:Math.floor(Date.now()/1000) });
+      const allowed = await this.sentinelAuthorize(peer, { action:"discover", carrier:"webrtc" });
+      this.onPeer({ state: allowed ? "discovered" : "quarantined", gateway_id: peer.gateway_id, announcement: peer });
+      return;
       return;
     }
     const verifiedPeer = await this.verifySignedSignal(message);
+    await this.crawlwayObserve(verifiedPeer, { carrier:"webrtc-signaling", observed_at:Math.floor(Date.now()/1000) });
+    if (await this.sentinelAuthorize(verifiedPeer, { action:"connect", carrier:"webrtc" }) !== true) throw new Error("sentinel policy denied signaling peer");
     const state = this.peers.get(message.from);
     if (message.op === "offer" && !state) {
       const peer = verifiedPeer;
