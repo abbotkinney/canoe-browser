@@ -87,6 +87,7 @@ export class LWebRTCDataChannelMesh {
 
   async start() {
     if (this.started) return;
+    this.closed = false;
     this.started = true;
     this.unsubscribe = await this.subscribeSignals(message => {
       this.handleSignal(message).catch(error => this.onPeer({ state:"signal-rejected", message:String(error?.message || error) }));
