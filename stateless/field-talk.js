@@ -85,7 +85,7 @@ async function connectBrowserMesh(){
     verifyPinnedKey:config.verifyPinnedKey,rtcConfiguration:config.rtcConfiguration,
     onPeer:async event=>{
      set("meshDetail","WebRTC "+event.state+" · peer "+(event.gateway_id??""));
-     if(event.state==="discovered"&&config.autoConnectPeers===true){
+     if(event.state==="discovered"&&config.autoConnectPeers===true&&identity.gateway_id<event.gateway_id){
       try{await rtcMesh.connect(event.announcement)}catch(error){set("meshDetail","Peer connect rejected: "+String(error.message||error));}
      }
     },
