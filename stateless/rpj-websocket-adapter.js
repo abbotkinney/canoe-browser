@@ -2,6 +2,13 @@
  * The RP-13 frame stays opaque. Credentials and signing stay host-injected.
  */
 const asBytes = value => value instanceof Uint8Array ? value : new Uint8Array(value);
+const toBase64 = bytes => {
+  let binary = "";
+  for (let i = 0; i < bytes.length; i += 0x8000) {
+    binary += String.fromCharCode(...bytes.subarray(i, i + 0x8000));
+  }
+  return btoa(binary);
+};
 const fromHex = value => {
   if (typeof value !== "string" || !/^(?:[0-9a-f]{26}|[0-9a-f]{38})$/i.test(value)) {
     throw new Error("invalid RPJ frame hex");
@@ -165,8 +172,9 @@ export class RPJWebSocketAdapter {
     const socket = await this.open();
     if (socket.readyState !== 1) throw new Error("RPJ WebSocket is not open");
     const envelope = await this.signEnvelope(bytes, peerGatewayId);
-    if (!envelope || envelope.rpj !== 1 || !Array.isArray(envelope.f) || envelope.f.length !== 1) {
-      throw new Error("host signer returned an invalid RPJ envelope");
+    if (!envelope || envelope.rpj !== 1 || !Array.isArray(envelope.f) ||
+        envelope.f.length !== 1 || envelope.f[0] !== toBase64(bytes)) {
+      throw new Error("host signer returned an invalid or frame-mismatched RPJ envelope");
     }
     socket.send(JSON.stringify(envelope));
     return { adapter_overhead_bytes: new TextEncoder().encode(JSON.stringify(envelope)).length - bytes.length };
