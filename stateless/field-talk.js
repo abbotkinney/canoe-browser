@@ -107,6 +107,10 @@ async function sendHello(){
  try{const r=await fetch(RP13_SEND,{method:"POST",headers:{"Content-Type":"application/octet-stream"},body:frame});const d=await r.json();if(!r.ok||d.accepted!==true)throw Error(d.error||"HELLO rejected");set("hostDetail","13-byte RP13 HELLO queued to "+d.queued_peers+" peer(s). Application messages use the separate LWeb PHY channel.");}catch(e){set("hostDetail","HELLO failed: "+String(e.message||e))}
 }
 async function startParentChildDiscovery(){
+ set("phyState","Legacy sigil challenge disabled");
+ set("phyDetail","The five-bit XOR challenge is retained only for compatibility tests. No live membership or reachability edge is created until the upgraded 36/72-symbol specification is ratified.");
+ return;
+ /* Historical implementation retained below for source archaeology only.
  if(!localNodeId)return;
  for(const peer of peers){
   const peerId=Number(peer.id);if(!Number.isInteger(peerId)||peerId<1||peerId>65534||peerId===localNodeId)continue;
@@ -121,6 +125,7 @@ async function startParentChildDiscovery(){
   catch(e){sentOffers.delete(peerId);set("phyState","PHY transport unavailable");set("phyDetail",String(e.message||e));}
  }
 }
+*/
 function validFiveBit(n){return Number.isInteger(n)&&n>=0&&n<=31}
 async function recordPhyLink(peerId,session){
  const body={local_node_id:localNodeId,peer_node_id:peerId,parent_sigil:session.parentSigil,child_sigil:session.childSigil,edge_token:session.edgeToken,table_hash:session.tableHash,session_id:session.sessionId,role:session.role,round_trip_ms:Math.min(600000,Math.max(0,Date.now()-session.startedAt)),observed_at_ms:Date.now()};
@@ -166,7 +171,7 @@ async function handlePhy(m){
 }
 function answerOscar(request){
  const parsed=parseOscarRequest(request);if(!parsed.ok)return {status:"REFUSE",detail:parsed.reason};
- if(parsed.reference==="self")return {status:"OK",ref:"self",info:{identity:"lweb-node-"+localNodeId,node_id:localNodeId,caps:["rp13-v1","lweb.app-message/1","sigil.parent-child/1","voice.audio"],routes:["map","resource","rp13","voice"],authority:"none-implied"}};
+ if(parsed.reference==="self")return {status:"OK",ref:"self",info:{identity:"lweb-node-"+localNodeId,node_id:localNodeId,caps:["rp13-v1","lweb.app-message/1","voice.audio"],routes:["map","resource","rp13","voice"],authority:"none-implied"}};
  if(parsed.reference.startsWith("route:")){
   const route=parsed.reference.slice(6),routes={map:"/v1/map",resource:"/v1/catalog",rp13:"RP13 v1 BLE frame transport",voice:"LWeb application audio messages"};
   return routes[route]?{status:"OK",ref:parsed.reference,info:{route,target:routes[route],authority:"none"}}:{status:"DEFER",ref:parsed.reference,info:{missing:"route_not_available"}};
