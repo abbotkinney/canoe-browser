@@ -216,11 +216,11 @@ export async function createBrowserLWebNode({
 export async function createRPJSessionBridge({
   apiBase,joinCode,gatewayId,fetchImpl=globalThis.fetch,now=()=>Math.floor(Date.now()/1000)
 }={}) {
-  if(typeof apiBase!=="string"||!/^https:\/\//i.test(apiBase)&&!/^http:\/\/(localhost|127\.0\.0\.1)(:\\d+)?$/i.test(apiBase))fail("ERR_RPJ_API_ORIGIN");
+  if(typeof apiBase!=="string"||!/^https:\/\//i.test(apiBase)&&!/^http:\/\/(localhost|127\.0.0.1)(:\d+)?$/i.test(apiBase))fail("ERR_RPJ_API_ORIGIN");
   if(typeof joinCode!=="string"||joinCode.length<16||joinCode.length>256)fail("ERR_RPJ_JOIN_CODE");
   if(!validU32(gatewayId)||gatewayId===0)fail("ERR_RPJ_GATEWAY_ID");
   if(typeof fetchImpl!=="function")fail("ERR_FETCH_UNAVAILABLE");
-  const base=apiBase.replace(/\\/$/,"");
+  const base=apiBase.replace(/\/$/,"");
   const response=await fetchImpl(base+"/v1/session",{
     method:"POST",cache:"no-store",credentials:"omit",
     headers:{"Content-Type":"application/json"},
