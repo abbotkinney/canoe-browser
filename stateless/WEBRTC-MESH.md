@@ -36,3 +36,35 @@ Automated browser-mock tests validate signature, signaling, ICE configuration an
 ## Sentinel and Crawlway hooks
 
 The adapter requires host-provided `sentinelAuthorize` and `crawlwayObserve` callbacks. Sentinel authorization is default-deny and is checked before initiating or accepting a peer connection. Crawlway receives verified peer encounter evidence but cannot grant membership. These are integration hooks, not an implementation of the not-yet-ratified upgraded Sentinel/Crawlway/MNP specification. The MNP group-hydration adapter remains disabled until its identity, hydration, cache-admission and splice contracts are authoritative.
+
+
+## Host bootstrap composition
+
+The static field console reads `window.__LWEB_MESH_BOOTSTRAP__`. A trusted host bootstrap script can create it from an already provisioned, pinned browser identity:
+
+```js
+import { createCanoeMeshBootstrap } from "./browser-host.js";
+
+window.__LWEB_MESH_BOOTSTRAP__ = await createCanoeMeshBootstrap({
+  pinnedFingerprint: operatorPinnedFingerprint,
+  activeTableHash,
+  activeDictCrc32,
+  registry,
+  anchorIds,
+  capabilities: ["telemetry.read"],
+  apiBase: "https://mesh.example",
+  streamUrl: "wss://mesh.example/v1/stream",
+  joinCode: oneUseOperatorJoinCode,
+  verifyPinnedKey,
+  sentinelAuthorize,
+  crawlwayObserve,
+  rtcConfiguration: {
+    iceServers: [
+      { urls: "stun:stun.example:3478" },
+      { urls: "turns:turn.example:5349", username: shortLivedTurnUser, credential: shortLivedTurnCredential }
+    ]
+  }
+});
+```
+
+The browser identity must already be provisioned in IndexedDB and pinned out of band. The join code is one-use and should be injected per tester/session, not committed into the static page. The factory does not create or silently replace an identity.
