@@ -63,7 +63,7 @@
     },
     {
       "path": "./package.json",
-      "sha256": "ffaf6568c1b7c343bf5595daafeb498aa5b8fadc19a1d41fa994c16ec8cef89b"
+      "sha256": "88cefd4c504acbaa0987e900cbeff78f081f8a4273cd0a38d69aed1eeb4c201c"
     },
     {
       "path": "./canoe-icon.svg",
@@ -83,7 +83,7 @@
     },
     {
       "path": "./field-talk.js",
-      "sha256": "ec5e23b270c0b622e0fb0abf88903a7f92ecfe9302521f4ee8bcd9f77387cf94"
+      "sha256": "bcd5ce9a6265a32de808e75b6dd9ab275706c89350f3f1c9a4bbc8be87def211"
     }
   ]
 }
