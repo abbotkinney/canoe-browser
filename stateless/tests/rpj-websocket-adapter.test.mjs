@@ -53,6 +53,16 @@ test("RPJ adapter requires host signing for outbound and never stores a shared k
   assert.ok(result.adapter_overhead_bytes>=0);
   assert.equal(JSON.parse(socket.sent[1]).sig,"host-signed");
   await adapter.close();
+  const mismatched=new RPJWebSocketAdapter({
+    url:"wss://mesh.example/v1/stream",tokenProvider:async()=>"r".repeat(32),
+    signEnvelope:async()=>({rpj:1,ts:1,n:7,f:[Buffer.from(new Uint8Array(13).fill(2)).toString("base64")],sig:"host-signed"}),
+    WebSocketImpl:MockWebSocket
+  });
+  const mismatchOpening=mismatched.open();
+  await new Promise(resolve=>setImmediate(resolve));
+  const mismatchSocket=MockWebSocket.instances.at(-1);mismatchSocket.open();await mismatchOpening;
+  await assert.rejects(()=>mismatched.send(new Uint8Array(13).fill(1)),/frame-mismatched/);
+  await mismatched.close();
   const receiveOnly=new RPJWebSocketAdapter({
     url:"wss://mesh.example/v1/stream",tokenProvider:async()=>"r".repeat(32),WebSocketImpl:MockWebSocket
   });
