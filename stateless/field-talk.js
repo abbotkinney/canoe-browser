@@ -73,7 +73,8 @@ async function connectBrowserMesh(){
   set("meshDetail","Canoe runtime identity initialized; RPJ WebSocket attached. Peer discovery and authorization remain separate layers.");
  }catch(e){set("meshState","Browser mesh unavailable");set("meshDetail",String(e.message||e));}
 }
-\nasync function sendHello(){
+
+async function sendHello(){
  if(!(localNodeId>0&&peerCount>0)){set("hostDetail","HELLO not sent: connect the phone node and at least one BLE peer first.");return}
  const frame=new Uint8Array(13),view=new DataView(frame.buffer);frame[0]=0x01;view.setUint16(1,localNodeId);view.setUint16(3,0x0004);view.setUint32(5,0xed5de7e1);view.setUint32(9,Math.floor(Date.now()/1000)>>>0);
  try{const r=await fetch(RP13_SEND,{method:"POST",headers:{"Content-Type":"application/octet-stream"},body:frame});const d=await r.json();if(!r.ok||d.accepted!==true)throw Error(d.error||"HELLO rejected");set("hostDetail","13-byte RP13 HELLO queued to "+d.queued_peers+" peer(s). Application messages use the separate LWeb PHY channel.");}catch(e){set("hostDetail","HELLO failed: "+String(e.message||e))}
