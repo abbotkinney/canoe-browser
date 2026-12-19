@@ -86,7 +86,7 @@ test("higher gateway ID cannot initiate a competing offer",async()=>{
   const remoteAnnouncement=await createSignedPeerAnnouncement({nodeRuntime:remote});
   const mesh=new LWebRTCDataChannelMesh({
     nodeRuntime:local,sendSignal:async()=>{},subscribeSignals:async()=>()=>{},
-    verifyPinnedKey:async()=>true,sentinelAuthorize:async()=>true,crawlwayObserve:async()=>{},rtcConfiguration:{iceServers:[{urls:"stun:stun.example.test"}]},
+    verifyPinnedKey:async()=>true,sentinelAuthorize:async()=>true,crawlwayObserve:async()=>{},rtcConfiguration:{iceServers:[{urls:"stun:stun.example.test"},{urls:"turn:turn.example.test",username:"u",credential:"p"}]},
     RTCPeerConnectionImpl:MockPeerConnection
   });
   await assert.rejects(()=>mesh.connect(remoteAnnouncement),/lower gateway ID/);
