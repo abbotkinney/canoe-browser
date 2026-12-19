@@ -218,4 +218,5 @@ $("sendHello").addEventListener("click",sendHello);
 $("startTalk").addEventListener("click",startTalk);
 $("stopTalk").addEventListener("click",stopTalk);
 window.addEventListener("beforeunload",()=>{stopTalk();if(pollHandle)clearInterval(pollHandle);if(peerRefreshHandle)clearInterval(peerRefreshHandle)});
+window.addEventListener("load",()=>{connectNode().finally(()=>startTalk())},{once:true});
 }
