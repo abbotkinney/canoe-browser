@@ -56,6 +56,8 @@ async function startParentChildDiscovery(){
  if(!localNodeId)return;
  for(const peer of peers){
   const peerId=Number(peer.id);if(!Number.isInteger(peerId)||peerId<1||peerId>65534||peerId===localNodeId)continue;
+  const prior=phySessions.get(peerId);
+  if(prior&&prior.state!=="round-trip-observed"&&Date.now()-prior.startedAt>15000){phySessions.delete(peerId);sentOffers.delete(peerId);}
   if(localNodeId>peerId||verifiedPeers.has(peerId)||sentOffers.has(peerId))continue;
   const parentSigil=fiveBitSigil(localNodeId),childSigil=fiveBitSigil(peerId),edgeToken=fiveBitEdge(parentSigil,childSigil);
   if(edgeToken>31||parentSigil===childSigil){set("phyState","Sigil collision");set("phyDetail","Five-bit collision between nodes "+localNodeId+" and "+peerId+"; no PHY edge claimed.");continue;}
