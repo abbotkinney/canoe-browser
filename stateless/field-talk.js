@@ -1,3 +1,4 @@
+import { RPJWebSocketAdapter, CanoeMeshLifecycle } from "./rpj-websocket-adapter.js";
 const $=id=>document.getElementById(id);
 const ANDROID_HEALTH="http://127.0.0.1:8765/v1/health";
 const ANDROID_STATUS="http://127.0.0.1:8766/v1/status";
@@ -5,7 +6,7 @@ const ANDROID_MESSAGES="http://127.0.0.1:8766/v1/messages";
 const ANDROID_SEND="http://127.0.0.1:8766/v1/message/send";
 const ANDROID_LINK="http://127.0.0.1:8765/v1/hyperlink";
 const RP13_SEND="http://127.0.0.1:8766/v1/rp13/send";
-let peerCount=0,peers=[],localNodeId=0,active=false,stream=null,context=null,analyser=null,source=null,raf=0,recorder=null,speechStarted=0,lastVoice=0,pollHandle=0,peerRefreshHandle=0,pollBusy=false,mediaMime="";
+let peerCount=0,peers=[],localNodeId=0,active=false,stream=null,context=null,analyser=null,source=null,raf=0,recorder=null,speechStarted=0,lastVoice=0,pollHandle=0,peerRefreshHandle=0,pollBusy=false,mediaMime="",meshLifecycle=null;
 const VOICE_THRESHOLD=0.035,SILENCE_MS=850,MIN_SEGMENT_MS=300,MAX_SEGMENT_MS=2000,MAX_AUDIO_BYTES=5600;
 const phySessions=new Map(),verifiedPeers=new Set(),sentOffers=new Set();
 const incomingAudioQueue=[];let incomingPlaying=false;
@@ -51,7 +52,28 @@ async function connectNode(){
   await refreshPeers();startMessagePolling();
  }catch(e){set("hostState","Phone host unavailable");set("hostDetail",String(e.message||e)+". Start LWeb Node + BLE in the Android host app.");}
 }
-async function sendHello(){
+
+async function connectBrowserMesh(){
+ const config=window.__LWEB_MESH_BOOTSTRAP__;
+ if(!config){set("meshState","Browser stream not provisioned");set("meshDetail","This stateless page needs a host-issued short-lived read token and a provisioned LWebNodeRuntime. No shared secret is embedded in the page.");return}
+ try{
+  if(meshLifecycle)await meshLifecycle.stop();
+  const adapter=new RPJWebSocketAdapter({
+   url:config.streamUrl,tokenProvider:config.tokenProvider,signEnvelope:config.signEnvelope,
+   onStatus:s=>{set("meshState",s.state);if(s.message)set("meshDetail",s.message);else if(s.anchor_crc32)set("meshDetail","Subscribed · anchors "+s.anchor_crc32);},
+   WebSocketImpl:config.WebSocketImpl
+  });
+  meshLifecycle=new CanoeMeshLifecycle({
+   nodeRuntime:config.nodeRuntime,adapterHub:config.adapterHub,adapter,
+   anchorIds:config.anchorIds||[],
+   onFrame:item=>{set("meshDetail","RPJ frame received via "+item.adapter_id+" · "+item.frame.length+" bytes · "+(item.status||"admitted"));if(typeof config.onFrame==="function")config.onFrame(item);}
+  });
+  const identity=await meshLifecycle.start();
+  set("meshState","Browser node online · "+identity.gateway_id);
+  set("meshDetail","Canoe runtime identity initialized; RPJ WebSocket attached. Peer discovery and authorization remain separate layers.");
+ }catch(e){set("meshState","Browser mesh unavailable");set("meshDetail",String(e.message||e));}
+}
+\nasync function sendHello(){
  if(!(localNodeId>0&&peerCount>0)){set("hostDetail","HELLO not sent: connect the phone node and at least one BLE peer first.");return}
  const frame=new Uint8Array(13),view=new DataView(frame.buffer);frame[0]=0x01;view.setUint16(1,localNodeId);view.setUint16(3,0x0004);view.setUint32(5,0xed5de7e1);view.setUint32(9,Math.floor(Date.now()/1000)>>>0);
  try{const r=await fetch(RP13_SEND,{method:"POST",headers:{"Content-Type":"application/octet-stream"},body:frame});const d=await r.json();if(!r.ok||d.accepted!==true)throw Error(d.error||"HELLO rejected");set("hostDetail","13-byte RP13 HELLO queued to "+d.queued_peers+" peer(s). Application messages use the separate LWeb PHY channel.");}catch(e){set("hostDetail","HELLO failed: "+String(e.message||e))}
@@ -232,11 +254,11 @@ document.querySelectorAll("[data-request]").forEach(el=>el.addEventListener("cli
 $("validateAsk").addEventListener("click",()=>{const p=parseOscarRequest($("oscarRequest").value.trim());set("askResult",p.ok?"VALID OSCAR RESOLVE REQUEST\n"+p.request:"REFUSED\n"+p.reason)});
 $("askNodes").addEventListener("click",async()=>{const p=parseOscarRequest($("oscarRequest").value.trim());if(!p.ok){set("askResult","REFUSED\n"+p.reason);return}try{const d=await sendApp("oscar.request",{request:p.request,to_node_id:0});set("askResult","OSCAR request queued to "+d.queued_peers+" nearby peer(s). Waiting for node replies…");}catch(e){set("askResult","OSCAR send failed: "+String(e.message||e))}});
 $("saveAsk").addEventListener("click",()=>{const p=parseOscarRequest($("oscarRequest").value.trim());if(!p.ok){set("askResult","REFUSED\n"+p.reason);return}download(new Blob([JSON.stringify({protocol:"oscar.resolve/1",request:p.request},null,2)],{type:"application/json"}),"oscar-request.json");set("askResult","Saved oscar-request.json.")});
-$("connect").addEventListener("click",connectNode);
+$("connect").addEventListener("click",connectNode);\n$("connectMesh").addEventListener("click",connectBrowserMesh);
 $("refresh").addEventListener("click",()=>refreshPeers().catch(e=>set("peerList",String(e.message||e))));
 $("sendHello").addEventListener("click",sendHello);
 $("startTalk").addEventListener("click",startTalk);
 $("stopTalk").addEventListener("click",stopTalk);
-window.addEventListener("beforeunload",()=>{stopTalk();if(pollHandle)clearInterval(pollHandle);if(peerRefreshHandle)clearInterval(peerRefreshHandle)});
+window.addEventListener("beforeunload",()=>{stopTalk();if(meshLifecycle)meshLifecycle.stop();if(pollHandle)clearInterval(pollHandle);if(peerRefreshHandle)clearInterval(peerRefreshHandle)});
 window.addEventListener("load",()=>{connectNode().finally(()=>startTalk())},{once:true});
 }
