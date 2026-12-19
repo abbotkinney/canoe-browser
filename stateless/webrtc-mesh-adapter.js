@@ -82,7 +82,7 @@ export class LWebRTCDataChannelMesh {
     this.onFrame = onFrame; this.onPeer = onPeer; this.RTCPeerConnectionImpl = RTCPeerConnectionImpl;
     this.maxMessageBytes = maxMessageBytes; this.peers = new Map(); this.started = false; this.unsubscribe = null;
     this.adapter_id = "webrtc-datachannel"; this.max_frame_bytes = 19;
-    this.frameQueue = []; this.frameWaiters = []; this.closed = false;
+    this.frameQueue = []; this.frameWaiters = []; this.closed = false; this.pendingIce = new Map();
   }
 
   async start() {
@@ -116,6 +116,12 @@ export class LWebRTCDataChannelMesh {
     const sig = Uint8Array.from(signature.match(/../g), x => parseInt(x,16));
     if (!await crypto.subtle.verify({ name:"Ed25519" }, key, sig, signalBytes(unsigned))) throw new Error("WebRTC signaling signature invalid");
     return peer;
+  }
+
+  async flushPendingIce(peerId, pc) {
+    const pending = this.pendingIce.get(peerId) || [];
+    this.pendingIce.delete(peerId);
+    for (const candidate of pending) await pc.addIceCandidate(candidate);
   }
 
   async connect(announcement) {
@@ -204,14 +210,23 @@ export class LWebRTCDataChannelMesh {
       pc.ondatachannel = event => this.attachChannel(created, event.channel);
       pc.onconnectionstatechange = () => this.onPeer({ state:pc.connectionState, gateway_id:peer.gateway_id });
       await pc.setRemoteDescription(message.description);
+      await this.flushPendingIce(peer.gateway_id, pc);
       const answer = await pc.createAnswer(); await pc.setLocalDescription(answer);
       await this.emitSignal({ op:"answer", to:peer.gateway_id, from:this.nodeRuntime.getIdentity().gateway_id, description:{ type:pc.localDescription.type, sdp:pc.localDescription.sdp } });
       return;
     }
+    if (message.op === "ice" && message.candidate && (!state || !state.pc.remoteDescription)) {
+      const pending = this.pendingIce.get(message.from) || [];
+      if (pending.length < 64) pending.push(message.candidate);
+      this.pendingIce.set(message.from, pending);
+      return;
+    }
     if (!state || state.peer.gateway_id !== verifiedPeer.gateway_id) return;
-    if (message.op === "answer") await state.pc.setRemoteDescription(message.description);
-    else if (message.op === "ice" && message.candidate) await state.pc.addIceCandidate(message.candidate);
-    else if (message.op === "close") { state.pc.close(); this.peers.delete(message.from); }
+    if (message.op === "answer") {
+      await state.pc.setRemoteDescription(message.description);
+      await this.flushPendingIce(message.from, state.pc);
+    } else if (message.op === "ice" && message.candidate) await state.pc.addIceCandidate(message.candidate);
+    else if (message.op === "close") { state.pc.close(); this.peers.delete(message.from); this.pendingIce.delete(message.from); }
   }
 
   async send(frame, peerGatewayId = null) {
@@ -232,6 +247,7 @@ export class LWebRTCDataChannelMesh {
       state.pc.close();
     }
     this.peers.clear();
+    this.pendingIce.clear();
     this.closed = true;
     for (const waiter of this.frameWaiters.splice(0)) waiter({ value:undefined, done:true });
     this.frameQueue.length = 0;
