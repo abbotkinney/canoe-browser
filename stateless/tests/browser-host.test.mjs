@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import {webcrypto} from "node:crypto";
-import {provisionBrowserIdentity,createBrowserNodeHost,createBrowserLWebNode,createRPJSessionBridge} from "../browser-host.js";
+import {provisionBrowserIdentity,createBrowserNodeHost,createBrowserLWebNode,createRPJSessionBridge,createCanoeMeshBootstrap} from "../browser-host.js";
 import {readFileSync} from "node:fs";
 const fixture=JSON.parse(readFileSync(new URL("../lweb-spec-v1.json",import.meta.url),"utf8"));
 const crypto=webcrypto;
@@ -126,4 +126,32 @@ test("browser RPJ bridge redeems a one-use code and delegates signing to the hos
   assert.equal(calls[1].options.headers.Authorization,"Bearer short-lived-session-token-value");
   bridge.close();
   await assert.rejects(()=>bridge.tokenProvider(),e=>e.code==="ERR_RPJ_SESSION_CLOSED");
+});
+
+
+test("shareable browser mesh bootstrap composes a provisioned node and policy hooks",async()=>{
+  await new Promise(resolve=>{
+    const request=fakeIndexedDB.deleteDatabase("canoe-lweb-node-v1");
+    request.onsuccess=request.onerror=request.onblocked=()=>resolve();
+  });
+  const provisioned=await provisionBrowserIdentity({
+    gateway_id:5001,cartridges:[[tableHash,dictCrc32]],anchorIds:[0,1,2,3,4,5],
+    indexedDB:fakeIndexedDB,crypto
+  });
+  const bootstrap=await createCanoeMeshBootstrap({
+    pinnedFingerprint:provisioned.pinnedFingerprint,activeTableHash:tableHash,
+    activeDictCrc32:dictCrc32,registry:fixture.registry,anchorIds:[0,1,2,3,4,5],
+    capabilities:["telemetry.read"],apiBase:"https://mesh.example",
+    streamUrl:"wss://mesh.example/v1/stream",joinCode:"one-time-operator-join-code",
+    verifyPinnedKey:async()=>true,sentinelAuthorize:async()=>true,crawlwayObserve:async()=>{},
+    rtcConfiguration:{iceServers:[{urls:"stun:stun.example.test"},{urls:"turn:turn.example.test",username:"u",credential:"p"}]},
+    indexedDB:fakeIndexedDB,crypto
+  });
+  assert.equal(bootstrap.nodeRuntime.getIdentity().gateway_id,5001);
+  assert.equal(bootstrap.streamUrl,"wss://mesh.example/v1/stream");
+  await bootstrap.close();
+  await new Promise(resolve=>{
+    const request=fakeIndexedDB.deleteDatabase("canoe-lweb-node-v1");
+    request.onsuccess=request.onerror=request.onblocked=()=>resolve();
+  });
 });
