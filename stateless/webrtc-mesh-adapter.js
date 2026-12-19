@@ -63,7 +63,7 @@ export async function verifyPeerAnnouncement(announcement, { verifyPinnedKey, no
 
 export class LWebRTCDataChannelMesh {
   constructor({ nodeRuntime, sendSignal, subscribeSignals, verifyPinnedKey, sentinelAuthorize, crawlwayObserve, rtcConfiguration,
-    onFrame = () => {}, onPeer = () => {}, RTCPeerConnectionImpl = globalThis.RTCPeerConnection,
+    onPeer = () => {}, RTCPeerConnectionImpl = globalThis.RTCPeerConnection,
     maxMessageBytes = 64 * 1024 } = {}) {
     if (!nodeRuntime?.getIdentity || !nodeRuntime?.identityProvider?.sign) throw new TypeError("nodeRuntime is required");
     if (typeof sendSignal !== "function" || typeof subscribeSignals !== "function") throw new TypeError("authenticated signaling callbacks are required");
@@ -79,7 +79,7 @@ export class LWebRTCDataChannelMesh {
     this.nodeRuntime = nodeRuntime; this.sendSignal = sendSignal; this.subscribeSignals = subscribeSignals;
     this.verifyPinnedKey = verifyPinnedKey; this.sentinelAuthorize = sentinelAuthorize;
     this.crawlwayObserve = crawlwayObserve; this.rtcConfiguration = rtcConfiguration;
-    this.onFrame = onFrame; this.onPeer = onPeer; this.RTCPeerConnectionImpl = RTCPeerConnectionImpl;
+    this.onPeer = onPeer; this.RTCPeerConnectionImpl = RTCPeerConnectionImpl;
     this.maxMessageBytes = maxMessageBytes; this.peers = new Map(); this.started = false; this.unsubscribe = null;
     this.adapter_id = "webrtc-datachannel"; this.max_frame_bytes = 19;
     this.frameQueue = []; this.frameWaiters = []; this.closed = false; this.pendingIce = new Map();
