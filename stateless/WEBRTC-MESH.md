@@ -26,7 +26,7 @@ Provision both STUN and TURN in `rtcConfiguration.iceServers`. TURN credentials 
 
 ## Integration point
 
-`LWebRTCDataChannelMesh` is composed with `CanoeMeshLifecycle` and the existing `RPJWebSocketAdapter`. Its `onFrame` callback must be wired into the host's existing AdapterHub/frame-admission path. It does not create a second state engine or alter RP-13.
+`LWebRTCDataChannelMesh` implements Canoe's existing AdapterHub adapter contract (`adapter_id`, `max_frame_bytes`, `send`, `receive`, `close`). The field-console lifecycle adds it to the same AdapterHub as the RPJ WebSocket adapter, so received frames pass through the same deduplication, bounded queue, accounting and host frame-admission callback. It does not create a second state engine or alter RP-13.
 
 ## Not claimed
 
