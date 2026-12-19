@@ -68,8 +68,18 @@ async function startParentChildDiscovery(){
 function validFiveBit(n){return Number.isInteger(n)&&n>=0&&n<=31}
 async function recordPhyLink(peerId,session){
  const body={local_node_id:localNodeId,peer_node_id:peerId,parent_sigil:session.parentSigil,child_sigil:session.childSigil,edge_token:session.edgeToken,table_hash:session.tableHash,session_id:session.sessionId,role:session.role,round_trip_ms:Math.min(600000,Math.max(0,Date.now()-session.startedAt)),observed_at_ms:Date.now()};
- try{const r=await fetch(ANDROID_LINK,{method:"POST",cache:"no-store",headers:{"Content-Type":"application/json"},body:JSON.stringify(body)});const d=await r.json();if(!r.ok||d.accepted!==true)throw Error(d.error||"topology rejected hyperlink");set("phyDetail","Five-bit PHY round trip with node "+peerId+" recorded in LWeb topology · map revision "+d.revision+". Link is reachable, not authenticated or authorized.");}
- catch(e){set("phyDetail","BLE challenge round trip with node "+peerId+" completed, but topology persistence failed: "+String(e.message||e));}
+ try{
+  let d=null;
+  for(let attempt=0;attempt<5;attempt++){
+   const r=await fetch(ANDROID_LINK,{method:"POST",cache:"no-store",headers:{"Content-Type":"application/json"},body:JSON.stringify(body)});
+   d=await r.json();
+   if(r.ok&&d.accepted===true)break;
+   if(attempt<4&&String(d.error||"").includes("both local and peer nodes")){await new Promise(resolve=>setTimeout(resolve,300));continue;}
+   throw Error(d.error||"topology rejected hyperlink");
+  }
+  if(!d?.accepted)throw Error("topology persistence timed out");
+  set("phyDetail","Five-bit PHY round trip with node "+peerId+" recorded in LWeb topology · map revision "+d.revision+". Link is reachable, not authenticated or authorized.");
+ }catch(e){set("phyDetail","BLE challenge round trip with node "+peerId+" completed, but topology persistence failed: "+String(e.message||e));}
 }
 async function handlePhy(m){
  const from=Number(m.from_node_id??m.peer_node_id),to=Number(m.to_node_id??0);if(to&&to!==localNodeId)return;
