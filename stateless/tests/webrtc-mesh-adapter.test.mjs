@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import { webcrypto } from "node:crypto";
 import { createSignedPeerAnnouncement, verifyPeerAnnouncement, LWebRTCDataChannelMesh } from "../webrtc-mesh-adapter.js";
 
+globalThis.crypto = webcrypto;
 const bytesToHex = b => Array.from(new Uint8Array(b),x=>x.toString(16).padStart(2,"0")).join("");
 async function identity(gatewayId) {
   const pair=await webcrypto.subtle.generateKey({name:"Ed25519"},false,["sign","verify"]);
@@ -75,13 +76,16 @@ test("WebRTC mesh uses authenticated signaling and preserves RP13 frame bytes",a
   const frame=new Uint8Array(13);frame[0]=0x40;
   await mesh.send(frame,20);
   assert.deepEqual(new Uint8Array(state.channel.sent[0]),frame);
-  const received=[];
-  mesh.onFrame=item=>received.push(item);
+  const iterator=mesh.receive();
+  const pending=iterator.next();
   state.channel.deliver(frame.buffer);
-  assert.equal(received.length,1);
-  assert.deepEqual(received[0].frame,frame);
+  const received=await pending;
+  assert.equal(received.done,false);
+  assert.deepEqual(received.value.frame,frame);
+  assert.equal(received.value.peer_gateway_id,20);
   await assert.rejects(()=>mesh.send(20,new Uint8Array(12)),/canonical/);
   await mesh.stop();
+  assert.equal((await iterator.next()).done,true);
 });
 
 test("higher gateway ID cannot initiate a competing offer",async()=>{
