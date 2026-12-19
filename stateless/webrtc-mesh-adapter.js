@@ -82,6 +82,7 @@ export class LWebRTCDataChannelMesh {
     const peer = await verifyPeerAnnouncement(announcement, { verifyPinnedKey: this.verifyPinnedKey });
     const localId = this.nodeRuntime.getIdentity().gateway_id;
     if (peer.gateway_id === localId) throw new Error("cannot connect a node to itself");
+    if (localId > peer.gateway_id) throw new Error("only the lower gateway ID initiates the WebRTC offer");
     if (this.peers.has(peer.gateway_id)) return this.peers.get(peer.gateway_id);
     const pc = new this.RTCPeerConnectionImpl(this.rtcConfiguration);
     const state = { peer, pc, channel: null, makingOffer: true, polite: localId > peer.gateway_id };
@@ -129,6 +130,7 @@ export class LWebRTCDataChannelMesh {
     if (message.op === "offer" && !state) {
       if (!message.announcement) throw new Error("offer must include a signed peer announcement");
       const peer = await verifyPeerAnnouncement(message.announcement, { verifyPinnedKey: this.verifyPinnedKey });
+      if (peer.gateway_id !== message.from) throw new Error("offer sender does not match signed peer identity");
       const pc = new this.RTCPeerConnectionImpl(this.rtcConfiguration);
       const created = { peer, pc, channel: null, makingOffer: false, polite: this.nodeRuntime.getIdentity().gateway_id > peer.gateway_id };
       this.peers.set(peer.gateway_id, created);
