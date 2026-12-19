@@ -1,9 +1,9 @@
 {
   "schema": "canoe.patch.v1",
-  "version": "1.2.6",
+  "version": "1.2.7",
   "channel": "stable",
   "minShell": "1.2.0",
-  "notes": "Field console adds RP13 HELLO submission to connected BLE peers, OSCAR RESOLVE request validation/export, hands-free voice segmentation to local audio files, and barge-in playback for compatible node text/audio events. The bridge does not yet define radio audio-file transport or the five-bit parent-child handshake.",
+  "notes": "Field console now uses a separate fragmented BLE application channel for OSCAR requests and responses, five-bit parent-child PHY challenge exchange, and hands-free voice audio messages. RP13 v1 remains 13 bytes; audio and application messages require the updated Android LWeb node service.",
   "assets": [
     {
       "path": "./runtime.js",
