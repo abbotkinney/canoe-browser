@@ -67,16 +67,16 @@ async function startParentChildDiscovery(){
 function validFiveBit(n){return Number.isInteger(n)&&n>=0&&n<=31}
 async function handlePhy(m){
  const from=Number(m.from_node_id??m.peer_node_id),to=Number(m.to_node_id??0);if(to&&to!==localNodeId)return;
- const sessionId=String(m.session_id||"");if(!sessionId||!Number.isInteger(from)||from<1)return;
+ const sessionId=String(m.session_id||"");if(!/^[0-9a-f]{16}$/.test(sessionId)||!Number.isInteger(from)||from<1)return;
  if(m.type==="sigil.parent.offer"){
   const parentSigil=Number(m.parent_sigil),childSigil=Number(m.child_sigil),edge=Number(m.edge_token);
-  if(Number(m.parent_node_id)!==from||Number(m.child_node_id)!==localNodeId||localNodeId<from||!validFiveBit(parentSigil)||!validFiveBit(childSigil)||edge!==(parentSigil^childSigil)||parentSigil!==fiveBitSigil(from)||childSigil!==fiveBitSigil(localNodeId)||typeof m.parent_nonce!=="string")return;
+  if(Number(m.parent_node_id)!==from||Number(m.child_node_id)!==localNodeId||localNodeId<from||!validFiveBit(parentSigil)||!validFiveBit(childSigil)||edge!==(parentSigil^childSigil)||parentSigil!==fiveBitSigil(from)||childSigil!==fiveBitSigil(localNodeId)||typeof m.parent_nonce!=="string"||!/^[0-9a-f]{32}$/.test(m.parent_nonce))return;
   const session={sessionId,parentId:from,childId:localNodeId,parentSigil,childSigil,edgeToken:edge,parentNonce:m.parent_nonce,childNonce:randomHex(16),role:"child",state:"accept-sent"};
   phySessions.set(from,session);
   await sendApp("sigil.child.accept",{to_node_id:from,session_id:sessionId,parent_node_id:from,child_node_id:localNodeId,parent_nonce_echo:session.parentNonce,child_nonce:session.childNonce});
   set("phyState","Child challenge sent");set("phyDetail","Accepted parent node "+from+" · five-bit edge "+edge+". Waiting for parent confirmation.");
  }else if(m.type==="sigil.child.accept"){
-  const session=phySessions.get(from);if(!session||session.role!=="parent"||session.sessionId!==sessionId||m.parent_nonce_echo!==session.parentNonce||typeof m.child_nonce!=="string")return;
+  const session=phySessions.get(from);if(!session||session.role!=="parent"||session.sessionId!==sessionId||m.parent_nonce_echo!==session.parentNonce||typeof m.child_nonce!=="string"||!/^[0-9a-f]{32}$/.test(m.child_nonce))return;
   session.childNonce=m.child_nonce;session.state="confirm-sent";
   await sendApp("sigil.parent.confirm",{to_node_id:from,session_id:sessionId,parent_node_id:localNodeId,child_node_id:from,parent_nonce_echo:session.parentNonce,child_nonce_echo:session.childNonce});
  }else if(m.type==="sigil.parent.confirm"){
