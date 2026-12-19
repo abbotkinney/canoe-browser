@@ -62,8 +62,10 @@ async function connectBrowserMesh(){
   if(meshLifecycle)await meshLifecycle.stop();
   if(rtcMesh)await rtcMesh.stop();
   if(rpjSession)rpjSession.close();
+  let localIdentity;
+  try{localIdentity=config.nodeRuntime.getIdentity();}catch{localIdentity=await config.nodeRuntime.initialize();}
   rpjSession=config.sessionBridge||await createRPJSessionBridge({
-   apiBase:config.apiBase,joinCode:config.joinCode,gatewayId:config.nodeRuntime.getIdentity().gateway_id
+   apiBase:config.apiBase,joinCode:config.joinCode,gatewayId:localIdentity.gateway_id
   });
   const adapter=new RPJWebSocketAdapter({
    url:config.streamUrl,tokenProvider:rpjSession.tokenProvider,signEnvelope:rpjSession.signEnvelope,
