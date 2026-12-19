@@ -46,6 +46,7 @@ test("RPJ adapter requires host signing for outbound and never stores a shared k
     ,WebSocketImpl:MockWebSocket
   });
   const opening=adapter.open();
+  await new Promise(resolve=>setImmediate(resolve));
   const socket=MockWebSocket.instances[0];socket.open();
   await opening;
   const result=await adapter.send(new Uint8Array(13).fill(1));
