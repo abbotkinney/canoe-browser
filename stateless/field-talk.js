@@ -109,23 +109,7 @@ async function sendHello(){
 async function startParentChildDiscovery(){
  set("phyState","Legacy sigil challenge disabled");
  set("phyDetail","The five-bit XOR challenge is retained only for compatibility tests. No live membership or reachability edge is created until the upgraded 36/72-symbol specification is ratified.");
- return;
- /* Historical implementation retained below for source archaeology only.
- if(!localNodeId)return;
- for(const peer of peers){
-  const peerId=Number(peer.id);if(!Number.isInteger(peerId)||peerId<1||peerId>65534||peerId===localNodeId)continue;
-  const prior=phySessions.get(peerId);
-  if(prior&&prior.state!=="round-trip-observed"&&Date.now()-prior.startedAt>15000){phySessions.delete(peerId);sentOffers.delete(peerId);}
-  if(localNodeId>peerId||verifiedPeers.has(peerId)||sentOffers.has(peerId))continue;
-  const parentSigil=fiveBitSigil(localNodeId),childSigil=fiveBitSigil(peerId),edgeToken=fiveBitEdge(parentSigil,childSigil);
-  if(edgeToken>31||parentSigil===childSigil){set("phyState","Sigil collision");set("phyDetail","Five-bit collision between nodes "+localNodeId+" and "+peerId+"; no PHY edge claimed.");continue;}
-  const session={sessionId:randomHex(8),parentId:localNodeId,childId:peerId,parentSigil,childSigil,edgeToken,tableHash:"ed5de7e1",parentNonce:randomHex(16),role:"parent",state:"offer-sent",startedAt:Date.now()};
-  phySessions.set(peerId,session);sentOffers.add(peerId);
-  try{await sendApp("sigil.parent.offer",{to_node_id:peerId,session_id:session.sessionId,parent_node_id:localNodeId,child_node_id:peerId,parent_sigil:parentSigil,child_sigil:childSigil,edge_token:edgeToken,table_hash:session.tableHash,parent_nonce:session.parentNonce});set("phyState","Negotiating");set("phyDetail","Parent offer sent to node "+peerId+" · 5-bit edge "+edgeToken+". Waiting for reciprocal challenge.");}
-  catch(e){sentOffers.delete(peerId);set("phyState","PHY transport unavailable");set("phyDetail",String(e.message||e));}
- }
 }
-*/
 function validFiveBit(n){return Number.isInteger(n)&&n>=0&&n<=31}
 async function recordPhyLink(peerId,session){
  const body={local_node_id:localNodeId,peer_node_id:peerId,parent_sigil:session.parentSigil,child_sigil:session.childSigil,edge_token:session.edgeToken,table_hash:session.tableHash,session_id:session.sessionId,role:session.role,round_trip_ms:Math.min(600000,Math.max(0,Date.now()-session.startedAt)),observed_at_ms:Date.now()};
