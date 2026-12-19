@@ -15,8 +15,8 @@ const stable = value => {
   return value;
 };
 const canonical = value => JSON.stringify(stable(value));
-const announcementBytes = value => enc.encode("lweb.peer-announcement/1\\0" + canonical(value));
-const signalBytes = value => enc.encode("lweb.webrtc-signal/1\\0" + canonical(value));
+const announcementBytes = value => enc.encode("lweb.peer-announcement/1\0" + canonical(value));
+const signalBytes = value => enc.encode("lweb.webrtc-signal/1\0" + canonical(value));
 
 export async function createSignedPeerAnnouncement({ nodeRuntime, now = () => Math.floor(Date.now()/1000), ttlSeconds = 90, carriers = ["webrtc"] } = {}) {
   if (!nodeRuntime?.getIdentity || !nodeRuntime?.identityProvider?.sign) throw new TypeError("initialized Canoe node runtime is required");
