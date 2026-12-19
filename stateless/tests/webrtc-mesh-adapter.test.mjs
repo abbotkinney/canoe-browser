@@ -88,6 +88,34 @@ test("WebRTC mesh uses authenticated signaling and preserves RP13 frame bytes",a
   assert.equal((await iterator.next()).done,true);
 });
 
+test("receiver verifies signed SDP and answers a targeted offer",async()=>{
+  const sender=await identity(10),receiver=await identity(20);
+  const sent=[];
+  const senderMesh=new LWebRTCDataChannelMesh({
+    nodeRuntime:sender,sendSignal:async m=>sent.push(m),subscribeSignals:async()=>()=>{},
+    verifyPinnedKey:async()=>true,sentinelAuthorize:async()=>true,crawlwayObserve:async()=>{},
+    rtcConfiguration:{iceServers:[{urls:"stun:stun.example.test"},{urls:"turn:turn.example.test",username:"u",credential:"p"}]},
+    RTCPeerConnectionImpl:MockPeerConnection
+  });
+  const announcement=await createSignedPeerAnnouncement({nodeRuntime:receiver});
+  const receiverSent=[];
+  const receiverMesh=new LWebRTCDataChannelMesh({
+    nodeRuntime:receiver,sendSignal:async m=>receiverSent.push(m),subscribeSignals:async()=>()=>{},
+    verifyPinnedKey:async d=>d.gateway_id===10,sentinelAuthorize:async()=>true,crawlwayObserve:async()=>{},
+    rtcConfiguration:{iceServers:[{urls:"stun:stun.example.test"},{urls:"turn:turn.example.test",username:"u",credential:"p"}]},
+    RTCPeerConnectionImpl:MockPeerConnection
+  });
+  await senderMesh.start();
+  await senderMesh.connect(announcement);
+  const offer=sent.find(m=>m.op==="offer");
+  await receiverMesh.handleSignal({...offer,type:"rpj.signal"});
+  assert.equal(receiverSent.at(-1).op,"answer");
+  assert.equal(receiverSent.at(-1).to,10);
+  assert.equal(typeof receiverSent.at(-1).signature,"string");
+  await senderMesh.stop();
+  await receiverMesh.stop();
+});
+
 test("higher gateway ID cannot initiate a competing offer",async()=>{
   const local=await identity(20),remote=await identity(10);
   const remoteAnnouncement=await createSignedPeerAnnouncement({nodeRuntime:remote});
