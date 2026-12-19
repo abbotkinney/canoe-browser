@@ -130,7 +130,12 @@ async function handleAppMessage(m){
  }else if(type==="voice.audio"){
   try{
    if(recorder?.state==="recording")finishSegment();
-   const raw=atob(String(m.audio_base64||""));const bytes=Uint8Array.from(raw,c=>c.charCodeAt(0));
+   const encoded=String(m.audio_base64||"");
+   if(encoded.length>Math.ceil(MAX_AUDIO_BYTES*4/3)+4||!/^audio\/(webm|mp4|ogg)(;|$)/.test(String(m.content_type||"")))throw Error("audio type or size is outside the allowed profile");
+   const raw=atob(encoded),bytes=Uint8Array.from(raw,c=>c.charCodeAt(0));
+   if(bytes.length>MAX_AUDIO_BYTES||Number(m.byte_length)!==bytes.length||!/^[0-9a-f]{64}$/.test(String(m.sha256||"")))throw Error("audio length or digest metadata is invalid");
+   const digest=new Uint8Array(await crypto.subtle.digest("SHA-256",bytes)),actual=Array.from(digest,x=>x.toString(16).padStart(2,"0")).join("");
+   if(actual!==m.sha256)throw Error("incoming audio SHA-256 mismatch");
    const audio=$("incomingAudio");audio.src=URL.createObjectURL(new Blob([bytes],{type:m.content_type||"audio/webm"}));audio.hidden=false;
    if(active){const p=audio.play();if(p?.catch)p.catch(()=>set("talkDetail","Audio from node "+from+" received. Tap Play if autoplay is blocked."));}
    set("talkDetail","Incoming voice from node "+from+" · "+bytes.length+" bytes");
@@ -160,7 +165,8 @@ async function sendVoiceSegment(blob){
  if(blob.size>MAX_AUDIO_BYTES){set("transcript","Voice saved locally · "+blob.size+" bytes exceeds the 5600-byte BLE message cap.");return}
  try{
   const bytes=new Uint8Array(await blob.arrayBuffer());let binary="";for(let i=0;i<bytes.length;i+=0x8000)binary+=String.fromCharCode(...bytes.subarray(i,i+0x8000));
-  const d=await sendApp("voice.audio",{content_type:blob.type||"audio/webm",audio_base64:btoa(binary),byte_length:blob.size});
+  const digest=new Uint8Array(await crypto.subtle.digest("SHA-256",bytes)),sha256=digest.map(x=>x.toString(16).padStart(2,"0")).join("");
+  const d=await sendApp("voice.audio",{content_type:blob.type||"audio/webm",audio_base64:btoa(binary),byte_length:blob.size,sha256});
   set("transcript","Voice sent to "+d.queued_peers+" peer(s) · "+blob.size+" bytes · local backup saved.");
  }catch(e){set("transcript","Voice saved locally; BLE send failed: "+String(e.message||e))}
 }
