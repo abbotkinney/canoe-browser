@@ -34,6 +34,15 @@ button:disabled{opacity:.5}input{width:100%;background:var(--bg);color:var(--ink
   <div class="small">Two phones, no internet. Messages leave as real 13-byte RP-13 frames through the speaker and arrive through the other phone's microphone, checked by CRC and the RP-13 engine.</div>
   <ol class="steps"><li>Open this link on both phones and tap Start on each.</li><li>Turn the volume up and hold them a hand apart.</li><li>Type and send. It sounds like an old modem; that's the data.</li></ol>
 
+  <div class="panel" id="sharebox">
+    <div class="small" style="margin-bottom:8px">Chirp needs a second phone. Send this page to the friend next to you.</div>
+    <button id="share2" style="width:100%">Share with a friend</button>
+    <div class="row" id="fallback" hidden style="margin-top:8px">
+      <a id="sms"><button class="ghost">Text</button></a><a id="wa" target="_blank" rel="noopener"><button class="ghost">WhatsApp</button></a><a id="mail"><button class="ghost">Email</button></a><button class="ghost" id="copy">Copy link</button>
+    </div>
+    <div class="small" id="sharemsg" style="margin-top:6px"></div>
+  </div>
+
   <div class="panel">
     <button id="big">Start</button>
     <a id="chrome" hidden style="display:block;margin-top:8px"><button class="ghost" style="width:100%">Mic blocked here. Open in Chrome</button></a>
@@ -47,6 +56,8 @@ button:disabled{opacity:.5}input{width:100%;background:var(--bg);color:var(--ink
   </div>
 
   <div class="panel"><div class="small">Heard</div><div id="inbox"><div class="small" style="margin-top:6px">Nothing yet.</div></div></div>
+  <div class="panel"><div class="small" style="margin-bottom:6px">How far does it reach?</div>
+    <ol class="steps"><li>Sound only: about a hand apart works best, up to a few feet in a quiet room. Noise, cases and low volume cut it.</li><li>No internet, no pairing, no Bluetooth. Any phone or laptop with a speaker and mic in Chrome can join.</li><li>One hop: phones must hear each other directly. Relaying through a third phone isn't built yet.</li><li>Longer range (blocks to miles) needs a LoRa radio. Canoe's Meshtastic and MeshCore adapters are built but not yet tested on a real board.</li></ol></div>
   <div class="panel"><div class="small" style="margin-bottom:6px">On the air</div><div id="wire"></div></div>
 </main>
 <script type="module">
@@ -119,10 +130,28 @@ $("big").onclick = () => start().catch(e => { $("big").textContent = "Mic blocke
 $("send").onclick = () => { const t = $("text").value.trim(); if (!t) return; page = page % 254 + 1; transmit(encodeMessage(me, page, t)); $("text").value = ""; };
 $("text").onkeydown = e => { if (e.key === "Enter") $("send").click(); };
 $("ping").onclick = () => { page = page % 254 + 1; transmit(encodeMessage(me, page, "ping")); };
-$("share").onclick = async () => {
-  const url = location.href;
-  try { if (navigator.share) await navigator.share({ title: "Chirp", text: "Talk to my phone over sound, in RP-13 frames", url }); else { await navigator.clipboard.writeText(url); $("txs").textContent = "link copied"; } } catch {}
-};
+const SHARE_URL = location.origin + location.pathname;
+const SHARE_TEXT = "Try Chirp with me: our phones talk over sound, no internet. Open this in Chrome, tap Start, turn the volume up and hold the phones close.";
+function showFallback() {
+  const body = encodeURIComponent(SHARE_TEXT + " " + SHARE_URL);
+  $("sms").href = "sms:?&body=" + body;
+  $("wa").href = "https://wa.me/?text=" + body;
+  $("mail").href = "mailto:?subject=" + encodeURIComponent("Try Chirp with me") + "&body=" + body;
+  $("fallback").hidden = false;
+}
+async function copyLink() {
+  try { await navigator.clipboard.writeText(SHARE_TEXT + " " + SHARE_URL); $("sharemsg").textContent = "Link copied. Paste it to your friend."; }
+  catch { prompt("Copy this link:", SHARE_URL); }
+}
+async function share() {
+  if (navigator.share) {
+    try { await navigator.share({ title: "Chirp", text: SHARE_TEXT, url: SHARE_URL }); $("sharemsg").textContent = "Sent. Both of you tap Start."; return; }
+    catch (e) { if (e && e.name === "AbortError") return; }
+  }
+  showFallback(); $("sharemsg").textContent = "Pick how to send it.";
+}
+$("share").onclick = share; $("share2").onclick = share; $("copy").onclick = copyLink;
+if (!navigator.share) showFallback();
 </script>
 </body>
 </html>
