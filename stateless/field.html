@@ -18,6 +18,12 @@
 <div id="peerList" class="small"></div>
 </div>
 <div class="card">
+<h2>LWeb mesh · browser transport</h2>
+<p class="small">Attach this Canoe browser node to the RPJ stream using a host-provisioned identity and short-lived read token. The browser does not contain a faction-wide secret. This stream carries frames; discovery, trust, leases and physical links remain separate mesh layers.</p>
+<div class="row"><span class="pill" id="meshState">Not connected</span><button id="connectMesh">Connect browser stream</button></div>
+<div id="meshDetail" class="status">Waiting for an authenticated LWeb host bootstrap. A read-only stream does not itself establish peer trust or LoRa connectivity.</div>
+</div>
+<div class="card">
 <h2>OSCAR · ask a node</h2><p class="small">OSCAR's current protocol is RESOLVE. This creates a valid resolver request; it does not invent a new radio command or claim a peer has answered.</p>
 <div class="grid">
 <div class="choice" data-request="RESOLVE self"><strong>Who are you?</strong><span>Ask the resolver for its identity and capabilities.</span></div>

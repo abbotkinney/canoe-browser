@@ -87,3 +87,8 @@ The existing VCF wire codec, test vectors, and point-first simulator remain the 
 ## CHIRP / SDR integration
 
 Canoe's Stateless node uses the Chirp Bridge application adapter and the receive-only RTT-Ping browser client. The cross-project binary handoff, credential boundaries, Ghost-SDR synthetic modulation path, and explicit non-claims are documented in [Chirp Bridge's integration contract](https://github.com/abbotkinney/chirp-bridge/blob/main/docs/INTEGRATED-SOFTWARE-PATH.md).
+
+
+## LWeb RPJ browser transport
+
+The stateless field console now includes an optional RPJ WebSocket adapter that feeds the existing Canoe AdapterHub and node lifecycle. It requires a host-provisioned LWebNodeRuntime, a short-lived read token provider, and (for outbound frames) a host-side RPJ signing callback. No reusable secrets are embedded in the static page. See [stateless/RPJ_MESH_INTEGRATION.md](stateless/RPJ_MESH_INTEGRATION.md). The WebSocket is an IP carrier, not a replacement for peer discovery, sentinels, leases, WebRTC, or physical radio transports.
