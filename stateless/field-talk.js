@@ -2,7 +2,7 @@ const $=id=>document.getElementById(id);
 const ANDROID_HEALTH="http://127.0.0.1:8765/v1/health";
 const ANDROID_STATUS="http://127.0.0.1:8766/v1/status";
 const STATUS_WS="ws://127.0.0.1:8767";
-let peerCount=0,active=false,stream=null,context=null,analyser=null,source=null,raf=0,recorder=null,chunks=[],speechStarted=0,lastVoice=0,ws=null,mediaMime="";
+let peerCount=0,localNodeId=0,active=false,stream=null,context=null,analyser=null,source=null,raf=0,recorder=null,chunks=[],speechStarted=0,lastVoice=0,ws=null,mediaMime="";
 const VOICE_THRESHOLD=0.035, SILENCE_MS=850, MIN_SEGMENT_MS=300;
 function set(id,text){const e=$(id);if(e)e.textContent=text}
 export function parseOscarRequest(line){
@@ -23,8 +23,9 @@ async function refreshPeers(){
  catch(e){set("peerState","Peer list unavailable");set("peerList",String(e.message||e));throw e}
 }
 async function connectNode(){
- set("hostState","Checking Android node…");try{const r=await fetch(ANDROID_HEALTH,{cache:"no-store"});if(!r.ok)throw Error("HTTP "+r.status);const d=await r.json();if(d.service!=="lweb-resource-node"||d.status!=="ready")throw Error("Android LWeb node is not ready");set("hostState","Phone node online");set("hostDetail","Node ID "+(d.local_node_id??"unknown")+" · Android LWeb host ready.");await refreshPeers();connectStatusSocket();}catch(e){set("hostState","Phone host unavailable");set("hostDetail",String(e.message||e)+". Open Canoe's Android node host and enable its BLE service first.");}
+ set("hostState","Checking Android node…");try{const r=await fetch(ANDROID_HEALTH,{cache:"no-store"});if(!r.ok)throw Error("HTTP "+r.status);const d=await r.json();if(d.service!=="lweb-resource-node"||d.status!=="ready")throw Error("Android LWeb node is not ready");set("hostState","Phone node online");localNodeId=Number(d.local_node_id||0);set("hostDetail","Node ID "+(localNodeId||"unknown")+" · Android LWeb host ready.");await refreshPeers();$("sendHello").disabled=!(localNodeId>0&&peerCount>0);connectStatusSocket();}catch(e){set("hostState","Phone host unavailable");set("hostDetail",String(e.message||e)+". Open Canoe's Android node host and enable its BLE service first.");}
 }
+async function sendHello(){if(!(localNodeId>0&&peerCount>0)){set("hostDetail","HELLO not sent: connect the phone node and at least one BLE peer first.");return}const frame=new Uint8Array(13),view=new DataView(frame.buffer);frame[0]=0x01;view.setUint16(1,localNodeId);view.setUint16(3,0x0004);view.setUint32(5,0xed5de7e1);view.setUint32(9,Math.floor(Date.now()/1000)>>>0);try{const r=await fetch("http://127.0.0.1:8766/v1/rp13/send",{method:"POST",headers:{"Content-Type":"application/octet-stream"},body:frame});const d=await r.json();if(!r.ok||d.accepted!==true)throw Error(d.error||"HELLO rejected by local bridge");set("hostDetail","13-byte RP13 HELLO submitted to "+Number(d.queued_peers||0)+" BLE peer(s). This confirms local bridge acceptance, not peer handshake completion.");}catch(e){set("hostDetail","HELLO failed: "+String(e.message||e))}}
 function connectStatusSocket(){if(ws&&ws.readyState<=1)return;try{ws=new WebSocket(STATUS_WS);ws.onopen=()=>set("hostDetail","Phone node connected · listening for node messages.");ws.onmessage=e=>{if(typeof e.data!=="string")return;let m;try{m=JSON.parse(e.data)}catch{return}const text=m.text||m.message||m.body;if(typeof m.audio_base64==="string"&&/^audio\//.test(String(m.content_type||""))){try{if(recorder?.state==="recording")finishSegment();const raw=atob(m.audio_base64),bytes=Uint8Array.from(raw,c=>c.charCodeAt(0));const audio=$("incomingAudio");audio.src=URL.createObjectURL(new Blob([bytes],{type:m.content_type}));audio.hidden=false;audio.play().catch(()=>set("talkDetail","Node audio received. Tap Play in the audio control to hear it."));set("talkDetail","Audio received from "+(m.node_id||m.source||"node"));}catch(e){set("talkDetail","Could not decode node audio: "+String(e.message||e))}}else if(["node_message","oscar_response","lweb_message"].includes(m.type)&&typeof text==="string"&&text.trim())speakIncoming(text,m.node_id||m.source||"node");};ws.onclose=()=>set("hostDetail","Phone node status channel disconnected.");}catch{}}
 function speakIncoming(text,from){set("talkDetail","Incoming from "+from+": "+text);if(!active||!window.speechSynthesis)return;window.speechSynthesis.cancel();const utterance=new SpeechSynthesisUtterance(text);utterance.onstart=()=>{if(recorder?.state==="recording")finishSegment()};window.speechSynthesis.speak(utterance)}
 function pickMime(){for(const t of ["audio/webm;codecs=opus","audio/webm","audio/mp4"])if(window.MediaRecorder?.isTypeSupported?.(t))return t;return ""}
@@ -32,7 +33,7 @@ function beginSegment(){if(!active||recorder?.state==="recording")return;chunks=
 function finishSegment(){if(recorder?.state==="recording"){recorder.stop();set("talkState","Listening");}}
 function monitor(){
  if(!active||!analyser)return;const data=new Uint8Array(analyser.fftSize);analyser.getByteTimeDomainData(data);let sum=0;for(const v of data){const n=(v-128)/128;sum+=n*n}const rms=Math.sqrt(sum/data.length);$("level").style.width=Math.min(100,rms*900)+"%";const now=Date.now();
- if(rms>VOICE_THRESHOLD){lastVoice=now;if(!window.speechSynthesis?.speaking)beginSegment()}
+ if(rms>VOICE_THRESHOLD){lastVoice=now;if(window.speechSynthesis?.speaking)window.speechSynthesis.cancel();const incoming=$("incomingAudio");if(!incoming.paused)incoming.pause();beginSegment()}
  else if(recorder?.state==="recording"&&now-lastVoice>SILENCE_MS&&now-speechStarted>MIN_SEGMENT_MS)finishSegment();
  raf=requestAnimationFrame(monitor);
 }
@@ -42,4 +43,4 @@ async function startTalk(){
  catch(e){set("talkDetail","Microphone permission or audio setup failed: "+String(e.message||e))}
 }
 function stopTalk(){active=false;cancelAnimationFrame(raf);finishSegment();stream?.getTracks().forEach(t=>t.stop());stream=null;context?.close();context=null;source=null;analyser=null;window.speechSynthesis?.cancel();$("startTalk").disabled=false;$("stopTalk").disabled=true;set("talkState","Off");$("level").style.width="0%";set("talkDetail","Hands-free is off. Saved voice segments remain on this device.")}
-$("connect").addEventListener("click",connectNode);$("refresh").addEventListener("click",()=>refreshPeers().catch(()=>{}));$("startTalk").addEventListener("click",startTalk);$("stopTalk").addEventListener("click",stopTalk);window.addEventListener("beforeunload",stopTalk);
+$("connect").addEventListener("click",connectNode);$("refresh").addEventListener("click",()=>refreshPeers().then(()=>{$("sendHello").disabled=!(localNodeId>0&&peerCount>0)}).catch(()=>{}));$("sendHello").addEventListener("click",sendHello);$("startTalk").addEventListener("click",startTalk);$("stopTalk").addEventListener("click",stopTalk);window.addEventListener("beforeunload",stopTalk);
