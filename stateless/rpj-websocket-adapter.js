@@ -68,6 +68,10 @@ export class RPJWebSocketAdapter {
         socket.addEventListener("error", () => finish(new Error("RPJ WebSocket connection failed")), { once: true });
         socket.addEventListener("close", event => {
           this.status("closed", { code: event.code });
+          if (this.socket === socket) {
+            this.socket = null;
+            this.openPromise = null;
+          }
           this.failWaiters(new Error("RPJ WebSocket closed"));
         });
         socket.addEventListener("message", event => this.handleMessage(event.data));
@@ -115,7 +119,7 @@ export class RPJWebSocketAdapter {
 
   push(item) {
     const waiter = this.waiters.shift();
-    if (waiter) waiter({ value: item, done: false });
+    if (waiter) waiter.resolve({ value: item, done: false });
     else {
       if (this.queue.length >= 256) this.queue.shift();
       this.queue.push(item);
@@ -123,24 +127,34 @@ export class RPJWebSocketAdapter {
   }
 
   failWaiters(error) {
-    for (const waiter of this.waiters.splice(0)) waiter(Promise.reject(error));
+    for (const waiter of this.waiters.splice(0)) waiter.reject(error);
   }
 
   async *receive() {
-    await this.open();
+    let retryMs = 500;
     while (!this.closed) {
-      if (this.queue.length) {
-        yield this.queue.shift();
-        continue;
+      try {
+        const socket = await this.open();
+        retryMs = 500;
+        while (!this.closed && socket.readyState === 1) {
+          if (this.queue.length) {
+            yield this.queue.shift();
+            continue;
+          }
+          const item = await new Promise((resolve, reject) => {
+            this.waiters.push({ resolve, reject });
+          });
+          if (item.done) return;
+          yield item.value;
+        }
+      } catch (error) {
+        if (this.closed) return;
+        this.status("reconnecting", { message: String(error?.message || error) });
       }
-      const item = await new Promise((resolve, reject) => {
-        this.waiters.push(value => {
-          if (value instanceof Promise) value.catch(reject);
-          else resolve(value);
-        });
-      });
-      if (item.done) return;
-      yield item.value;
+      if (!this.closed) {
+        await new Promise(resolve => setTimeout(resolve, retryMs));
+        retryMs = Math.min(10000, retryMs * 2);
+      }
     }
   }
 
