@@ -3,6 +3,7 @@ const ANDROID_HEALTH="http://127.0.0.1:8765/v1/health";
 const ANDROID_STATUS="http://127.0.0.1:8766/v1/status";
 const ANDROID_MESSAGES="http://127.0.0.1:8766/v1/messages";
 const ANDROID_SEND="http://127.0.0.1:8766/v1/message/send";
+const ANDROID_LINK="http://127.0.0.1:8765/v1/hyperlink";
 const RP13_SEND="http://127.0.0.1:8766/v1/rp13/send";
 let peerCount=0,peers=[],localNodeId=0,active=false,stream=null,context=null,analyser=null,source=null,raf=0,recorder=null,chunks=[],speechStarted=0,lastVoice=0,pollHandle=0,peerRefreshHandle=0,pollBusy=false,mediaMime="";
 const VOICE_THRESHOLD=0.035,SILENCE_MS=850,MIN_SEGMENT_MS=300,MAX_AUDIO_BYTES=5600;
@@ -58,35 +59,42 @@ async function startParentChildDiscovery(){
   if(localNodeId>peerId||verifiedPeers.has(peerId)||sentOffers.has(peerId))continue;
   const parentSigil=fiveBitSigil(localNodeId),childSigil=fiveBitSigil(peerId),edgeToken=fiveBitEdge(parentSigil,childSigil);
   if(edgeToken>31||parentSigil===childSigil){set("phyState","Sigil collision");set("phyDetail","Five-bit collision between nodes "+localNodeId+" and "+peerId+"; no PHY edge claimed.");continue;}
-  const session={sessionId:randomHex(8),parentId:localNodeId,childId:peerId,parentSigil,childSigil,edgeToken,parentNonce:randomHex(16),role:"parent",state:"offer-sent"};
+  const session={sessionId:randomHex(8),parentId:localNodeId,childId:peerId,parentSigil,childSigil,edgeToken,tableHash:"ed5de7e1",parentNonce:randomHex(16),role:"parent",state:"offer-sent",startedAt:Date.now()};
   phySessions.set(peerId,session);sentOffers.add(peerId);
-  try{await sendApp("sigil.parent.offer",{to_node_id:peerId,session_id:session.sessionId,parent_node_id:localNodeId,child_node_id:peerId,parent_sigil:parentSigil,child_sigil:childSigil,edge_token:edgeToken,parent_nonce:session.parentNonce});set("phyState","Negotiating");set("phyDetail","Parent offer sent to node "+peerId+" · 5-bit edge "+edgeToken+". Waiting for reciprocal challenge.");}
+  try{await sendApp("sigil.parent.offer",{to_node_id:peerId,session_id:session.sessionId,parent_node_id:localNodeId,child_node_id:peerId,parent_sigil:parentSigil,child_sigil:childSigil,edge_token:edgeToken,table_hash:session.tableHash,parent_nonce:session.parentNonce});set("phyState","Negotiating");set("phyDetail","Parent offer sent to node "+peerId+" · 5-bit edge "+edgeToken+". Waiting for reciprocal challenge.");}
   catch(e){sentOffers.delete(peerId);set("phyState","PHY transport unavailable");set("phyDetail",String(e.message||e));}
  }
 }
 function validFiveBit(n){return Number.isInteger(n)&&n>=0&&n<=31}
+async function recordPhyLink(peerId,session){
+ const body={local_node_id:localNodeId,peer_node_id:peerId,parent_sigil:session.parentSigil,child_sigil:session.childSigil,edge_token:session.edgeToken,table_hash:session.tableHash,session_id:session.sessionId,role:session.role,round_trip_ms:Math.min(600000,Math.max(0,Date.now()-session.startedAt)),observed_at_ms:Date.now()};
+ try{const r=await fetch(ANDROID_LINK,{method:"POST",cache:"no-store",headers:{"Content-Type":"application/json"},body:JSON.stringify(body)});const d=await r.json();if(!r.ok||d.accepted!==true)throw Error(d.error||"topology rejected hyperlink");set("phyDetail","Five-bit PHY round trip with node "+peerId+" recorded in LWeb topology · map revision "+d.revision+". Link is reachable, not authenticated or authorized.");}
+ catch(e){set("phyDetail","BLE challenge round trip with node "+peerId+" completed, but topology persistence failed: "+String(e.message||e));}
+}
 async function handlePhy(m){
  const from=Number(m.from_node_id??m.peer_node_id),to=Number(m.to_node_id??0);if(to&&to!==localNodeId)return;
  const sessionId=String(m.session_id||"");if(!/^[0-9a-f]{16}$/.test(sessionId)||!Number.isInteger(from)||from<1)return;
  if(m.type==="sigil.parent.offer"){
   const parentSigil=Number(m.parent_sigil),childSigil=Number(m.child_sigil),edge=Number(m.edge_token);
-  if(Number(m.parent_node_id)!==from||Number(m.child_node_id)!==localNodeId||localNodeId<from||!validFiveBit(parentSigil)||!validFiveBit(childSigil)||edge!==(parentSigil^childSigil)||parentSigil!==fiveBitSigil(from)||childSigil!==fiveBitSigil(localNodeId)||typeof m.parent_nonce!=="string"||!/^[0-9a-f]{32}$/.test(m.parent_nonce))return;
-  const session={sessionId,parentId:from,childId:localNodeId,parentSigil,childSigil,edgeToken:edge,parentNonce:m.parent_nonce,childNonce:randomHex(16),role:"child",state:"accept-sent"};
+  if(Number(m.parent_node_id)!==from||Number(m.child_node_id)!==localNodeId||localNodeId<from||!validFiveBit(parentSigil)||!validFiveBit(childSigil)||edge!==(parentSigil^childSigil)||parentSigil!==fiveBitSigil(from)||childSigil!==fiveBitSigil(localNodeId)||m.table_hash!=="ed5de7e1"||typeof m.parent_nonce!=="string"||!/^[0-9a-f]{32}$/.test(m.parent_nonce))return;
+  const session={sessionId,parentId:from,childId:localNodeId,parentSigil,childSigil,edgeToken:edge,tableHash:m.table_hash,parentNonce:m.parent_nonce,childNonce:randomHex(16),role:"child",state:"accept-sent",startedAt:Date.now()};
   phySessions.set(from,session);
-  await sendApp("sigil.child.accept",{to_node_id:from,session_id:sessionId,parent_node_id:from,child_node_id:localNodeId,parent_nonce_echo:session.parentNonce,child_nonce:session.childNonce});
+  await sendApp("sigil.child.accept",{to_node_id:from,session_id:sessionId,parent_node_id:from,child_node_id:localNodeId,parent_nonce_echo:session.parentNonce,child_nonce:session.childNonce,table_hash:session.tableHash});
   set("phyState","Child challenge sent");set("phyDetail","Accepted parent node "+from+" · five-bit edge "+edge+". Waiting for parent confirmation.");
  }else if(m.type==="sigil.child.accept"){
-  const session=phySessions.get(from);if(!session||session.role!=="parent"||session.sessionId!==sessionId||m.parent_nonce_echo!==session.parentNonce||typeof m.child_nonce!=="string"||!/^[0-9a-f]{32}$/.test(m.child_nonce))return;
+  const session=phySessions.get(from);if(!session||session.role!=="parent"||session.sessionId!==sessionId||m.parent_nonce_echo!==session.parentNonce||m.table_hash!==session.tableHash||typeof m.child_nonce!=="string"||!/^[0-9a-f]{32}$/.test(m.child_nonce))return;
   session.childNonce=m.child_nonce;session.state="confirm-sent";
-  await sendApp("sigil.parent.confirm",{to_node_id:from,session_id:sessionId,parent_node_id:localNodeId,child_node_id:from,parent_nonce_echo:session.parentNonce,child_nonce_echo:session.childNonce});
+  await sendApp("sigil.parent.confirm",{to_node_id:from,session_id:sessionId,parent_node_id:localNodeId,child_node_id:from,parent_nonce_echo:session.parentNonce,child_nonce_echo:session.childNonce,table_hash:session.tableHash});
  }else if(m.type==="sigil.parent.confirm"){
-  const session=phySessions.get(from);if(!session||session.role!=="child"||session.sessionId!==sessionId||m.parent_nonce_echo!==session.parentNonce||m.child_nonce_echo!==session.childNonce)return;
+  const session=phySessions.get(from);if(!session||session.role!=="child"||session.sessionId!==sessionId||m.parent_nonce_echo!==session.parentNonce||m.child_nonce_echo!==session.childNonce||m.table_hash!==session.tableHash)return;
   session.state="round-trip-observed";verifiedPeers.add(from);
-  await sendApp("sigil.child.confirmed",{to_node_id:from,session_id:sessionId,parent_node_id:from,child_node_id:localNodeId,parent_nonce_echo:session.parentNonce,child_nonce_echo:session.childNonce});
+  await sendApp("sigil.child.confirmed",{to_node_id:from,session_id:sessionId,parent_node_id:from,child_node_id:localNodeId,parent_nonce_echo:session.parentNonce,child_nonce_echo:session.childNonce,table_hash:session.tableHash});
+  await recordPhyLink(from,session);
   set("phyState","PHY linked · child");set("phyPeers",verifiedPeers.size+" PHY links");set("phyDetail","Reciprocal five-bit parent/child challenge completed with node "+from+". Observed link only; not cryptographic identity or authorization.");
  }else if(m.type==="sigil.child.confirmed"){
-  const session=phySessions.get(from);if(!session||session.role!=="parent"||session.sessionId!==sessionId||m.parent_nonce_echo!==session.parentNonce||m.child_nonce_echo!==session.childNonce)return;
+  const session=phySessions.get(from);if(!session||session.role!=="parent"||session.sessionId!==sessionId||m.parent_nonce_echo!==session.parentNonce||m.child_nonce_echo!==session.childNonce||m.table_hash!==session.tableHash)return;
   session.state="round-trip-observed";verifiedPeers.add(from);
+  await recordPhyLink(from,session);
   set("phyState","PHY linked · parent");set("phyPeers",verifiedPeers.size+" PHY links");set("phyDetail","Reciprocal five-bit parent/child challenge completed with node "+from+". Observed link only; not cryptographic identity or authorization.");
  }
 }
