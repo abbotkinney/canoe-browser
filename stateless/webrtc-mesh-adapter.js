@@ -81,6 +81,8 @@ export class LWebRTCDataChannelMesh {
     this.crawlwayObserve = crawlwayObserve; this.rtcConfiguration = rtcConfiguration;
     this.onFrame = onFrame; this.onPeer = onPeer; this.RTCPeerConnectionImpl = RTCPeerConnectionImpl;
     this.maxMessageBytes = maxMessageBytes; this.peers = new Map(); this.started = false; this.unsubscribe = null;
+    this.adapter_id = "webrtc-datachannel"; this.max_frame_bytes = 19;
+    this.frameQueue = []; this.frameWaiters = []; this.closed = false;
   }
 
   async start() {
@@ -144,6 +146,24 @@ export class LWebRTCDataChannelMesh {
     return state;
   }
 
+  async *receive() {
+    while (!this.closed) {
+      if (this.frameQueue.length) { yield this.frameQueue.shift(); continue; }
+      const item = await new Promise(resolve => this.frameWaiters.push(resolve));
+      if (item.done) return;
+      yield item.value;
+    }
+  }
+
+  enqueueFrame(item) {
+    const waiter = this.frameWaiters.shift();
+    if (waiter) waiter({ value:item, done:false });
+    else {
+      if (this.frameQueue.length >= 256) this.frameQueue.shift();
+      this.frameQueue.push(item);
+    }
+  }
+
   attachChannel(state, channel) {
     state.channel = channel;
     channel.binaryType = "arraybuffer";
@@ -152,7 +172,7 @@ export class LWebRTCDataChannelMesh {
       if (!(data instanceof ArrayBuffer) || data.byteLength > this.maxMessageBytes) return;
       const frame = new Uint8Array(data);
       if (!validFrame(frame)) return;
-      this.onFrame({ frame, adapter_id: "webrtc-datachannel", peer_gateway_id: state.peer.gateway_id, received_at: Math.floor(Date.now()/1000) });
+      this.enqueueFrame({ frame, peer_gateway_id: state.peer.gateway_id, received_at: Math.floor(Date.now()/1000) });
     };
     channel.onopen = () => this.onPeer({ state: "datachannel-open", gateway_id: state.peer.gateway_id });
     channel.onclose = () => this.onPeer({ state: "datachannel-closed", gateway_id: state.peer.gateway_id });
@@ -193,7 +213,8 @@ export class LWebRTCDataChannelMesh {
     else if (message.op === "close") { state.pc.close(); this.peers.delete(message.from); }
   }
 
-  async send(peerGatewayId, frame) {
+  async send(frame, peerGatewayId = null) {
+    if (!Number.isSafeInteger(peerGatewayId)) throw new Error("WebRTC send requires a specific peer gateway ID");
     const state = this.peers.get(peerGatewayId), bytes = asBytes(frame);
     if (!state?.channel || state.channel.readyState !== "open") throw new Error("peer DataChannel is not open");
     if (!validFrame(bytes)) throw new Error("only canonical 13-byte RP13 or 19-byte RP13E frames may be sent");
@@ -210,6 +231,11 @@ export class LWebRTCDataChannelMesh {
       state.pc.close();
     }
     this.peers.clear();
+    this.closed = true;
+    for (const waiter of this.frameWaiters.splice(0)) waiter({ value:undefined, done:true });
+    this.frameQueue.length = 0;
     this.onPeer({ state:"stopped" });
   }
+
+  async close() { return this.stop(); }
 }
