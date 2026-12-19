@@ -47,7 +47,7 @@
     },
     {
       "path": "./sw.js",
-      "sha256": "7e4dd6618960b909e4fc4662f95c5194841b6dc2fe98adfed2defd7bda8f8148"
+      "sha256": "0839996fb38999c6f6397fc2976dc3189a1376ec37e0544400a174f68e89106d"
     },
     {
       "path": "./field-console.js",
@@ -63,7 +63,7 @@
     },
     {
       "path": "./package.json",
-      "sha256": "7dfcf2b4be19c61964fab20c957158c6add0bf040d69efad63912d5f3a6b9eca"
+      "sha256": "6f20cda4e0f82c0b908026b39145dec83cbf7134c52b026046fe251d957438c4"
     },
     {
       "path": "./canoe-icon.svg",
@@ -79,11 +79,11 @@
     },
     {
       "path": "./field.html",
-      "sha256": "5664666661b7c1d0ae30900371d8bdd53cb10fcb84c7f9ae8dae6ddf7671b96f"
+      "sha256": "b2047132bab184f64fec484892560a97385da2fec8c4322089c250c61be629ad"
     },
     {
       "path": "./field-talk.js",
-      "sha256": "d4674acd4e1dfcf105e8b0ca06b55be089bc04e0cfcd150d50e1136670056c5d"
+      "sha256": "6bdced154553bf71e8357acc173c1bac80e021e163607e88dafff83932f21669"
     }
   ]
 }
