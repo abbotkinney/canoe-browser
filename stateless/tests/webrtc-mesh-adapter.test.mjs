@@ -63,6 +63,9 @@ test("WebRTC mesh uses authenticated signaling and preserves RP13 frame bytes",a
     RTCPeerConnectionImpl:MockPeerConnection
   });
   await mesh.start();
+  assert.equal(mesh.adapter_id,"webrtc-datachannel");
+  assert.equal(mesh.max_frame_bytes,19);
+  assert.equal(typeof mesh.receive,"function");
   assert.equal(sent[0].op,"announce");
   const state=await mesh.connect(remoteAnnouncement);
   assert.equal(sent[1].op,"offer");
@@ -70,7 +73,7 @@ test("WebRTC mesh uses authenticated signaling and preserves RP13 frame bytes",a
   assert.equal(state.pc.config.iceServers.length,2);
   state.channel.open();
   const frame=new Uint8Array(13);frame[0]=0x40;
-  await mesh.send(20,frame);
+  await mesh.send(frame,20);
   assert.deepEqual(new Uint8Array(state.channel.sent[0]),frame);
   const received=[];
   mesh.onFrame=item=>received.push(item);
