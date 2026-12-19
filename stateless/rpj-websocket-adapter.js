@@ -138,6 +138,7 @@ export class RPJWebSocketAdapter {
   }
 
   async *receive() {
+    this.closed = false;
     let retryMs = 500;
     while (!this.closed) {
       try {
