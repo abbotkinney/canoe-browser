@@ -271,7 +271,7 @@ export async function createCanoeMeshBootstrap({
   verifyPinnedKey,sentinelAuthorize,crawlwayObserve,rtcConfiguration,
   autoConnectPeers=false,indexedDB=globalThis.indexedDB,crypto=globalThis.crypto
 }={}) {
-  if(typeof streamUrl!=="string"||!/^wss:\/\//i.test(streamUrl)&&!/^ws:\/\/(localhost|127\.0\.0\.1)(:\\d+)?\//i.test(streamUrl))
+  if(typeof streamUrl!=="string"||!/^wss:\/\//i.test(streamUrl)&&!/^ws:\/\/(localhost|127\.0\.0\.1)(:\d+)?\//i.test(streamUrl))
     fail("ERR_RPJ_STREAM_URL");
   if(typeof verifyPinnedKey!=="function"||typeof sentinelAuthorize!=="function"||typeof crawlwayObserve!=="function")
     fail("ERR_MESH_POLICY_HOOKS_REQUIRED");
