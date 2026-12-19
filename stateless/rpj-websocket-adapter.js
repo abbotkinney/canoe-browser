@@ -233,7 +233,9 @@ export class CanoeMeshLifecycle {
 
   async start(now) {
     if (this.started) throw new Error("Canoe mesh lifecycle already started");
-    const identity = await this.nodeRuntime.initialize(now);
+    let identity;
+    try { identity = this.nodeRuntime.getIdentity(); }
+    catch { identity = await this.nodeRuntime.initialize(now); }
     this.adapterHub.addAdapter(this.adapter);
     this.started = true;
     this.onStatus({ state: "identity-ready", gateway_id: identity.gateway_id, key_epoch: identity.key_epoch });
