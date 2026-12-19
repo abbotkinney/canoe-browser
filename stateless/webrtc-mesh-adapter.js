@@ -230,12 +230,15 @@ export class LWebRTCDataChannelMesh {
   }
 
   async send(frame, peerGatewayId = null) {
-    if (!Number.isSafeInteger(peerGatewayId)) throw new Error("WebRTC send requires a specific peer gateway ID");
-    const state = this.peers.get(peerGatewayId), bytes = asBytes(frame);
-    if (!state?.channel || state.channel.readyState !== "open") throw new Error("peer DataChannel is not open");
+    const bytes = asBytes(frame);
     if (!validFrame(bytes)) throw new Error("only canonical 13-byte RP13 or 19-byte RP13E frames may be sent");
-    if (state.channel.bufferedAmount > this.maxMessageBytes * 4) throw new Error("DataChannel backpressure limit reached");
-    state.channel.send(bytes);
+    const targets = peerGatewayId === null ? [...this.peers.values()] : [this.peers.get(peerGatewayId)].filter(Boolean);
+    if (!targets.length) throw new Error("no authorized WebRTC peer is connected");
+    for (const state of targets) {
+      if (!state.channel || state.channel.readyState !== "open") continue;
+      if (state.channel.bufferedAmount > this.maxMessageBytes * 4) throw new Error("DataChannel backpressure limit reached");
+      state.channel.send(bytes);
+    }
   }
 
   async stop() {
