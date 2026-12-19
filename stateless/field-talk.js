@@ -19,7 +19,9 @@ export function parseOscarRequest(line){
  return {ok:true,request:line.trim(),reference:ref};
 }
 function randomHex(bytes=16){const a=new Uint8Array(bytes);crypto.getRandomValues(a);return Array.from(a,x=>x.toString(16).padStart(2,"0")).join("")}
-function fiveBitSigil(nodeId){return (nodeId^(nodeId>>>5)^(nodeId>>>10))&31}
+export function fiveBitSigil(nodeId){if(!Number.isInteger(nodeId)||nodeId<1||nodeId>65534)throw new RangeError("node ID must be 1..65534");return (nodeId^(nodeId>>>5)^(nodeId>>>10))&31}
+export function fiveBitEdge(parentSigil,childSigil){if(!Number.isInteger(parentSigil)||parentSigil<0||parentSigil>31||!Number.isInteger(childSigil)||childSigil<0||childSigil>31||parentSigil===childSigil)throw new RangeError("distinct five-bit sigils required");return parentSigil^childSigil}
+export function reverseFiveBitHop(currentSigil,edgeToken){if(!Number.isInteger(currentSigil)||currentSigil<0||currentSigil>31||!Number.isInteger(edgeToken)||edgeToken<0||edgeToken>31)throw new RangeError("five-bit values required");return currentSigil^edgeToken}
 function sendApp(type,fields={}){
  if(!(localNodeId>0))throw new Error("Connect this phone's LWeb node first");
  const message={schema:"lweb.app-message/1",type,from_node_id:localNodeId,...fields};
@@ -54,7 +56,7 @@ async function startParentChildDiscovery(){
  for(const peer of peers){
   const peerId=Number(peer.id);if(!Number.isInteger(peerId)||peerId<1||peerId>65534||peerId===localNodeId)continue;
   if(localNodeId>peerId||verifiedPeers.has(peerId)||sentOffers.has(peerId))continue;
-  const parentSigil=fiveBitSigil(localNodeId),childSigil=fiveBitSigil(peerId),edgeToken=parentSigil^childSigil;
+  const parentSigil=fiveBitSigil(localNodeId),childSigil=fiveBitSigil(peerId),edgeToken=fiveBitEdge(parentSigil,childSigil);
   if(edgeToken>31||parentSigil===childSigil){set("phyState","Sigil collision");set("phyDetail","Five-bit collision between nodes "+localNodeId+" and "+peerId+"; no PHY edge claimed.");continue;}
   const session={sessionId:randomHex(8),parentId:localNodeId,childId:peerId,parentSigil,childSigil,edgeToken,parentNonce:randomHex(16),role:"parent",state:"offer-sent"};
   phySessions.set(peerId,session);sentOffers.add(peerId);
@@ -181,6 +183,7 @@ function stopTalk(){
  active=false;cancelAnimationFrame(raf);finishSegment();stream?.getTracks().forEach(t=>t.stop());stream=null;context?.close().catch(()=>{});context=null;source=null;analyser=null;
  window.speechSynthesis?.cancel();$("startTalk").disabled=false;$("stopTalk").disabled=true;set("talkState","Off");$("level").style.width="0%";set("talkDetail","Hands-free is off. Completed segments were saved locally.");
 }
+if(typeof document!=="undefined"){
 document.querySelectorAll("[data-request]").forEach(el=>el.addEventListener("click",()=>{$("oscarRequest").value=el.dataset.request;$("validateAsk").click()}));
 $("validateAsk").addEventListener("click",()=>{const p=parseOscarRequest($("oscarRequest").value.trim());set("askResult",p.ok?"VALID OSCAR RESOLVE REQUEST\n"+p.request:"REFUSED\n"+p.reason)});
 $("askNodes").addEventListener("click",async()=>{const p=parseOscarRequest($("oscarRequest").value.trim());if(!p.ok){set("askResult","REFUSED\n"+p.reason);return}try{const d=await sendApp("oscar.request",{request:p.request,to_node_id:0});set("askResult","OSCAR request queued to "+d.queued_peers+" nearby peer(s). Waiting for node replies…");}catch(e){set("askResult","OSCAR send failed: "+String(e.message||e))}});
@@ -191,3 +194,4 @@ $("sendHello").addEventListener("click",sendHello);
 $("startTalk").addEventListener("click",startTalk);
 $("stopTalk").addEventListener("click",stopTalk);
 window.addEventListener("beforeunload",()=>{stopTalk();if(pollHandle)clearInterval(pollHandle);if(peerRefreshHandle)clearInterval(peerRefreshHandle)});
+}
