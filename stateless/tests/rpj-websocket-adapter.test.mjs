@@ -24,13 +24,14 @@ test("RPJ adapter subscribes with a short-lived host token and yields original f
     onStatus:s=>states.push(s.state)
   });
   const iterator=adapter.receive()[Symbol.asyncIterator]();
+  const nextItem=iterator.next();
   await new Promise(resolve=>setImmediate(resolve));
   const socket=MockWebSocket.instances[0];
   socket.open();
   assert.deepEqual(JSON.parse(socket.sent[0]),{op:"subscribe",token:"t".repeat(32)});
   socket.message({type:"rpj.subscribed",rpj:1,clients:1,anchor_crc32:"ed5de7e1"});
   socket.message({type:"rpj.frames",rpj:1,id:"a".repeat(64),status:"accepted",frames:["0102030405060708090a0b0c0d"],results:[]});
-  const item=await iterator.next();
+  const item=await nextItem;
   assert.equal(item.value.frame.length,13);
   assert.equal(item.value.frame[0],1);
   assert.equal(states.includes("subscribed"),true);
@@ -44,8 +45,9 @@ test("RPJ adapter requires host signing for outbound and never stores a shared k
     signEnvelope:async(frame)=>({rpj:1,ts:1,n:7,f:[Buffer.from(frame).toString("base64")],sig:"host-signed"})
     ,WebSocketImpl:MockWebSocket
   });
-  await adapter.open();
+  const opening=adapter.open();
   const socket=MockWebSocket.instances[0];socket.open();
+  await opening;
   const result=await adapter.send(new Uint8Array(13).fill(1));
   assert.ok(result.adapter_overhead_bytes>=0);
   assert.equal(JSON.parse(socket.sent[1]).sig,"host-signed");
@@ -70,7 +72,7 @@ test("Canoe lifecycle initializes its node identity before starting AdapterHub",
   });
   const identity=await lifecycle.start(100);
   assert.equal(identity.gateway_id,4097);
-  assert.deepEqual(events.slice(0,3),["identity-ready","running"]);
+  assert.deepEqual(events.slice(0,2),["identity-ready","running"]);
   assert.equal(hub.adapters.has("rpj-wss"),true);
   await lifecycle.stop();
   assert.equal(hub.adapters.size,0);
