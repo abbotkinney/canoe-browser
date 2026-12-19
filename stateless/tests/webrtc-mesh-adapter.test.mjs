@@ -2,6 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { webcrypto } from "node:crypto";
 import { createSignedPeerAnnouncement, verifyPeerAnnouncement, LWebRTCDataChannelMesh } from "../webrtc-mesh-adapter.js";
+import { AdapterHub } from "../node-runtime.js";
 
 const bytesToHex = b => Array.from(new Uint8Array(b),x=>x.toString(16).padStart(2,"0")).join("");
 async function identity(gatewayId) {
@@ -85,6 +86,28 @@ test("WebRTC mesh uses authenticated signaling and preserves RP13 frame bytes",a
   await assert.rejects(()=>mesh.send(20,new Uint8Array(12)),/canonical/);
   await mesh.stop();
   assert.equal((await iterator.next()).done,true);
+});
+
+test("WebRTC DataChannel frames enter Canoe AdapterHub deduplication and admission",async()=>{
+  const local=await identity(10),remote=await identity(20);
+  const announcement=await createSignedPeerAnnouncement({nodeRuntime:remote});
+  const mesh=new LWebRTCDataChannelMesh({
+    nodeRuntime:local,sendSignal:async()=>{},subscribeSignals:async()=>()=>{},
+    verifyPinnedKey:async()=>true,sentinelAuthorize:async()=>true,crawlwayObserve:async()=>{},
+    rtcConfiguration:{iceServers:[{urls:"stun:stun.example.test"},{urls:"turn:turn.example.test",username:"u",credential:"p"}]},
+    RTCPeerConnectionImpl:MockPeerConnection
+  });
+  const hub=new AdapterHub({adapters:[mesh]});
+  const received=new Promise(resolve=>hub.start({onFrame:resolve}));
+  await mesh.start();
+  const state=await mesh.connect(announcement);
+  state.channel.open();
+  const frame=new Uint8Array(13);frame[0]=0x40;
+  state.channel.deliver(frame.buffer);
+  const item=await received;
+  assert.equal(item.adapter_id,"webrtc-datachannel");
+  assert.deepEqual(item.frame,frame);
+  await hub.close();
 });
 
 test("receiver verifies signed SDP and answers a targeted offer",async()=>{
