@@ -25,18 +25,24 @@
 <div class="choice" data-request="RESOLVE route:model budget=cpu_ms:500,wall_ms:1500,retries:0"><strong>Is a model available?</strong><span>Resolve the declared model route.</span></div>
 </div>
 <label for="oscarRequest">OSCAR request</label><input id="oscarRequest" spellcheck="false" value="RESOLVE self">
-<div class="row" style="margin-top:10px"><button id="validateAsk">Validate request</button><button id="saveAsk" class="secondary">Save request file</button></div>
+<div class="row" style="margin-top:10px"><button id="validateAsk">Validate request</button><button id="askNodes">Ask nearby nodes</button><button id="saveAsk" class="secondary">Save request file</button></div>
 <div id="askResult" class="status">Ready. Select a question or enter a resolver request.</div>
 <p class="small">APPROVE is intentionally unavailable here. Human approval remains a separate, explicit local action.</p>
 </div>
 <div class="card">
-<h2>Hands-free talk</h2><p class="small">Tap once to grant microphone access. After that, voice activity automatically starts and stops recordings. Compatible node hosts can send text or audio events back for automatic playback. Outgoing speech is saved as a WebM file on this phone.</p>
+<h2>PHY · five-bit parent / child</h2>
+<p class="small">When connected peers appear, the lower node ID initiates automatically. Parent and child sigils are five-bit values; their XOR is the reversible edge token. Both peers exchange fresh challenges before the link is marked round-trip observed.</p>
+<div class="row"><span class="pill" id="phyState">Waiting for nearby nodes</span><span class="pill" id="phyPeers">0 PHY links</span></div>
+<div id="phyDetail" class="status">No parent-child exchange yet. A verified round trip is not cryptographic authentication or permission.</div>
+</div>
+<div class="card">
+<h2>Hands-free talk</h2><p class="small">Tap once to grant microphone access. After that, voice activity automatically starts and stops recordings. Compatible node hosts can send text or audio events back for automatic playback. Outgoing speech is sent to connected LWeb peers and also saved as a local WebM backup.</p>
 <div class="row"><button id="startTalk">Turn on hands-free</button><button id="stopTalk" class="secondary" disabled>Turn off</button><span class="pill" id="talkState">Off</span></div>
 <div class="bar"><i id="level"></i></div>
 <div id="talkDetail" class="status" aria-live="polite">Microphone is off. Browser permission is required once.</div>
 <div id="transcript" class="status">No speech captured yet.</div>
 <audio id="incomingAudio" controls hidden></audio>
-<p class="small warn">Browser security requires the initial tap. This page can record and play audio locally, but the existing RP13/BLE bridge has no negotiated audio-file message type yet. Recordings are not falsely reported as delivered to radio peers.</p>
+<p class="small warn">Browser security requires the initial tap. After permission, the page automatically listens, sends completed voice segments as bounded BLE application messages, and plays incoming node audio. If no compatible peer is connected, the recording is saved locally instead.</p>
 </div>
 <footer>Stateless page · no account · no server-side session. Mic access is used only while hands-free is on. Audio segments are downloaded locally; no audio is uploaded by this page.</footer>
 </main><script type="module" src="./field-talk.js"></script></body></html>
