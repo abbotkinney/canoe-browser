@@ -1,46 +1,193 @@
 const $=id=>document.getElementById(id);
 const ANDROID_HEALTH="http://127.0.0.1:8765/v1/health";
 const ANDROID_STATUS="http://127.0.0.1:8766/v1/status";
-const STATUS_WS="ws://127.0.0.1:8767";
-let peerCount=0,localNodeId=0,active=false,stream=null,context=null,analyser=null,source=null,raf=0,recorder=null,chunks=[],speechStarted=0,lastVoice=0,ws=null,mediaMime="";
-const VOICE_THRESHOLD=0.035, SILENCE_MS=850, MIN_SEGMENT_MS=300;
-function set(id,text){const e=$(id);if(e)e.textContent=text}
+const ANDROID_MESSAGES="http://127.0.0.1:8766/v1/messages";
+const ANDROID_SEND="http://127.0.0.1:8766/v1/message/send";
+const RP13_SEND="http://127.0.0.1:8766/v1/rp13/send";
+let peerCount=0,peers=[],localNodeId=0,active=false,stream=null,context=null,analyser=null,source=null,raf=0,recorder=null,chunks=[],speechStarted=0,lastVoice=0,pollHandle=0,pollBusy=false,mediaMime="";
+const VOICE_THRESHOLD=0.035,SILENCE_MS=850,MIN_SEGMENT_MS=300,MAX_AUDIO_BYTES=5600;
+const phySessions=new Map(),verifiedPeers=new Set(),sentOffers=new Set();
+function set(id,value){const e=$(id);if(e)e.textContent=value}
+function download(blob,name){const url=URL.createObjectURL(blob),a=document.createElement("a");a.href=url;a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(url),1000)}
 export function parseOscarRequest(line){
- if(typeof line!=="string"||line.length>512||!/^RESOLVE /.test(line)||/[^\x20-\x7e]/.test(line))return {ok:false,reason:"Use printable ASCII: RESOLVE <reference> [budget=…]."};
- const parts=line.trim().split(/\s+/);if(parts.length<2||parts.length>3)return {ok:false,reason:"Expected one reference and optional budget."};
- const ref=parts[1];let valid=ref==="self"||/^obj:[0-9a-f]{64}$/.test(ref)||/^route:[A-Za-z0-9_.-]{1,64}$/.test(ref)||/^table:[A-Za-z0-9_.-]{1,64}@[1-9][0-9]*#[0-9a-f]{64}$/.test(ref)||/^row:[A-Za-z0-9_.-]{1,64}@[1-9][0-9]*#[0-9a-f]{64}\/[0-9]+$/.test(ref);
+ if(typeof line!=="string"||line.length>512||/[^\x20-\x7e]/.test(line))return {ok:false,reason:"Use printable ASCII: RESOLVE <reference> [budget=…]."};
+ const parts=line.trim().split(/\s+/);if(parts.length<2||parts.length>3||parts[0]!=="RESOLVE")return {ok:false,reason:"Expected RESOLVE <reference> and optional budget."};
+ const ref=parts[1],valid=ref==="self"||/^obj:[0-9a-f]{64}$/.test(ref)||/^route:[A-Za-z0-9_.-]{1,64}$/.test(ref)||/^table:[A-Za-z0-9_.-]{1,64}@[1-9][0-9]*#[0-9a-f]{64}$/.test(ref)||/^row:[A-Za-z0-9_.-]{1,64}@[1-9][0-9]*#[0-9a-f]{64}\/[0-9]+$/.test(ref);
  if(!valid)return {ok:false,reason:"Reference is not valid OSCAR syntax."};
  if(parts[2]){if(!/^budget=(?:(?:bytes|cpu_ms|wall_ms|retries):[0-9]+)(?:,(?:bytes|cpu_ms|wall_ms|retries):[0-9]+)*$/.test(parts[2]))return {ok:false,reason:"Budget syntax is invalid."};const keys=parts[2].slice(7).split(",").map(x=>x.split(":")[0]);if(new Set(keys).size!==keys.length)return {ok:false,reason:"Budget keys cannot repeat."};}
  if(ref==="self"&&parts[2])return {ok:false,reason:"RESOLVE self is constant-size; omit the budget."};
  return {ok:true,request:line.trim(),reference:ref};
 }
-document.querySelectorAll("[data-request]").forEach(el=>el.addEventListener("click",()=>{$("oscarRequest").value=el.dataset.request;$("validateAsk").click()}));
-$("validateAsk").addEventListener("click",()=>{const parsed=parseOscarRequest($("oscarRequest").value.trim());set("askResult",parsed.ok?"VALID OSCAR RESOLVE REQUEST\n"+parsed.request+"\n\nThis validates syntax only. It does not prove a peer received or answered it.": "REFUSED\n"+parsed.reason)});
-$("saveAsk").addEventListener("click",()=>{const parsed=parseOscarRequest($("oscarRequest").value.trim());if(!parsed.ok){set("askResult","REFUSED\n"+parsed.reason);return}const blob=new Blob([JSON.stringify({protocol:"oscar.resolve/1",request:parsed.request},null,2)],{type:"application/json"});download(blob,"oscar-request.json");set("askResult","Saved oscar-request.json. It is a request file, not a transmitted radio packet.")});
-function download(blob,name){const url=URL.createObjectURL(blob),a=document.createElement("a");a.href=url;a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(url),1000)}
+function randomHex(bytes=16){const a=new Uint8Array(bytes);crypto.getRandomValues(a);return Array.from(a,x=>x.toString(16).padStart(2,"0")).join("")}
+function fiveBitSigil(nodeId){return (nodeId^(nodeId>>>5)^(nodeId>>>10))&31}
+function sendApp(type,fields={}){
+ if(!(localNodeId>0))throw new Error("Connect this phone's LWeb node first");
+ const message={schema:"lweb.app-message/1",type,from_node_id:localNodeId,...fields};
+ return fetch(ANDROID_SEND,{method:"POST",cache:"no-store",headers:{"Content-Type":"application/json"},body:JSON.stringify(message)}).then(async r=>{const d=await r.json();if(!r.ok||d.accepted!==true)throw new Error(d.error||"Node bridge rejected message");return d});
+}
 async function refreshPeers(){
- try{const r=await fetch(ANDROID_STATUS,{cache:"no-store"});if(!r.ok)throw Error("HTTP "+r.status);const d=await r.json();peerCount=Number(d.connected_peers||0);set("peerState",peerCount+" connected BLE peer(s)");const rows=Array.isArray(d.peers)?d.peers:[];set("peerList",rows.length?rows.map(p=>String(p.name||p.id||"Nearby peer")).join(" · "):"Peer identities are not exposed by this status endpoint.");return d}
- catch(e){set("peerState","Peer list unavailable");set("peerList",String(e.message||e));throw e}
+ const r=await fetch(ANDROID_STATUS,{cache:"no-store"});if(!r.ok)throw Error("BLE status HTTP "+r.status);
+ const d=await r.json();peerCount=Number(d.connected_peers||0);peers=Array.isArray(d.peers)?d.peers:[];
+ set("peerState",peerCount+" connected BLE peer(s)");set("peerList",peers.length?peers.map(p=>"Node "+p.id).join(" · "):"Connected radio links are present; peer HELLO identities are still being learned.");
+ $("sendHello").disabled=!(localNodeId>0&&peerCount>0);
+ set("phyPeers",verifiedPeers.size+" PHY links");
+ if(peers.length)startParentChildDiscovery();
+ return d;
 }
 async function connectNode(){
- set("hostState","Checking Android node…");try{const r=await fetch(ANDROID_HEALTH,{cache:"no-store"});if(!r.ok)throw Error("HTTP "+r.status);const d=await r.json();if(d.service!=="lweb-resource-node"||d.status!=="ready")throw Error("Android LWeb node is not ready");set("hostState","Phone node online");localNodeId=Number(d.local_node_id||0);set("hostDetail","Node ID "+(localNodeId||"unknown")+" · Android LWeb host ready.");await refreshPeers();$("sendHello").disabled=!(localNodeId>0&&peerCount>0);connectStatusSocket();}catch(e){set("hostState","Phone host unavailable");set("hostDetail",String(e.message||e)+". Open Canoe's Android node host and enable its BLE service first.");}
+ set("hostState","Checking Android node…");
+ try{
+  const r=await fetch(ANDROID_HEALTH,{cache:"no-store"});if(!r.ok)throw Error("HTTP "+r.status);
+  const d=await r.json();if(d.service!=="lweb-resource-node"||d.status!=="ready")throw Error("Android LWeb node is not ready");
+  set("hostState","Phone node online");localNodeId=Number(d.local_node_id||0);
+  set("hostDetail","Node ID "+(localNodeId||"unknown")+" · Android LWeb host ready.");
+  await refreshPeers();startMessagePolling();
+ }catch(e){set("hostState","Phone host unavailable");set("hostDetail",String(e.message||e)+". Start LWeb Node + BLE in the Android host app.");}
 }
-async function sendHello(){if(!(localNodeId>0&&peerCount>0)){set("hostDetail","HELLO not sent: connect the phone node and at least one BLE peer first.");return}const frame=new Uint8Array(13),view=new DataView(frame.buffer);frame[0]=0x01;view.setUint16(1,localNodeId);view.setUint16(3,0x0004);view.setUint32(5,0xed5de7e1);view.setUint32(9,Math.floor(Date.now()/1000)>>>0);try{const r=await fetch("http://127.0.0.1:8766/v1/rp13/send",{method:"POST",headers:{"Content-Type":"application/octet-stream"},body:frame});const d=await r.json();if(!r.ok||d.accepted!==true)throw Error(d.error||"HELLO rejected by local bridge");set("hostDetail","13-byte RP13 HELLO submitted to "+Number(d.queued_peers||0)+" BLE peer(s). This confirms local bridge acceptance, not peer handshake completion.");}catch(e){set("hostDetail","HELLO failed: "+String(e.message||e))}}
-function connectStatusSocket(){if(ws&&ws.readyState<=1)return;try{ws=new WebSocket(STATUS_WS);ws.onopen=()=>set("hostDetail","Phone node connected · listening for node messages.");ws.onmessage=e=>{if(typeof e.data!=="string")return;let m;try{m=JSON.parse(e.data)}catch{return}const text=m.text||m.message||m.body;if(typeof m.audio_base64==="string"&&/^audio\//.test(String(m.content_type||""))){try{if(recorder?.state==="recording")finishSegment();const raw=atob(m.audio_base64),bytes=Uint8Array.from(raw,c=>c.charCodeAt(0));const audio=$("incomingAudio");audio.src=URL.createObjectURL(new Blob([bytes],{type:m.content_type}));audio.hidden=false;audio.play().catch(()=>set("talkDetail","Node audio received. Tap Play in the audio control to hear it."));set("talkDetail","Audio received from "+(m.node_id||m.source||"node"));}catch(e){set("talkDetail","Could not decode node audio: "+String(e.message||e))}}else if(["node_message","oscar_response","lweb_message"].includes(m.type)&&typeof text==="string"&&text.trim())speakIncoming(text,m.node_id||m.source||"node");};ws.onclose=()=>set("hostDetail","Phone node status channel disconnected.");}catch{}}
-function speakIncoming(text,from){set("talkDetail","Incoming from "+from+": "+text);if(!active||!window.speechSynthesis)return;window.speechSynthesis.cancel();const utterance=new SpeechSynthesisUtterance(text);utterance.onstart=()=>{if(recorder?.state==="recording")finishSegment()};window.speechSynthesis.speak(utterance)}
+async function sendHello(){
+ if(!(localNodeId>0&&peerCount>0)){set("hostDetail","HELLO not sent: connect the phone node and at least one BLE peer first.");return}
+ const frame=new Uint8Array(13),view=new DataView(frame.buffer);frame[0]=0x01;view.setUint16(1,localNodeId);view.setUint16(3,0x0004);view.setUint32(5,0xed5de7e1);view.setUint32(9,Math.floor(Date.now()/1000)>>>0);
+ try{const r=await fetch(RP13_SEND,{method:"POST",headers:{"Content-Type":"application/octet-stream"},body:frame});const d=await r.json();if(!r.ok||d.accepted!==true)throw Error(d.error||"HELLO rejected");set("hostDetail","13-byte RP13 HELLO queued to "+d.queued_peers+" peer(s). Application messages use the separate LWeb PHY channel.");}catch(e){set("hostDetail","HELLO failed: "+String(e.message||e))}
+}
+async function startParentChildDiscovery(){
+ if(!localNodeId)return;
+ for(const peer of peers){
+  const peerId=Number(peer.id);if(!Number.isInteger(peerId)||peerId<1||peerId>65534||peerId===localNodeId)continue;
+  if(localNodeId>peerId||verifiedPeers.has(peerId)||sentOffers.has(peerId))continue;
+  const parentSigil=fiveBitSigil(localNodeId),childSigil=fiveBitSigil(peerId),edgeToken=parentSigil^childSigil;
+  if(edgeToken>31||parentSigil===childSigil){set("phyState","Sigil collision");set("phyDetail","Five-bit collision between nodes "+localNodeId+" and "+peerId+"; no PHY edge claimed.");continue;}
+  const session={sessionId:randomHex(8),parentId:localNodeId,childId:peerId,parentSigil,childSigil,edgeToken,parentNonce:randomHex(16),role:"parent",state:"offer-sent"};
+  phySessions.set(peerId,session);sentOffers.add(peerId);
+  try{await sendApp("sigil.parent.offer",{to_node_id:peerId,session_id:session.sessionId,parent_node_id:localNodeId,child_node_id:peerId,parent_sigil:parentSigil,child_sigil:childSigil,edge_token:edgeToken,parent_nonce:session.parentNonce});set("phyState","Negotiating");set("phyDetail","Parent offer sent to node "+peerId+" · 5-bit edge "+edgeToken+". Waiting for reciprocal challenge.");}
+  catch(e){sentOffers.delete(peerId);set("phyState","PHY transport unavailable");set("phyDetail",String(e.message||e));}
+ }
+}
+function validFiveBit(n){return Number.isInteger(n)&&n>=0&&n<=31}
+async function handlePhy(m){
+ const from=Number(m.from_node_id??m.peer_node_id),to=Number(m.to_node_id??0);if(to&&to!==localNodeId)return;
+ const sessionId=String(m.session_id||"");if(!sessionId||!Number.isInteger(from)||from<1)return;
+ if(m.type==="sigil.parent.offer"){
+  const parentSigil=Number(m.parent_sigil),childSigil=Number(m.child_sigil),edge=Number(m.edge_token);
+  if(Number(m.parent_node_id)!==from||Number(m.child_node_id)!==localNodeId||localNodeId<from||!validFiveBit(parentSigil)||!validFiveBit(childSigil)||edge!==(parentSigil^childSigil)||parentSigil!==fiveBitSigil(from)||childSigil!==fiveBitSigil(localNodeId)||typeof m.parent_nonce!=="string")return;
+  const session={sessionId,parentId:from,childId:localNodeId,parentSigil,childSigil,edgeToken:edge,parentNonce:m.parent_nonce,childNonce:randomHex(16),role:"child",state:"accept-sent"};
+  phySessions.set(from,session);
+  await sendApp("sigil.child.accept",{to_node_id:from,session_id:sessionId,parent_node_id:from,child_node_id:localNodeId,parent_nonce_echo:session.parentNonce,child_nonce:session.childNonce});
+  set("phyState","Child challenge sent");set("phyDetail","Accepted parent node "+from+" · five-bit edge "+edge+". Waiting for parent confirmation.");
+ }else if(m.type==="sigil.child.accept"){
+  const session=phySessions.get(from);if(!session||session.role!=="parent"||session.sessionId!==sessionId||m.parent_nonce_echo!==session.parentNonce||typeof m.child_nonce!=="string")return;
+  session.childNonce=m.child_nonce;session.state="confirm-sent";
+  await sendApp("sigil.parent.confirm",{to_node_id:from,session_id:sessionId,parent_node_id:localNodeId,child_node_id:from,parent_nonce_echo:session.parentNonce,child_nonce_echo:session.childNonce});
+ }else if(m.type==="sigil.parent.confirm"){
+  const session=phySessions.get(from);if(!session||session.role!=="child"||session.sessionId!==sessionId||m.parent_nonce_echo!==session.parentNonce||m.child_nonce_echo!==session.childNonce)return;
+  session.state="round-trip-observed";verifiedPeers.add(from);
+  await sendApp("sigil.child.confirmed",{to_node_id:from,session_id:sessionId,parent_node_id:from,child_node_id:localNodeId,parent_nonce_echo:session.parentNonce,child_nonce_echo:session.childNonce});
+  set("phyState","PHY linked · child");set("phyPeers",verifiedPeers.size+" PHY links");set("phyDetail","Reciprocal five-bit parent/child challenge completed with node "+from+". Observed link only; not cryptographic identity or authorization.");
+ }else if(m.type==="sigil.child.confirmed"){
+  const session=phySessions.get(from);if(!session||session.role!=="parent"||session.sessionId!==sessionId||m.parent_nonce_echo!==session.parentNonce||m.child_nonce_echo!==session.childNonce)return;
+  session.state="round-trip-observed";verifiedPeers.add(from);
+  set("phyState","PHY linked · parent");set("phyPeers",verifiedPeers.size+" PHY links");set("phyDetail","Reciprocal five-bit parent/child challenge completed with node "+from+". Observed link only; not cryptographic identity or authorization.");
+ }
+}
+function answerOscar(request){
+ const parsed=parseOscarRequest(request);if(!parsed.ok)return {status:"REFUSE",detail:parsed.reason};
+ if(parsed.reference==="self")return {status:"OK",ref:"self",info:{identity:"lweb-node-"+localNodeId,node_id:localNodeId,caps:["rp13-v1","lweb.app-message/1","sigil.parent-child/1","voice.audio"],routes:["map","resource","rp13","voice"],authority:"none-implied"}};
+ if(parsed.reference.startsWith("route:")){
+  const route=parsed.reference.slice(6),routes={map:"/v1/map",resource:"/v1/catalog",rp13:"RP13 v1 BLE frame transport",voice:"LWeb application audio messages"};
+  return routes[route]?{status:"OK",ref:parsed.reference,info:{route,target:routes[route],authority:"none"}}:{status:"DEFER",ref:parsed.reference,info:{missing:"route_not_available"}};
+ }
+ return {status:"DEFER",ref:parsed.reference,info:{missing:"resource_not_in_local_OSCAR_registry"}};
+}
+async function handleAppMessage(m){
+ const type=m.type,from=Number(m.from_node_id??m.peer_node_id);
+ if(type.startsWith("sigil.")){try{await handlePhy(m)}catch(e){set("phyDetail","PHY exchange error: "+String(e.message||e))}return}
+ if(type==="oscar.request"){
+  const response=answerOscar(String(m.request||""));
+  await sendApp("oscar.response",{to_node_id:from,request:m.request,response,from_node_id:localNodeId});
+  set("askResult","Incoming OSCAR request from node "+from+"\n"+m.request+"\n"+response.status+" "+JSON.stringify(response.info));
+ }else if(type==="oscar.response"){
+  const result=m.response||{};set("askResult","Response from node "+from+"\n"+String(m.request||"")+"\n"+String(result.status||"UNKNOWN")+" "+JSON.stringify(result.info||result));
+  if(active&&result.status==="OK")speakIncoming("Node "+from+" says "+(result.info?.identity||result.info?.route||"request resolved"),"node "+from);
+ }else if(type==="voice.audio"){
+  try{
+   if(recorder?.state==="recording")finishSegment();
+   const raw=atob(String(m.audio_base64||""));const bytes=Uint8Array.from(raw,c=>c.charCodeAt(0));
+   const audio=$("incomingAudio");audio.src=URL.createObjectURL(new Blob([bytes],{type:m.content_type||"audio/webm"}));audio.hidden=false;
+   if(active){const p=audio.play();if(p?.catch)p.catch(()=>set("talkDetail","Audio from node "+from+" received. Tap Play if autoplay is blocked."));}
+   set("talkDetail","Incoming voice from node "+from+" · "+bytes.length+" bytes");
+  }catch(e){set("talkDetail","Could not decode node audio: "+String(e.message||e))}
+ }else if(type==="voice.text"&&typeof m.text==="string")speakIncoming(m.text,"node "+from);
+}
+async function pollMessages(){
+ if(pollBusy)return;pollBusy=true;
+ try{const r=await fetch(ANDROID_MESSAGES,{cache:"no-store"});if(!r.ok)throw Error("message poll HTTP "+r.status);const d=await r.json();for(const m of (d.messages||[]))await handleAppMessage(m);}
+ catch(e){if(localNodeId)set("hostDetail","Node connected; message channel unavailable: "+String(e.message||e))}
+ finally{pollBusy=false}
+}
+function startMessagePolling(){if(pollHandle)return;pollMessages();pollHandle=setInterval(pollMessages,450);connectStatusSocket()}
+function connectStatusSocket(){/* Android node messages use the loopback HTTP queue; no WebSocket service is assumed. */}
+function speakIncoming(text,from){
+ set("talkDetail","Incoming from "+from+": "+text);
+ if(!active||!window.speechSynthesis)return;
+ window.speechSynthesis.cancel();const utterance=new SpeechSynthesisUtterance(text);
+ utterance.onstart=()=>{if(recorder?.state==="recording")finishSegment()};
+ window.speechSynthesis.speak(utterance);
+}
 function pickMime(){for(const t of ["audio/webm;codecs=opus","audio/webm","audio/mp4"])if(window.MediaRecorder?.isTypeSupported?.(t))return t;return ""}
-function beginSegment(){if(!active||recorder?.state==="recording")return;chunks=[];mediaMime=pickMime();try{recorder=new MediaRecorder(stream,mediaMime?{mimeType:mediaMime}:undefined);recorder.ondataavailable=e=>{if(e.data?.size)chunks.push(e.data)};recorder.onstop=()=>{const blob=new Blob(chunks,{type:mediaMime||"audio/webm"});if(blob.size>1200){const stamp=new Date().toISOString().replace(/[:.]/g,"-");download(blob,"canoe-voice-"+stamp+(mediaMime.includes("mp4")?".mp4":".webm"));set("transcript","Voice segment saved · "+Math.round(blob.size/1024)+" KB · "+(mediaMime||"browser audio format"));}chunks=[]};recorder.start(200);speechStarted=Date.now();set("talkState","Recording speech");}catch(e){set("talkDetail","Recorder unavailable: "+String(e.message||e))}}
-function finishSegment(){if(recorder?.state==="recording"){recorder.stop();set("talkState","Listening");}}
+async function sendVoiceSegment(blob){
+ const stamp=new Date().toISOString().replace(/[:.]/g,"-"),ext=blob.type.includes("mp4")?".mp4":".webm";
+ download(blob,"canoe-voice-"+stamp+ext);
+ if(!active||peerCount<1){set("transcript","Voice saved locally · no active BLE peer to receive it.");return}
+ if(blob.size>MAX_AUDIO_BYTES){set("transcript","Voice saved locally · "+blob.size+" bytes exceeds the 5600-byte BLE message cap.");return}
+ try{
+  const bytes=new Uint8Array(await blob.arrayBuffer());let binary="";for(let i=0;i<bytes.length;i+=0x8000)binary+=String.fromCharCode(...bytes.subarray(i,i+0x8000));
+  const d=await sendApp("voice.audio",{content_type:blob.type||"audio/webm",audio_base64:btoa(binary),byte_length:blob.size});
+  set("transcript","Voice sent to "+d.queued_peers+" peer(s) · "+blob.size+" bytes · local backup saved.");
+ }catch(e){set("transcript","Voice saved locally; BLE send failed: "+String(e.message||e))}
+}
+function beginSegment(){
+ if(!active||recorder?.state==="recording")return;
+ chunks=[];mediaMime=pickMime();
+ try{
+  recorder=new MediaRecorder(stream,mediaMime?{mimeType:mediaMime,audioBitsPerSecond:16000}: {audioBitsPerSecond:16000});
+  recorder.ondataavailable=e=>{if(e.data?.size)chunks.push(e.data)};
+  recorder.onstop=()=>{const blob=new Blob(chunks,{type:mediaMime||"audio/webm"});if(blob.size>1200)sendVoiceSegment(blob);chunks=[]};
+  recorder.start(200);speechStarted=Date.now();set("talkState","Recording speech");
+ }catch(e){set("talkDetail","Recorder unavailable: "+String(e.message||e))}
+}
+function finishSegment(){if(recorder?.state==="recording"){recorder.stop();set("talkState","Listening")}}
 function monitor(){
- if(!active||!analyser)return;const data=new Uint8Array(analyser.fftSize);analyser.getByteTimeDomainData(data);let sum=0;for(const v of data){const n=(v-128)/128;sum+=n*n}const rms=Math.sqrt(sum/data.length);$("level").style.width=Math.min(100,rms*900)+"%";const now=Date.now();
- if(rms>VOICE_THRESHOLD){lastVoice=now;if(window.speechSynthesis?.speaking)window.speechSynthesis.cancel();const incoming=$("incomingAudio");if(!incoming.paused)incoming.pause();beginSegment()}
- else if(recorder?.state==="recording"&&now-lastVoice>SILENCE_MS&&now-speechStarted>MIN_SEGMENT_MS)finishSegment();
+ if(!active||!analyser)return;
+ const data=new Uint8Array(analyser.fftSize);analyser.getByteTimeDomainData(data);let sum=0;
+ for(const v of data){const n=(v-128)/128;sum+=n*n}
+ const rms=Math.sqrt(sum/data.length),now=Date.now();$("level").style.width=Math.min(100,rms*900)+"%";
+ if(rms>VOICE_THRESHOLD){
+  lastVoice=now;if(window.speechSynthesis?.speaking)window.speechSynthesis.cancel();
+  const incoming=$("incomingAudio");if(!incoming.paused)incoming.pause();beginSegment();
+ }else if(recorder?.state==="recording"&&now-lastVoice>SILENCE_MS&&now-speechStarted>MIN_SEGMENT_MS)finishSegment();
  raf=requestAnimationFrame(monitor);
 }
 async function startTalk(){
- if(active)return;if(!navigator.mediaDevices?.getUserMedia||!window.MediaRecorder){set("talkDetail","This browser does not support microphone recording.");return}
- try{stream=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:true,noiseSuppression:true,autoGainControl:true}});context=new AudioContext();await context.resume();source=context.createMediaStreamSource(stream);analyser=context.createAnalyser();analyser.fftSize=1024;source.connect(analyser);active=true;$("startTalk").disabled=true;$("stopTalk").disabled=false;set("talkState","Listening automatically");set("talkDetail","Hands-free is on. Speak normally; silence closes and saves each audio file.");connectStatusSocket();monitor()}
- catch(e){set("talkDetail","Microphone permission or audio setup failed: "+String(e.message||e))}
+ if(active)return;
+ if(!navigator.mediaDevices?.getUserMedia||!window.MediaRecorder){set("talkDetail","This browser does not support microphone recording.");return}
+ try{
+  if(!localNodeId)await connectNode();
+  stream=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:true,noiseSuppression:true,autoGainControl:true}});
+  context=new AudioContext();await context.resume();source=context.createMediaStreamSource(stream);analyser=context.createAnalyser();analyser.fftSize=1024;source.connect(analyser);
+  active=true;$("startTalk").disabled=true;$("stopTalk").disabled=false;set("talkState","Listening automatically");
+  set("talkDetail","Hands-free is on. Speak normally; silence closes and sends a voice message to connected peers.");if(localNodeId)startMessagePolling();monitor();
+ }catch(e){set("talkDetail","Microphone permission or audio setup failed: "+String(e.message||e))}
 }
-function stopTalk(){active=false;cancelAnimationFrame(raf);finishSegment();stream?.getTracks().forEach(t=>t.stop());stream=null;context?.close();context=null;source=null;analyser=null;window.speechSynthesis?.cancel();$("startTalk").disabled=false;$("stopTalk").disabled=true;set("talkState","Off");$("level").style.width="0%";set("talkDetail","Hands-free is off. Saved voice segments remain on this device.")}
-$("connect").addEventListener("click",connectNode);$("refresh").addEventListener("click",()=>refreshPeers().then(()=>{$("sendHello").disabled=!(localNodeId>0&&peerCount>0)}).catch(()=>{}));$("sendHello").addEventListener("click",sendHello);$("startTalk").addEventListener("click",startTalk);$("stopTalk").addEventListener("click",stopTalk);window.addEventListener("beforeunload",stopTalk);
+function stopTalk(){
+ active=false;cancelAnimationFrame(raf);finishSegment();stream?.getTracks().forEach(t=>t.stop());stream=null;context?.close().catch(()=>{});context=null;source=null;analyser=null;
+ window.speechSynthesis?.cancel();$("startTalk").disabled=false;$("stopTalk").disabled=true;set("talkState","Off");$("level").style.width="0%";set("talkDetail","Hands-free is off. Completed segments were saved locally.");
+}
+document.querySelectorAll("[data-request]").forEach(el=>el.addEventListener("click",()=>{$("oscarRequest").value=el.dataset.request;$("validateAsk").click()}));
+$("validateAsk").addEventListener("click",()=>{const p=parseOscarRequest($("oscarRequest").value.trim());set("askResult",p.ok?"VALID OSCAR RESOLVE REQUEST\n"+p.request:"REFUSED\n"+p.reason)});
+$("askNodes").addEventListener("click",async()=>{const p=parseOscarRequest($("oscarRequest").value.trim());if(!p.ok){set("askResult","REFUSED\n"+p.reason);return}try{const d=await sendApp("oscar.request",{request:p.request,to_node_id:0});set("askResult","OSCAR request queued to "+d.queued_peers+" nearby peer(s). Waiting for node replies…");}catch(e){set("askResult","OSCAR send failed: "+String(e.message||e))}});
+$("saveAsk").addEventListener("click",()=>{const p=parseOscarRequest($("oscarRequest").value.trim());if(!p.ok){set("askResult","REFUSED\n"+p.reason);return}download(new Blob([JSON.stringify({protocol:"oscar.resolve/1",request:p.request},null,2)],{type:"application/json"}),"oscar-request.json");set("askResult","Saved oscar-request.json.")});
+$("connect").addEventListener("click",connectNode);
+$("refresh").addEventListener("click",()=>refreshPeers().catch(e=>set("peerList",String(e.message||e))));
+$("sendHello").addEventListener("click",sendHello);
+$("startTalk").addEventListener("click",startTalk);
+$("stopTalk").addEventListener("click",stopTalk);
+window.addEventListener("beforeunload",()=>{stopTalk();if(pollHandle)clearInterval(pollHandle)});
