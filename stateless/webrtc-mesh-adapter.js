@@ -36,13 +36,15 @@ export async function createSignedPeerAnnouncement({ nodeRuntime, now = () => Ma
 }
 
 export async function verifyPeerAnnouncement(announcement, { verifyPinnedKey, now = () => Math.floor(Date.now()/1000) } = {}) {
-  if (!announcement || announcement.v !== 1 || !Number.isSafeInteger(announcement.gateway_id) ||
-      !Number.isSafeInteger(announcement.key_epoch) || !Number.isSafeInteger(announcement.issued_at) ||
+  if (!announcement || announcement.v !== 1 || !Number.isSafeInteger(announcement.gateway_id) || announcement.gateway_id < 1 ||
+      !Number.isSafeInteger(announcement.key_epoch) || announcement.key_epoch < 1 || !Number.isSafeInteger(announcement.issued_at) ||
       !Number.isSafeInteger(announcement.expires_at) || announcement.expires_at <= now() ||
       announcement.issued_at > now() + 30 || announcement.expires_at - announcement.issued_at > 300 ||
       !/^[0-9a-f]{64}$/.test(announcement.pubkey_ed25519 || "") ||
       !/^[0-9a-f]{64}$/.test(announcement.fingerprint || "") ||
       !/^[0-9a-f]{128}$/.test(announcement.signature || "") ||
+      !Number.isSafeInteger(announcement.table_hash) || announcement.table_hash < 0 || announcement.table_hash > 0xffffffff ||
+      !Array.isArray(announcement.carriers) || announcement.carriers.some(x => typeof x !== "string") ||
       !Array.isArray(announcement.capabilities) || announcement.capabilities.some(x => typeof x !== "string") ||
       typeof announcement.can_relay !== "boolean" ||
       typeof verifyPinnedKey !== "function") throw new Error("invalid or expired peer announcement");
@@ -105,7 +107,7 @@ export class LWebRTCDataChannelMesh {
     }
     const peer = await verifyPeerAnnouncement(message.announcement, { verifyPinnedKey: this.verifyPinnedKey });
     if (peer.gateway_id !== message.from) throw new Error("signaling sender does not match signed peer identity");
-    const { signature, ...unsigned } = message;
+    const { signature, type: _relayType, ...unsigned } = message;
     const rawKey = Uint8Array.from(peer.pubkey_ed25519.match(/../g), x => parseInt(x,16));
     const key = await crypto.subtle.importKey("raw", rawKey, { name:"Ed25519" }, false, ["verify"]);
     const sig = Uint8Array.from(signature.match(/../g), x => parseInt(x,16));
