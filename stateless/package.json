@@ -3,7 +3,7 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "test:lweb-node": "node --test tests/lweb-node.test.mjs tests/node-runtime.test.mjs tests/browser-host.test.mjs tests/chirp-bridge-udp-adapter.test.mjs tests/rtt-ping-sdr-client.test.mjs tests/field-console.test.mjs tests/field-talk.test.mjs tests/rpj-websocket-adapter.test.mjs",
+    "test:lweb-node": "node --test tests/lweb-node.test.mjs tests/node-runtime.test.mjs tests/browser-host.test.mjs tests/chirp-bridge-udp-adapter.test.mjs tests/rtt-ping-sdr-client.test.mjs tests/field-console.test.mjs tests/field-talk.test.mjs tests/rpj-websocket-adapter.test.mjs tests/webrtc-mesh-adapter.test.mjs",
     "check:lweb-node": "node --check lweb-canoe.js && node --check node-runtime.js && node --check browser-host.js && node --check chirp-bridge-udp-adapter.js && node --check rtt-ping-sdr-client.js && node --check field-console.js && node --check field-talk.js && node --check scene96.js && node --check rpj-websocket-adapter.js"
   }
 }
