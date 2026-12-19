@@ -4,7 +4,7 @@ const ANDROID_STATUS="http://127.0.0.1:8766/v1/status";
 const ANDROID_MESSAGES="http://127.0.0.1:8766/v1/messages";
 const ANDROID_SEND="http://127.0.0.1:8766/v1/message/send";
 const RP13_SEND="http://127.0.0.1:8766/v1/rp13/send";
-let peerCount=0,peers=[],localNodeId=0,active=false,stream=null,context=null,analyser=null,source=null,raf=0,recorder=null,chunks=[],speechStarted=0,lastVoice=0,pollHandle=0,pollBusy=false,mediaMime="";
+let peerCount=0,peers=[],localNodeId=0,active=false,stream=null,context=null,analyser=null,source=null,raf=0,recorder=null,chunks=[],speechStarted=0,lastVoice=0,pollHandle=0,peerRefreshHandle=0,pollBusy=false,mediaMime="";
 const VOICE_THRESHOLD=0.035,SILENCE_MS=850,MIN_SEGMENT_MS=300,MAX_AUDIO_BYTES=5600;
 const phySessions=new Map(),verifiedPeers=new Set(),sentOffers=new Set();
 function set(id,value){const e=$(id);if(e)e.textContent=value}
@@ -123,7 +123,7 @@ async function pollMessages(){
  catch(e){if(localNodeId)set("hostDetail","Node connected; message channel unavailable: "+String(e.message||e))}
  finally{pollBusy=false}
 }
-function startMessagePolling(){if(pollHandle)return;pollMessages();pollHandle=setInterval(pollMessages,450);connectStatusSocket()}
+function startMessagePolling(){if(!pollHandle){pollMessages();pollHandle=setInterval(pollMessages,450)}if(!peerRefreshHandle)peerRefreshHandle=setInterval(()=>refreshPeers().catch(()=>{}),1800);connectStatusSocket()}
 function connectStatusSocket(){/* Android node messages use the loopback HTTP queue; no WebSocket service is assumed. */}
 function speakIncoming(text,from){
  set("talkDetail","Incoming from "+from+": "+text);
@@ -190,4 +190,4 @@ $("refresh").addEventListener("click",()=>refreshPeers().catch(e=>set("peerList"
 $("sendHello").addEventListener("click",sendHello);
 $("startTalk").addEventListener("click",startTalk);
 $("stopTalk").addEventListener("click",stopTalk);
-window.addEventListener("beforeunload",()=>{stopTalk();if(pollHandle)clearInterval(pollHandle)});
+window.addEventListener("beforeunload",()=>{stopTalk();if(pollHandle)clearInterval(pollHandle);if(peerRefreshHandle)clearInterval(peerRefreshHandle)});
