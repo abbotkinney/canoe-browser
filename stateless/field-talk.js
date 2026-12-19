@@ -5,9 +5,10 @@ const ANDROID_MESSAGES="http://127.0.0.1:8766/v1/messages";
 const ANDROID_SEND="http://127.0.0.1:8766/v1/message/send";
 const ANDROID_LINK="http://127.0.0.1:8765/v1/hyperlink";
 const RP13_SEND="http://127.0.0.1:8766/v1/rp13/send";
-let peerCount=0,peers=[],localNodeId=0,active=false,stream=null,context=null,analyser=null,source=null,raf=0,recorder=null,chunks=[],speechStarted=0,lastVoice=0,pollHandle=0,peerRefreshHandle=0,pollBusy=false,mediaMime="";
-const VOICE_THRESHOLD=0.035,SILENCE_MS=850,MIN_SEGMENT_MS=300,MAX_AUDIO_BYTES=5600;
+let peerCount=0,peers=[],localNodeId=0,active=false,stream=null,context=null,analyser=null,source=null,raf=0,recorder=null,speechStarted=0,lastVoice=0,pollHandle=0,peerRefreshHandle=0,pollBusy=false,mediaMime="";
+const VOICE_THRESHOLD=0.035,SILENCE_MS=850,MIN_SEGMENT_MS=300,MAX_SEGMENT_MS=2000,MAX_AUDIO_BYTES=5600;
 const phySessions=new Map(),verifiedPeers=new Set(),sentOffers=new Set();
+const incomingAudioQueue=[];let incomingPlaying=false;
 function set(id,value){const e=$(id);if(e)e.textContent=value}
 function download(blob,name){const url=URL.createObjectURL(blob),a=document.createElement("a");a.href=url;a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(url),1000)}
 export function parseOscarRequest(line){
@@ -141,8 +142,9 @@ async function handleAppMessage(m){
    if(bytes.length>MAX_AUDIO_BYTES||Number(m.byte_length)!==bytes.length||!/^[0-9a-f]{64}$/.test(String(m.sha256||"")))throw Error("audio length or digest metadata is invalid");
    const digest=new Uint8Array(await crypto.subtle.digest("SHA-256",bytes)),actual=Array.from(digest,x=>x.toString(16).padStart(2,"0")).join("");
    if(actual!==m.sha256)throw Error("incoming audio SHA-256 mismatch");
-   const audio=$("incomingAudio");audio.src=URL.createObjectURL(new Blob([bytes],{type:m.content_type||"audio/webm"}));audio.hidden=false;
-   if(active){const p=audio.play();if(p?.catch)p.catch(()=>set("talkDetail","Audio from node "+from+" received. Tap Play if autoplay is blocked."));}
+   const audio=$("incomingAudio"),url=URL.createObjectURL(new Blob([bytes],{type:m.content_type||"audio/webm"}));audio.hidden=false;
+   if(active){incomingAudioQueue.push(url);playNextIncoming();}
+   else{audio.src=url;}
    set("talkDetail","Incoming voice from node "+from+" · "+bytes.length+" bytes");
   }catch(e){set("talkDetail","Could not decode node audio: "+String(e.message||e))}
  }else if(type==="voice.text"&&typeof m.text==="string")speakIncoming(m.text,"node "+from);
@@ -155,10 +157,22 @@ async function pollMessages(){
 }
 function startMessagePolling(){if(!pollHandle){pollMessages();pollHandle=setInterval(pollMessages,450)}if(!peerRefreshHandle)peerRefreshHandle=setInterval(()=>refreshPeers().catch(()=>{}),1800);connectStatusSocket()}
 function connectStatusSocket(){/* Android node messages use the loopback HTTP queue; no WebSocket service is assumed. */}
+function playNextIncoming(){
+ const audio=$("incomingAudio");if(!active||incomingPlaying||!incomingAudioQueue.length)return;
+ const url=incomingAudioQueue.shift();incomingPlaying=true;audio.src=url;
+ const done=()=>{if(audio.src===url)URL.revokeObjectURL(url);incomingPlaying=false;playNextIncoming()};
+ audio.onended=done;audio.onerror=done;
+ const p=audio.play();if(p?.catch)p.catch(()=>{incomingPlaying=false;set("talkDetail","Node audio received. Tap Play if autoplay is blocked.");});
+}
+function interruptIncoming(){
+ const audio=$("incomingAudio");audio.pause();audio.onended=null;audio.onerror=null;
+ if(audio.src.startsWith("blob:"))URL.revokeObjectURL(audio.src);
+ audio.removeAttribute("src");incomingAudioQueue.forEach(URL.revokeObjectURL);incomingAudioQueue.length=0;incomingPlaying=false;
+}
 function speakIncoming(text,from){
  set("talkDetail","Incoming from "+from+": "+text);
  if(!active||!window.speechSynthesis)return;
- window.speechSynthesis.cancel();const utterance=new SpeechSynthesisUtterance(text);
+ interruptIncoming();window.speechSynthesis.cancel();const utterance=new SpeechSynthesisUtterance(text);
  utterance.onstart=()=>{if(recorder?.state==="recording")finishSegment()};
  window.speechSynthesis.speak(utterance);
 }
@@ -177,23 +191,24 @@ async function sendVoiceSegment(blob){
 }
 function beginSegment(){
  if(!active||recorder?.state==="recording")return;
- chunks=[];mediaMime=pickMime();
+ mediaMime=pickMime();const segmentChunks=[];
  try{
-  recorder=new MediaRecorder(stream,mediaMime?{mimeType:mediaMime,audioBitsPerSecond:16000}: {audioBitsPerSecond:16000});
-  recorder.ondataavailable=e=>{if(e.data?.size)chunks.push(e.data)};
-  recorder.onstop=()=>{const blob=new Blob(chunks,{type:mediaMime||"audio/webm"});if(blob.size>1200)sendVoiceSegment(blob);chunks=[]};
-  recorder.start(200);speechStarted=Date.now();set("talkState","Recording speech");
+  const current=new MediaRecorder(stream,mediaMime?{mimeType:mediaMime,audioBitsPerSecond:16000}: {audioBitsPerSecond:16000});
+  current.ondataavailable=e=>{if(e.data?.size)segmentChunks.push(e.data)};
+  current.onstop=()=>{const blob=new Blob(segmentChunks,{type:mediaMime||"audio/webm"});if(blob.size>250)sendVoiceSegment(blob)};
+  recorder=current;current.start(200);speechStarted=Date.now();set("talkState","Recording speech");
  }catch(e){set("talkDetail","Recorder unavailable: "+String(e.message||e))}
 }
-function finishSegment(){if(recorder?.state==="recording"){recorder.stop();set("talkState","Listening")}}
+function finishSegment(){const current=recorder;if(current?.state==="recording"){recorder=null;current.stop();set("talkState","Listening")}}
 function monitor(){
  if(!active||!analyser)return;
  const data=new Uint8Array(analyser.fftSize);analyser.getByteTimeDomainData(data);let sum=0;
  for(const v of data){const n=(v-128)/128;sum+=n*n}
  const rms=Math.sqrt(sum/data.length),now=Date.now();$("level").style.width=Math.min(100,rms*900)+"%";
  if(rms>VOICE_THRESHOLD){
-  lastVoice=now;if(window.speechSynthesis?.speaking)window.speechSynthesis.cancel();
-  const incoming=$("incomingAudio");if(!incoming.paused)incoming.pause();beginSegment();
+  lastVoice=now;if(window.speechSynthesis?.speaking)window.speechSynthesis.cancel();interruptIncoming();
+  if(recorder?.state==="recording"&&now-speechStarted>=MAX_SEGMENT_MS)finishSegment();
+  beginSegment();
  }else if(recorder?.state==="recording"&&now-lastVoice>SILENCE_MS&&now-speechStarted>MIN_SEGMENT_MS)finishSegment();
  raf=requestAnimationFrame(monitor);
 }
@@ -209,7 +224,7 @@ async function startTalk(){
  }catch(e){set("talkDetail","Microphone permission or audio setup failed: "+String(e.message||e))}
 }
 function stopTalk(){
- active=false;cancelAnimationFrame(raf);finishSegment();stream?.getTracks().forEach(t=>t.stop());stream=null;context?.close().catch(()=>{});context=null;source=null;analyser=null;
+ active=false;cancelAnimationFrame(raf);interruptIncoming();finishSegment();stream?.getTracks().forEach(t=>t.stop());stream=null;context?.close().catch(()=>{});context=null;source=null;analyser=null;
  window.speechSynthesis?.cancel();$("startTalk").disabled=false;$("stopTalk").disabled=true;set("talkState","Off");$("level").style.width="0%";set("talkDetail","Hands-free is off. Completed segments were saved locally.");
 }
 if(typeof document!=="undefined"){
