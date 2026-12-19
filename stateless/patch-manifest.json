@@ -79,11 +79,11 @@
     },
     {
       "path": "./field.html",
-      "sha256": "b2047132bab184f64fec484892560a97385da2fec8c4322089c250c61be629ad"
+      "sha256": "bf9ee6829bb1b5a8f8a2e655179dfd3bd2952e13aef6fe70129b74648441ee57"
     },
     {
       "path": "./field-talk.js",
-      "sha256": "da53bbfc7278d19f918f9d3ef05eab858ab524eba265ce4ca6e0b253f3bb3891"
+      "sha256": "5e4cbc1898eaa428431d001f54870fd319f31243a989d8091a1260b01a8dcb87"
     }
   ]
 }
