@@ -1,0 +1,162 @@
+/* Browser-to-browser LWeb carrier.
+ * Signaling is host-injected and must be authenticated; this module never treats
+ * a WebRTC connection as mesh membership or authority.
+ */
+const enc = new TextEncoder();
+const asBytes = value => value instanceof Uint8Array ? value : new Uint8Array(value);
+const hex = bytes => Array.from(bytes, b => b.toString(16).padStart(2, "0")).join("");
+const validFrame = frame => {
+  const b = asBytes(frame);
+  return (b.length === 13 || b.length === 19) && (b[0] >>> 6) === 1;
+};
+const canonical = value => JSON.stringify(value, Object.keys(value).sort());
+
+export async function createSignedPeerAnnouncement({ nodeRuntime, now = () => Math.floor(Date.now()/1000), ttlSeconds = 90, carriers = ["webrtc"] } = {}) {
+  if (!nodeRuntime?.getIdentity || !nodeRuntime?.identityProvider?.sign) throw new TypeError("initialized Canoe node runtime is required");
+  const identity = nodeRuntime.getIdentity();
+  const issued = now();
+  if (!Number.isSafeInteger(issued) || !Number.isInteger(ttlSeconds) || ttlSeconds < 10 || ttlSeconds > 300) throw new TypeError("invalid announcement lifetime");
+  const unsigned = {
+    v: 1, gateway_id: identity.gateway_id, key_epoch: identity.key_epoch,
+    fingerprint: identity.fingerprint, pubkey_ed25519: hex(identity.pubkey_ed25519),
+    table_hash: identity.cartridges[0][0], issued_at: issued, expires_at: issued + ttlSeconds,
+    carriers: [...new Set(carriers)].sort()
+  };
+  const signature = await nodeRuntime.identityProvider.sign("lweb.peer-announcement/1", enc.encode(JSON.stringify(unsigned)));
+  return Object.freeze({ ...unsigned, signature: hex(signature) });
+}
+
+export async function verifyPeerAnnouncement(announcement, { verifyPinnedKey, now = () => Math.floor(Date.now()/1000) } = {}) {
+  if (!announcement || announcement.v !== 1 || !Number.isSafeInteger(announcement.gateway_id) ||
+      !Number.isSafeInteger(announcement.key_epoch) || !Number.isSafeInteger(announcement.issued_at) ||
+      !Number.isSafeInteger(announcement.expires_at) || announcement.expires_at <= now() ||
+      announcement.issued_at > now() + 30 || announcement.expires_at - announcement.issued_at > 300 ||
+      !/^[0-9a-f]{64}$/.test(announcement.pubkey_ed25519 || "") ||
+      !/^[0-9a-f]{64}$/.test(announcement.fingerprint || "") ||
+      !/^[0-9a-f]{128}$/.test(announcement.signature || "") ||
+      typeof verifyPinnedKey !== "function") throw new Error("invalid or expired peer announcement");
+  const { signature, ...unsigned } = announcement;
+  const trusted = await verifyPinnedKey(unsigned);
+  if (!trusted) throw new Error("peer is not in the trusted identity registry");
+  const rawKey = Uint8Array.from(unsigned.pubkey_ed25519.match(/../g), x => parseInt(x,16));
+  const digest = new Uint8Array(await crypto.subtle.digest("SHA-256", rawKey));
+  if (hex(digest) !== unsigned.fingerprint) throw new Error("peer fingerprint mismatch");
+  const key = await crypto.subtle.importKey("raw", rawKey, { name: "Ed25519" }, false, ["verify"]);
+  const sig = Uint8Array.from(signature.match(/../g), x => parseInt(x,16));
+  const ok = await crypto.subtle.verify({ name: "Ed25519" }, key, sig, enc.encode(JSON.stringify(unsigned)));
+  if (!ok) throw new Error("peer announcement signature invalid");
+  return Object.freeze({ ...unsigned });
+}
+
+export class LWebRTCDataChannelMesh {
+  constructor({ nodeRuntime, sendSignal, subscribeSignals, verifyPinnedKey, rtcConfiguration,
+    onFrame = () => {}, onPeer = () => {}, RTCPeerConnectionImpl = globalThis.RTCPeerConnection,
+    maxMessageBytes = 64 * 1024 } = {}) {
+    if (!nodeRuntime?.getIdentity || !nodeRuntime?.identityProvider?.sign) throw new TypeError("nodeRuntime is required");
+    if (typeof sendSignal !== "function" || typeof subscribeSignals !== "function") throw new TypeError("authenticated signaling callbacks are required");
+    if (typeof verifyPinnedKey !== "function") throw new TypeError("pinned peer verifier is required");
+    if (typeof RTCPeerConnectionImpl !== "function") throw new TypeError("WebRTC is unavailable");
+    if (!rtcConfiguration || !Array.isArray(rtcConfiguration.iceServers) || !rtcConfiguration.iceServers.length) throw new TypeError("explicit STUN/TURN ICE configuration is required");
+    this.nodeRuntime = nodeRuntime; this.sendSignal = sendSignal; this.subscribeSignals = subscribeSignals;
+    this.verifyPinnedKey = verifyPinnedKey; this.rtcConfiguration = rtcConfiguration;
+    this.onFrame = onFrame; this.onPeer = onPeer; this.RTCPeerConnectionImpl = RTCPeerConnectionImpl;
+    this.maxMessageBytes = maxMessageBytes; this.peers = new Map(); this.started = false; this.unsubscribe = null;
+  }
+
+  async start() {
+    if (this.started) return;
+    this.started = true;
+    this.unsubscribe = await this.subscribeSignals(message => this.handleSignal(message));
+    const announcement = await createSignedPeerAnnouncement({ nodeRuntime: this.nodeRuntime });
+    await this.sendSignal({ op: "announce", announcement });
+    this.onPeer({ state: "announced", gateway_id: announcement.gateway_id });
+  }
+
+  async connect(announcement) {
+    const peer = await verifyPeerAnnouncement(announcement, { verifyPinnedKey: this.verifyPinnedKey });
+    const localId = this.nodeRuntime.getIdentity().gateway_id;
+    if (peer.gateway_id === localId) throw new Error("cannot connect a node to itself");
+    if (this.peers.has(peer.gateway_id)) return this.peers.get(peer.gateway_id);
+    const pc = new this.RTCPeerConnectionImpl(this.rtcConfiguration);
+    const state = { peer, pc, channel: null, makingOffer: true, polite: localId > peer.gateway_id };
+    this.peers.set(peer.gateway_id, state);
+    pc.onicecandidate = event => {
+      if (event.candidate) this.sendSignal({ op: "ice", to: peer.gateway_id, from: localId, candidate: event.candidate });
+    };
+    pc.ondatachannel = event => this.attachChannel(state, event.channel);
+    pc.onconnectionstatechange = () => this.onPeer({ state: pc.connectionState, gateway_id: peer.gateway_id });
+    const channel = pc.createDataChannel("lweb-rp13", { ordered: true });
+    this.attachChannel(state, channel);
+    try {
+      const offer = await pc.createOffer();
+      await pc.setLocalDescription(offer);
+      await this.sendSignal({ op: "offer", to: peer.gateway_id, from: localId, description: pc.localDescription });
+      state.makingOffer = false;
+    } catch (error) {
+      this.peers.delete(peer.gateway_id); pc.close(); throw error;
+    }
+    return state;
+  }
+
+  attachChannel(state, channel) {
+    state.channel = channel;
+    channel.binaryType = "arraybuffer";
+    channel.onmessage = event => {
+      const data = event.data;
+      if (!(data instanceof ArrayBuffer) || data.byteLength > this.maxMessageBytes) return;
+      const frame = new Uint8Array(data);
+      if (!validFrame(frame)) return;
+      this.onFrame({ frame, adapter_id: "webrtc-datachannel", peer_gateway_id: state.peer.gateway_id, received_at: Math.floor(Date.now()/1000) });
+    };
+    channel.onopen = () => this.onPeer({ state: "datachannel-open", gateway_id: state.peer.gateway_id });
+    channel.onclose = () => this.onPeer({ state: "datachannel-closed", gateway_id: state.peer.gateway_id });
+  }
+
+  async handleSignal(message) {
+    if (!message || !Number.isSafeInteger(message.from) || message.from === this.nodeRuntime.getIdentity().gateway_id) return;
+    if (message.op === "announce") {
+      const peer = await verifyPeerAnnouncement(message.announcement, { verifyPinnedKey: this.verifyPinnedKey });
+      this.onPeer({ state: "discovered", gateway_id: peer.gateway_id, announcement: peer });
+      return;
+    }
+    const state = this.peers.get(message.from);
+    if (message.op === "offer" && !state) {
+      if (!message.announcement) throw new Error("offer must include a signed peer announcement");
+      const peer = await verifyPeerAnnouncement(message.announcement, { verifyPinnedKey: this.verifyPinnedKey });
+      const pc = new this.RTCPeerConnectionImpl(this.rtcConfiguration);
+      const created = { peer, pc, channel: null, makingOffer: false, polite: this.nodeRuntime.getIdentity().gateway_id > peer.gateway_id };
+      this.peers.set(peer.gateway_id, created);
+      pc.onicecandidate = event => { if (event.candidate) this.sendSignal({ op:"ice", to:peer.gateway_id, from:this.nodeRuntime.getIdentity().gateway_id, candidate:event.candidate }); };
+      pc.ondatachannel = event => this.attachChannel(created, event.channel);
+      pc.onconnectionstatechange = () => this.onPeer({ state:pc.connectionState, gateway_id:peer.gateway_id });
+      await pc.setRemoteDescription(message.description);
+      const answer = await pc.createAnswer(); await pc.setLocalDescription(answer);
+      await this.sendSignal({ op:"answer", to:peer.gateway_id, from:this.nodeRuntime.getIdentity().gateway_id, description:pc.localDescription });
+      return;
+    }
+    if (!state) return;
+    if (message.op === "answer") await state.pc.setRemoteDescription(message.description);
+    else if (message.op === "ice" && message.candidate) await state.pc.addIceCandidate(message.candidate);
+    else if (message.op === "close") { state.pc.close(); this.peers.delete(message.from); }
+  }
+
+  async send(peerGatewayId, frame) {
+    const state = this.peers.get(peerGatewayId), bytes = asBytes(frame);
+    if (!state?.channel || state.channel.readyState !== "open") throw new Error("peer DataChannel is not open");
+    if (!validFrame(bytes)) throw new Error("only canonical 13-byte RP13 or 19-byte RP13E frames may be sent");
+    if (state.channel.bufferedAmount > this.maxMessageBytes * 4) throw new Error("DataChannel backpressure limit reached");
+    state.channel.send(bytes);
+  }
+
+  async stop() {
+    this.started = false;
+    try { await this.unsubscribe?.(); } catch {}
+    this.unsubscribe = null;
+    for (const [id, state] of this.peers) {
+      try { await this.sendSignal({ op:"close", to:id, from:this.nodeRuntime.getIdentity().gateway_id }); } catch {}
+      state.pc.close();
+    }
+    this.peers.clear();
+    this.onPeer({ state:"stopped" });
+  }
+}
