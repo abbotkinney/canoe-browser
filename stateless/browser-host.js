@@ -260,3 +260,27 @@ export async function createRPJSessionBridge({
     close(){closed=true;token="";expiresAt=0;}
   });
 }
+
+
+/* Compose the stateless field-console bootstrap from an already provisioned and pinned
+ * browser identity. The join code is one-use and is held only in page memory.
+ */
+export async function createCanoeMeshBootstrap({
+  pinnedFingerprint,activeTableHash,activeDictCrc32,registry,anchorIds=[],
+  capabilities=["telemetry.read"],apiBase,streamUrl,joinCode,
+  verifyPinnedKey,sentinelAuthorize,crawlwayObserve,rtcConfiguration,
+  autoConnectPeers=false,indexedDB=globalThis.indexedDB,crypto=globalThis.crypto
+}={}) {
+  if(typeof streamUrl!=="string"||!/^wss:\/\//i.test(streamUrl)&&!/^ws:\/\/(localhost|127\.0\.0\.1)(:\\d+)?\//i.test(streamUrl))
+    fail("ERR_RPJ_STREAM_URL");
+  if(typeof verifyPinnedKey!=="function"||typeof sentinelAuthorize!=="function"||typeof crawlwayObserve!=="function")
+    fail("ERR_MESH_POLICY_HOOKS_REQUIRED");
+  const host=await createBrowserLWebNode({
+    pinnedFingerprint,activeTableHash,activeDictCrc32,registry,anchorIds,capabilities,indexedDB,crypto
+  });
+  return Object.freeze({
+    nodeRuntime:host.node,adapterHub:host.adapterHub,apiBase,streamUrl,joinCode,
+    verifyPinnedKey,sentinelAuthorize,crawlwayObserve,rtcConfiguration,autoConnectPeers,
+    close:host.close
+  });
+}
