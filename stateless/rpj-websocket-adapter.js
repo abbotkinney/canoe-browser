@@ -42,6 +42,20 @@ export class RPJWebSocketAdapter {
     this.queue = [];
     this.waiters = [];
     this.openPromise = null;
+    this.signalHandlers = new Set();
+  }
+
+  subscribeSignals(handler) {
+    if (typeof handler !== "function") throw new TypeError("signal handler is required");
+    this.signalHandlers.add(handler);
+    return () => this.signalHandlers.delete(handler);
+  }
+
+  async sendSignal(message) {
+    const socket = await this.open();
+    if (socket.readyState !== 1) throw new Error("RPJ rendezvous socket is not open");
+    if (!message || !["announce", "offer", "answer", "ice", "close"].includes(message.op)) throw new Error("invalid rendezvous message");
+    socket.send(JSON.stringify(message));
   }
 
   status(state, detail = {}) {
@@ -100,6 +114,12 @@ export class RPJWebSocketAdapter {
       event = JSON.parse(raw);
     } catch (error) {
       this.status("error", { message: String(error?.message || error) });
+      return;
+    }
+    if (event.type === "rpj.peer" || event.type === "rpj.signal") {
+      for (const handler of this.signalHandlers) {
+        try { handler(event); } catch (error) { this.status("signal-error", { message: String(error?.message || error) }); }
+      }
       return;
     }
     if (event.type === "rpj.subscribed") {
@@ -189,6 +209,7 @@ export class RPJWebSocketAdapter {
     if (socket && socket.readyState < 2) socket.close(1000, "Canoe node stopped");
     this.failWaiters(new Error("RPJ adapter closed"));
     this.queue.length = 0;
+    this.signalHandlers.clear();
     this.status("stopped");
   }
 }
@@ -212,7 +233,9 @@ export class CanoeMeshLifecycle {
 
   async start(now) {
     if (this.started) throw new Error("Canoe mesh lifecycle already started");
-    const identity = await this.nodeRuntime.initialize(now);
+    let identity;
+    try { identity = this.nodeRuntime.getIdentity(); }
+    catch { identity = await this.nodeRuntime.initialize(now); }
     this.adapterHub.addAdapter(this.adapter);
     this.started = true;
     this.onStatus({ state: "identity-ready", gateway_id: identity.gateway_id, key_epoch: identity.key_epoch });
