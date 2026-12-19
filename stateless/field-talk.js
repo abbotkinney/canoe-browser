@@ -82,7 +82,9 @@ async function connectBrowserMesh(){
    rtcMesh=new LWebRTCDataChannelMesh({
     nodeRuntime:config.nodeRuntime,sendSignal:message=>adapter.sendSignal(message),
     subscribeSignals:handler=>adapter.subscribeSignals(handler),
-    verifyPinnedKey:config.verifyPinnedKey,rtcConfiguration:config.rtcConfiguration,
+    verifyPinnedKey:config.verifyPinnedKey,
+    sentinelAuthorize:config.sentinelAuthorize,crawlwayObserve:config.crawlwayObserve,
+    rtcConfiguration:config.rtcConfiguration,
     onPeer:async event=>{
      set("meshDetail","WebRTC "+event.state+" · peer "+(event.gateway_id??""));
      if(event.state==="discovered"&&config.autoConnectPeers===true&&identity.gateway_id<event.gateway_id){
