@@ -1,0 +1,117 @@
+{
+ "checks": [
+  {
+   "check": "all connectors and the LLM bridge are off on load",
+   "pass": true,
+   "detail": "{'mode': 'off', 'checked': 0, 'llmDisabled': True}"
+  },
+  {
+   "check": "phone layout: no sideways scroll at 390 px",
+   "pass": true,
+   "detail": "{'sw': 390, 'iw': 390, 'minTap': 30}"
+  },
+  {
+   "check": "ham 'Say' row hidden on an ISM band",
+   "pass": true,
+   "detail": ""
+  },
+  {
+   "check": "phone layout: tap targets >= 30 px (buttons 44+)",
+   "pass": true,
+   "detail": "{'sw': 390, 'iw': 390, 'minTap': 30}"
+  },
+  {
+   "check": "VM UUID is stable across reloads",
+   "pass": true,
+   "detail": "2b0a6c77-5deb-4398-9ad6-b816ebff1445"
+  },
+  {
+   "check": "band picker lists the 14 router bands",
+   "pass": true,
+   "detail": "['915MHz', '868MHz', '433MHz', '2.4GHz', 'meshcore:us', 'meshcore:eu', 'ham:2m', 'ham:70cm', 'ham:33cm', 'ham:aredn5.8', 'ham:aredn3.4', 'ham:aredn2.4', 'ham:40m', 'ham:20m']"
+  },
+  {
+   "check": "kernel cmdline sets vm_uuid and band before boot",
+   "pass": true,
+   "detail": "{'u': '123e4567-e89b-42d3-a456-426614174000', 'b': 'meshcore:us', 'note': 'ok \u00b7 vm_uuid=123e4567-e89b-42d3-a456-426614174000 \u00b7 bands=meshcore:us \u00b7 console=ttyS0'}"
+  },
+  {
+   "check": "Canoe VM A -> Canoe VM B over same-browser (frame stepped on B's VM)",
+   "pass": true,
+   "detail": "{'tick': 1, 'rx': [{'band': '915MHz', 'n': 13, 'id': 'c0b022bc2c040a1179f363c9'}]}"
+  },
+  {
+   "check": "VM on 868MHz ignores a 915MHz frame",
+   "pass": true,
+   "detail": "0"
+  },
+  {
+   "check": "ham band refused in same-browser mode (no callsign path)",
+   "pass": true,
+   "detail": ""
+  },
+  {
+   "check": "hark-lweb Q6 VM page receives Canoe's frame (same BroadcastChannel)",
+   "pass": true,
+   "detail": "[{'id': 'c0b022bc2c040a1179f363ca', 'band': '915MHz', 'rc': 0}]"
+  },
+  {
+   "check": "Canoe VM receives the Q6 page's frame",
+   "pass": true,
+   "detail": ""
+  },
+  {
+   "check": "Mint Sigil gives a 6-character Bell sigil of the VM state",
+   "pass": true,
+   "detail": "RY2AN1"
+  },
+  {
+   "check": "Create New Space saves the VM state as an L-Web Space that Spaces opens",
+   "pass": true,
+   "detail": "VM 123e4567 \u00b7 tick 3\nVM 123e4567\nband 915MHz\ntick 3 \u00b7 gas 232 \u00b7 acc 0xb4b4b4bd\nstate hash 94fd124fc0aade27\nstate sigil l"
+  },
+  {
+   "check": "KISS frame from the USB radio reader is stepped on ttyS0",
+   "pass": true,
+   "detail": ""
+  },
+  {
+   "check": "LLM bridge refuses a non-localhost URL",
+   "pass": true,
+   "detail": ""
+  },
+  {
+   "check": "LLM bridge asks the local server and shows the answer as text",
+   "pass": true,
+   "detail": "[{'path': '/api/generate', 'model': 'llama3.2', 'prompt': 'hello\\n\\n(VM state: tick 3, gas 232, acc 0xb4b4b4bd, band 915MHz)'}]"
+  },
+  {
+   "check": "Canoe VM A -> B through the real band router (LWB1 over ws://127.0.0.1:8915)",
+   "pass": true,
+   "detail": ""
+  },
+  {
+   "check": "ham text on the router is refused while no callsign is set",
+   "pass": true,
+   "detail": "ham_no_callsign"
+  },
+  {
+   "check": "binary VM frames are not offered on ham bands",
+   "pass": true,
+   "detail": ""
+  },
+  {
+   "check": "no page errors",
+   "pass": true,
+   "detail": "[]"
+  },
+  {
+   "check": "no requests leave 127.0.0.1",
+   "pass": true,
+   "detail": "[]"
+  }
+ ],
+ "errors": [],
+ "offsite": [],
+ "summary": "22/22"
+}

@@ -26,3 +26,26 @@ jobs:
         run: |
           npm run check:lweb-node
           npm run test:lweb-node
+
+  vm-page-headless:
+    name: VM page (headless Chromium 390x844, real band router, hark-lweb Q6 page)
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - name: hark-lweb Q6 VM page (harmony-vm-pages) for the same-browser test
+        uses: actions/checkout@v4
+        with: { repository: abbotkinney/hark-lweb, ref: harmony-vm-pages, path: _hark, sparse-checkout: web/vm }
+      - name: Track B node band router (vm-track-b-nixos)
+        uses: actions/checkout@v4
+        with: { repository: abbotkinney/hark-lweb, ref: vm-track-b-nixos, path: _node, sparse-checkout: node }
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.12" }
+      - name: Headless tests
+        run: |
+          pip install --quiet playwright websockets cryptography
+          python -m playwright install --with-deps chromium
+          python stateless/vm/checks/test_vm_page.py --canoe . --hark _hark --router _node/node --out vm-test-results.json --shot vm-390x844.png
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: vm-page-evidence, path: "vm-*.json\nvm-*.png" }

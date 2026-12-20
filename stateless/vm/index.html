@@ -1,0 +1,251 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#F4DA91">
+<meta name="referrer" content="no-referrer">
+<title>Canoe · VM</title>
+<script src="../skin.js"></script>
+<style>
+:root{color-scheme:dark;--bg:#0f1420;--panel:#171f2e;--line:#2c3a52;--ink:#eef2fa;--muted:#a3b0c6;--accent:#8fd3ff;--good:#7ee0a8;--warn:#ffc56b;--bad:#ff8f8f;--chip:#1d2738}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.45 system-ui,sans-serif;-webkit-text-size-adjust:100%}
+main{max-width:680px;margin:auto;padding:calc(12px + env(safe-area-inset-top)) 14px calc(40px + env(safe-area-inset-bottom))}
+a{color:var(--accent)}.small{color:var(--muted);font-size:.84rem}.eyebrow{color:var(--accent);font-size:.72rem;letter-spacing:.13em;text-transform:uppercase}
+h1{font-size:1.5rem;margin:2px 0 6px}h2{font-size:1.05rem;margin:0 0 8px}
+.panel{background:var(--panel);border:1px solid var(--line);border-radius:18px;padding:14px;margin:12px 0}
+button,input,select,textarea{border-radius:12px;font:600 1rem system-ui;touch-action:manipulation}
+button{min-height:48px;background:var(--accent);color:var(--bg);border:0;padding:10px 14px}button.ghost{background:transparent;color:var(--ink);border:1px solid var(--line)}
+button:disabled{opacity:.45}
+input,select,textarea{width:100%;min-height:48px;background:var(--bg);color:var(--ink);border:1px solid var(--line);padding:10px 12px;font-size:16px;font-weight:400}
+textarea{min-height:84px;font-family:ui-monospace,monospace;font-size:14px}
+.row{display:flex;gap:8px;align-items:center;flex-wrap:wrap}.grow{flex:1;min-width:0}
+.mono{font-family:ui-monospace,monospace;font-size:.82rem;word-break:break-all}
+.pill{display:inline-block;border:1px solid var(--line);border-radius:999px;padding:3px 10px;font-size:.78rem;color:var(--muted)}.pill.on{color:var(--good);border-color:var(--good)}
+.tabs{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;margin:12px 0 0}
+.tabs button{min-height:44px;padding:6px 4px;font-size:.82rem;background:var(--chip);color:var(--ink);border:1px solid var(--line)}
+.tabs button[aria-selected=true]{background:var(--accent);color:var(--bg);border-color:var(--accent)}
+.tab[hidden],[hidden]{display:none!important}
+.conn{display:flex;align-items:center;gap:10px;border-top:1px solid var(--line);padding:10px 0}.conn:first-of-type{border-top:0}
+.conn b{display:block;font-size:.95rem}.conn .small{display:block}
+.switch{appearance:none;-webkit-appearance:none;width:52px;min-width:52px;height:30px;min-height:30px;border-radius:999px;background:var(--line);position:relative;padding:0;border:0;cursor:pointer}
+.switch::after{content:"";position:absolute;top:3px;left:3px;width:24px;height:24px;border-radius:50%;background:var(--ink);transition:left .15s}
+.switch:checked{background:var(--good)}.switch:checked::after{left:25px}
+pre{background:var(--bg);border:1px solid var(--line);border-radius:12px;padding:10px;max-height:220px;overflow:auto;white-space:pre-wrap;word-break:break-all;font-size:.78rem;margin:8px 0 0}
+.kv{display:grid;grid-template-columns:auto 1fr;gap:2px 10px;font-size:.86rem}.kv span:nth-child(odd){color:var(--muted)}
+.warn{color:var(--warn)}
+</style>
+</head>
+<body>
+<main>
+  <a class="small" href="../index.html">← Canoe</a>
+  <div class="eyebrow" style="margin-top:8px">Canoe · VM</div>
+  <h1>VM</h1>
+  <div class="small">A small virtual machine on a virtual serial port (ttyS0). It runs the HHVM / Harmony Q6 VM from the L-Web node work: 13-byte RP-13 frames in, state out. Connect it to other pages, the band router on your machine, or a USB radio to listen. <b>There is no x86 Linux guest in this page.</b></div>
+
+  <section class="panel" aria-label="VM">
+    <div class="row"><h2 class="grow" style="margin:0">This VM</h2><span class="pill" id="pBand">915MHz</span><span class="pill" id="pConn">all connectors off</span></div>
+    <div class="kv" style="margin-top:8px">
+      <span>VM UUID</span><span class="mono" id="uuid"></span>
+      <span>State</span><span class="mono" id="state"></span>
+      <span>ttyS0</span><span class="mono" id="tty">idle</span>
+    </div>
+    <label class="small" for="band" style="display:block;margin-top:10px">Band</label>
+    <select id="band"></select>
+    <div class="small" id="bandNote" style="margin-top:4px"></div>
+    <div class="row" style="margin-top:10px">
+      <button id="hello">Send HELLO</button><button id="act">Run sled ops</button><button class="ghost" id="reboot">Reboot</button>
+    </div>
+    <div class="row" id="sayRow" hidden style="margin-top:8px"><input id="say" class="grow" maxlength="150" placeholder="Plain text for a ham band"><button id="sayGo">Say</button></div>
+    <pre id="log" aria-live="polite">booting…</pre>
+  </section>
+
+  <nav class="tabs" role="tablist" aria-label="VM tabs">
+    <button role="tab" id="t-conn" aria-selected="true" aria-controls="tab-conn">Connectors</button>
+    <button role="tab" id="t-cmd" aria-selected="false" aria-controls="tab-cmd">Kernel cmdline</button>
+    <button role="tab" id="t-llm" aria-selected="false" aria-controls="tab-llm">LLM</button>
+    <button role="tab" id="t-sigil" aria-selected="false" aria-controls="tab-sigil">Sigil &amp; Space</button>
+  </nav>
+
+  <section class="panel tab" id="tab-conn" role="tabpanel">
+    <h2>Connectors</h2>
+    <div class="small">All off when the page opens. Turning one on bridges ttyS0 to it. Nothing about a connection goes into the page link.</div>
+    <label class="conn"><span class="grow"><b>Same browser</b><span class="small">Other Canoe VMs and the hark-lweb VM and phone pages open in this browser (BroadcastChannel)</span></span><input type="checkbox" class="switch" id="c-bc"></label>
+    <label class="conn"><span class="grow"><b>Band router</b><span class="small mono">ws://127.0.0.1:8915 · the L-Web node's router on this machine (LWB1 frames)</span></span><input type="checkbox" class="switch" id="c-ws"></label>
+    <label class="conn"><span class="grow"><b>USB radio · listen only</b><span class="small">WebSerial, e.g. a XIAO ESP32-S3 running RNode/KISS. Canoe never writes to it.</span></span><input type="checkbox" class="switch" id="c-serial"></label>
+    <label class="conn"><span class="grow"><b>Bluetooth · listen only</b><span class="small">Optional. A BLE serial (Nordic UART) device's notifications. Canoe never writes to it.</span></span><input type="checkbox" class="switch" id="c-ble"></label>
+    <div class="small mono" id="connStatus" style="margin-top:6px">off</div>
+  </section>
+
+  <section class="panel tab" id="tab-cmd" role="tabpanel" hidden>
+    <h2>Kernel cmdline</h2>
+    <div class="small">Set before boot, the way a guest reads /proc/cmdline: <span class="mono">vm_uuid=</span>, <span class="mono">bands=</span> (up to 4, first one is used), <span class="mono">console=ttyS0</span>. Reboot applies it.</div>
+    <textarea id="cmdline" spellcheck="false" autocapitalize="off" aria-label="Kernel command line" style="margin-top:8px"></textarea>
+    <div class="row" style="margin-top:8px"><button id="cmdGo">Apply &amp; reboot</button><button class="ghost" id="newUuid">New VM UUID</button></div>
+    <div class="small mono" id="cmdNote" style="margin-top:6px"></div>
+  </section>
+
+  <section class="panel tab" id="tab-llm" role="tabpanel" hidden>
+    <h2>LLM bridge</h2>
+    <div class="small">Off by default. Only a model server on this device (for example Ollama at http://127.0.0.1:11434). Answers appear on ttyS1 as text; they are never run as commands.</div>
+    <label class="conn"><span class="grow"><b>LLM bridge</b><span class="small">Sends only what you type here</span></span><input type="checkbox" class="switch" id="c-llm"></label>
+    <input id="llmUrl" placeholder="http://127.0.0.1:11434" autocomplete="off" spellcheck="false" aria-label="LLM server URL" disabled>
+    <input id="llmModel" value="llama3.2" style="margin-top:8px" aria-label="Model" disabled>
+    <div class="row" style="margin-top:8px"><input id="llmPrompt" class="grow" placeholder="Ask about this VM" aria-label="Prompt" disabled><button id="llmGo" disabled>Ask</button></div>
+    <pre id="ttyS1">ttyS1 (LLM) off</pre>
+  </section>
+
+  <section class="panel tab" id="tab-sigil" role="tabpanel" hidden>
+    <h2>Sigil &amp; Space</h2>
+    <div class="small">Mint a sigil (the 6-character Bell fingerprint) of this VM's state, or save the state as an L-Web Space you can open and share in Spaces.</div>
+    <div class="row" style="margin-top:8px"><button id="mint">Mint Sigil</button><button class="ghost" id="space">Create New Space</button></div>
+    <div class="mono" id="sigilOut" style="margin-top:8px"></div>
+  </section>
+</main>
+<script src="./radio.js"></script>
+<script src="./q6sled.js"></script>
+<script type="module">
+import { BANDS, ROUTER_URL, isHam, checkRouterUrl, parseCmdline, newUuid, validUuid, CanoeVM, helloFrame, actionFrame,
+         KissDecoder, checkLlmUrl, askLlm } from "./canoe-vm.js";
+import { sigil } from "../bell/bell.js";
+import { encodeSpace, Library, address } from "../spaces/space.js";
+const $ = id => document.getElementById(id);
+const hex = u => [...u].map(b => b.toString(16).padStart(2, "0")).join("");
+const lines = [];
+const log = s => { lines.push(s); if (lines.length > 60) lines.shift(); $("log").textContent = lines.join("\n"); $("log").scrollTop = 1e9; };
+
+// ---- VM UUID: stable per browser profile, like the node's persisted vm_uuid
+let uuid = localStorage.getItem("canoe.vm.uuid");
+if (!validUuid(uuid)) { uuid = newUuid(); localStorage.setItem("canoe.vm.uuid", uuid); }
+const nid = 1 + (parseInt(uuid.slice(0, 4), 16) % 65534);
+let band = "915MHz";
+const radio = new HarmonyRadio.BandRadio({ band, onFrame: (bytes, f) => fromBand(bytes, f), onStatus: () => status() });
+const vm = new CanoeVM(Q6SLED, { log, serial: (slip, frame) => toConnectors(slip, frame) });
+const W = window.__canoeVM = { vm, radio, rx: [], tx: [], serialRx: [], bleRx: [], llm: [], get band() { return band; } };
+
+function render() {
+  $("uuid").textContent = uuid;
+  const s = vm.state; $("state").textContent = `tick ${s.tick} · gas ${s.gas} · acc 0x${s.acc.toString(16)} · hash ${vm.hash()}`;
+  $("pBand").textContent = band;
+  const b = BANDS.find(x => x.band === band); const ham = isHam(band);
+  $("bandNote").textContent = (b.label + (ham ? " · amateur: plain text only, through the band router, which adds the operator's callsign. None is set, so the router refuses until a licensed operator sets one." : ""));
+  $("bandNote").className = "small" + (ham ? " warn" : "");
+  $("hello").disabled = $("act").disabled = ham; $("sayRow").hidden = !ham;
+}
+function status() {
+  const on = [radio.mode === "bc" ? "same browser" : radio.mode === "ws" ? "router" : null, serial.port ? "usb (listen)" : null, ble.dev ? "ble (listen)" : null].filter(Boolean);
+  $("pConn").textContent = on.length ? on.join(" · ") : "all connectors off"; $("pConn").className = "pill" + (on.length ? " on" : "");
+  $("connStatus").textContent = `${radio.status} · node ${radio.nodeHex} · tx ${radio.stats.tx} · rx ${radio.stats.rx} · other band ${radio.stats.otherBand}${radio.lastDrop ? " · router drop " + radio.lastDrop : ""}`;
+}
+function fillBands() {
+  const groups = [["Unlicensed", BANDS.filter(b => !isHam(b.band))], ["Amateur (licence + callsign)", BANDS.filter(b => isHam(b.band))]];
+  for (const [label, list] of groups) { const g = document.createElement("optgroup"); g.label = label;
+    for (const b of list) { const o = document.createElement("option"); o.value = b.band; o.textContent = `${b.band} · ${b.label}`; g.append(o); } $("band").append(g); }
+  $("band").value = band;
+}
+function setBand(b) {
+  if (isHam(b) && radio.mode === "bc") { log(`refused: ${b} is a ham band; same-browser mode has no callsign, use the band router`); $("band").value = band; return; }
+  band = b; try { radio.setBandValue(b); } catch (e) { log("band refused: " + e.message); } render(); status();
+}
+
+// ---- ttyS0 <-> connectors
+function toConnectors(slip, frame) {
+  $("tty").textContent = `→ SLIP ${slip.length}B ${hex(slip).slice(0, 40)}`;
+  if (!radio.live) { log(`ttyS0 → (no connector on) ${frame.length}B`); return; }
+  if (isHam(band)) { log("not sent: binary frames never go on ham bands"); return; }
+  const f = radio.send(frame); if (f) { W.tx.push({ band, n: frame.length, id: f.id }); log(`ttyS0 → ${radio.mode} ${band} ${frame.length}B id ${f.id}`); }
+}
+function fromBand(bytes, f) {
+  W.rx.push({ band: f.band, n: bytes.length, id: f.id });
+  if (bytes.length === 13) vm.input(bytes, `${radio.mode}:${f.band}`);
+  else log(`heard ${bytes.length}B on ${f.band}: ${new TextDecoder().decode(bytes).replace(/[^\x20-\x7e]/g, ".").slice(0, 80)}`);
+  render();
+}
+$("hello").onclick = () => { const fr = helloFrame(nid); vm.input(fr, "local"); vm.output(fr); render(); };
+$("act").onclick = () => { const fr = actionFrame([1, 2, 3, 4]); vm.input(fr, "local"); vm.output(fr); render(); };
+$("reboot").onclick = () => { vm.boot($("cmdline").value); render(); };
+$("sayGo").onclick = () => {
+  const t = $("say").value.trim(); if (!t) return;
+  if (radio.mode !== "ws" || !radio.live) { log("ham text goes only through the band router (it adds the callsign); turn the router on"); return; }
+  const f = radio.send(new TextEncoder().encode(t)); if (f) log(`say on ${band}: "${t}" (router adds the station id or refuses)`);
+};
+$("band").onchange = () => setBand($("band").value);
+
+// ---- Connectors (all off on load)
+$("c-bc").onchange = e => { if (e.target.checked) { $("c-ws").checked = false; if (isHam(band)) setBand("915MHz"); radio.connect("bc"); } else radio.disconnect(); status(); };
+$("c-ws").onchange = e => { if (e.target.checked) { $("c-bc").checked = false; radio.connect("ws", checkRouterUrl(ROUTER_URL)); } else radio.disconnect(); status(); };
+const serial = { port: null, reader: null, kiss: new KissDecoder() };
+$("c-serial").onchange = async e => {
+  if (!e.target.checked) { try { await serial.reader?.cancel(); await serial.port?.close(); } catch {} serial.port = serial.reader = null; status(); return; }
+  if (!("serial" in navigator)) { log("WebSerial is not available in this browser (Chrome/Edge on desktop or Android)"); e.target.checked = false; return; }
+  try {
+    serial.port = await navigator.serial.requestPort();
+    await serial.port.open({ baudRate: 115200 });
+    log("USB radio open (listen only)"); status();
+    serial.reader = serial.port.readable.getReader();   // readable only: no writer is ever taken
+    for (;;) { const { value, done } = await serial.reader.read(); if (done) break; onSerialBytes(value); }
+  } catch (err) { log("USB radio: " + err.message); e.target.checked = false; serial.port = null; status(); }
+};
+function onSerialBytes(value) {
+  for (const p of serial.kiss.push(value)) { W.serialRx.push(p.length); log(`usb heard ${p.length}B (KISS) ${hex(p).slice(0, 40)}`); if (p.length === 13) vm.input(p, "usb"); }
+  render();
+}
+W.onSerialBytes = onSerialBytes;
+const NUS = "6e400001-b5a3-f393-e0a9-e50e24dcca9e", NUS_TX = "6e400003-b5a3-f393-e0a9-e50e24dcca9e";
+const ble = { dev: null };
+$("c-ble").onchange = async e => {
+  if (!e.target.checked) { try { ble.dev?.gatt?.disconnect(); } catch {} ble.dev = null; status(); return; }
+  if (!navigator.bluetooth) { log("Web Bluetooth is not available in this browser"); e.target.checked = false; return; }
+  try {
+    ble.dev = await navigator.bluetooth.requestDevice({ filters: [{ services: [NUS] }] });
+    const ch = await (await (await ble.dev.gatt.connect()).getPrimaryService(NUS)).getCharacteristic(NUS_TX);
+    ch.addEventListener("characteristicvaluechanged", ev => { const b = new Uint8Array(ev.target.value.buffer); W.bleRx.push(b.length); log(`ble heard ${b.length}B ${hex(b).slice(0, 40)}`); });
+    await ch.startNotifications(); log("Bluetooth open (listen only)"); status();
+  } catch (err) { log("Bluetooth: " + err.message); e.target.checked = false; ble.dev = null; status(); }
+};
+
+// ---- Kernel cmdline
+function defaultCmdline() { return `console=ttyS0 vm_uuid=${uuid} bands=${band}`; }
+$("cmdline").value = defaultCmdline();
+$("cmdGo").onclick = () => {
+  const c = parseCmdline($("cmdline").value);
+  if (c.vm_uuid && c.vm_uuid !== uuid) { uuid = c.vm_uuid; localStorage.setItem("canoe.vm.uuid", uuid); }
+  vm.boot($("cmdline").value);
+  if (c.bands[0]) setBand(c.bands[0]);
+  $("cmdNote").textContent = c.errors.length ? "ignored: " + c.errors.join("; ") : `ok · vm_uuid=${uuid} · bands=${c.bands.join(",") || band} · console=${c.console}`;
+  render();
+};
+$("newUuid").onclick = () => { uuid = newUuid(); localStorage.setItem("canoe.vm.uuid", uuid); $("cmdline").value = defaultCmdline(); render(); };
+
+// ---- LLM bridge (off by default, loopback only, text only)
+const t1 = [];
+const tty1 = s => { t1.push(s); $("ttyS1").textContent = t1.slice(-30).join("\n"); };
+$("c-llm").onchange = e => { for (const id of ["llmUrl", "llmModel", "llmPrompt", "llmGo"]) $(id).disabled = !e.target.checked; tty1(e.target.checked ? "ttyS1 (LLM) on" : "ttyS1 (LLM) off"); };
+$("llmGo").onclick = async () => {
+  if (!$("c-llm").checked) return;
+  let origin; try { origin = checkLlmUrl($("llmUrl").value); } catch (e) { tty1("refused: " + e.message); return; }
+  const q = $("llmPrompt").value.trim(); if (!q) return;
+  const prompt = `${q}\n\n(VM state: tick ${vm.state.tick}, gas ${vm.state.gas}, acc 0x${vm.state.acc.toString(16)}, band ${band})`;
+  tty1("> " + q);
+  try { const a = await askLlm(origin, $("llmModel").value.trim(), prompt); W.llm.push(a); tty1(a); } catch (e) { tty1("LLM: " + e.message); }
+};
+
+// ---- Sigil & Space (Bell sigil + L-Web Spaces library)
+$("mint").onclick = async () => { const s = await sigil(vm.snapshot()); W.sigil = s; $("sigilOut").textContent = `lweb:${s} · sigil of VM state (${vm.snapshot().length} bytes, hash ${vm.hash()})`; };
+$("space").onclick = async () => {
+  const s = await sigil(vm.snapshot());
+  const body = `# VM ${uuid.slice(0, 8)}\n- band ${band}\n- tick ${vm.state.tick} · gas ${vm.state.gas} · acc 0x${vm.state.acc.toString(16)}\n- state hash ${vm.hash()}\n- state sigil lweb:${s}`;
+  const bytes = encodeSpace(`VM ${uuid.slice(0, 8)} · tick ${vm.state.tick}`, body);
+  const sg = await new Library().put(bytes, true); W.space = sg;
+  const a = document.createElement("a"); a.href = `../spaces/index.html#lweb:${sg}`; a.textContent = `Open lweb:${sg} in Spaces`;
+  $("sigilOut").replaceChildren(document.createTextNode(`Space saved (${bytes.length} bytes, ${await address(bytes)}). `), a);
+};
+
+// ---- tabs
+const tabs = ["conn", "cmd", "llm", "sigil"];
+for (const t of tabs) $("t-" + t).onclick = () => { for (const u of tabs) { $("t-" + u).setAttribute("aria-selected", String(u === t)); $("tab-" + u).hidden = u !== t; } };
+
+fillBands(); render(); status(); log(`VM ${uuid} ready on ttyS0 · connectors off`);
+</script>
+</body>
+</html>
