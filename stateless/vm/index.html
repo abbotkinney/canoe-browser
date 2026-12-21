@@ -75,6 +75,10 @@ pre{background:var(--bg);border:1px solid var(--line);border-radius:12px;padding
     <label class="conn"><span class="grow"><b>USB radio · listen only</b><span class="small">WebSerial, e.g. a XIAO ESP32-S3 running RNode/KISS. Canoe never writes to it.</span></span><input type="checkbox" class="switch" id="c-serial"></label>
     <label class="conn"><span class="grow"><b>Bluetooth · listen only</b><span class="small">Optional. A BLE serial (Nordic UART) device's notifications. Canoe never writes to it.</span></span><input type="checkbox" class="switch" id="c-ble"></label>
     <div class="small mono" id="connStatus" style="margin-top:6px">off</div>
+    <h2 style="margin-top:12px">Messages</h2>
+    <div class="small">Text on the current unlicensed band to every node that hears it (pages in this browser, or other nodes linked to your band router). Ham bands use Say above.</div>
+    <div class="row" style="margin-top:6px"><input id="msg" class="grow" maxlength="150" placeholder="Text message"><button id="msgGo">Send</button></div>
+    <pre id="msgs" class="mono" aria-live="polite">no messages</pre>
   </section>
 
   <section class="panel tab" id="tab-cmd" role="tabpanel" hidden>
@@ -119,7 +123,22 @@ let uuid = localStorage.getItem("canoe.vm.uuid");
 if (!validUuid(uuid)) { uuid = newUuid(); localStorage.setItem("canoe.vm.uuid", uuid); }
 const nid = 1 + (parseInt(uuid.slice(0, 4), 16) % 65534);
 let band = "915MHz";
-const radio = new HarmonyRadio.BandRadio({ band, onFrame: (bytes, f) => fromBand(bytes, f), onStatus: () => status() });
+// Text messages: same radio (vendored radio.js stays byte-identical), plus the LWB1 TEXT flag
+// (0x02) on send and the flags/node of each received router frame, so text is never fed to the VM.
+class TextRadio extends HarmonyRadio.BandRadio {
+  send(bytes, opt) {
+    if (!(opt && opt.text) || this.mode !== "ws") { const f = super.send(bytes); if (f && opt && opt.text) f.text = true; return f; }
+    const ws = this.ws, real = ws.send.bind(ws);
+    ws.send = m => { if (m instanceof Uint8Array && m.length >= 26) m[5] = 0x02; real(m); };   // TEXT only, never ENC
+    try { return super.send(bytes); } finally { ws.send = real; }
+  }
+  _inWS(data) {
+    if (typeof data !== "string") { try { const f = HarmonyRadio.unpackLWB1(data); this._last = { flags: f.flags, node: f.node }; } catch { this._last = null; } }
+    super._inWS(data); this._last = null;
+  }
+  _deliver(f) { if (this._last) { f.flags = this._last.flags; f.node = this._last.node; } super._deliver(f); }
+}
+const radio = new TextRadio({ band, onFrame: (bytes, f) => fromBand(bytes, f), onStatus: () => status() });
 const vm = new CanoeVM(Q6SLED, { log, serial: (slip, frame) => toConnectors(slip, frame) });
 const W = window.__canoeVM = { vm, radio, rx: [], tx: [], serialRx: [], bleRx: [], llm: [], get band() { return band; } };
 
@@ -155,9 +174,15 @@ function toConnectors(slip, frame) {
   if (isHam(band)) { log("not sent: binary frames never go on ham bands"); return; }
   const f = radio.send(frame); if (f) { W.tx.push({ band, n: frame.length, id: f.id }); log(`ttyS0 → ${radio.mode} ${band} ${frame.length}B id ${f.id}`); }
 }
+const texts = W.texts = [];
+function showText(dir, band, node, text) {
+  texts.push({ dir, band, node, text, t: Date.now() }); if (texts.length > 500) texts.shift();
+  $("msgs").textContent = texts.slice(-8).map(m => `${new Date(m.t).toISOString().slice(11, 23)} ${m.dir === "tx" ? "→" : "← " + m.node.slice(0, 6)} ${m.band} ${m.text}`).join("\n");
+}
 function fromBand(bytes, f) {
   W.rx.push({ band: f.band, n: bytes.length, id: f.id });
-  if (bytes.length === 13) vm.input(bytes, `${radio.mode}:${f.band}`);
+  if (f.flags & 0x02) { const t = new TextDecoder().decode(bytes).replace(/[^\x20-\x7e]/g, ".").slice(0, 200); showText("rx", f.band, f.node || f.id, t); log(`text on ${f.band} from ${(f.node || f.id).slice(0, 6)}: ${t.slice(0, 80)}`); }
+  else if (bytes.length === 13) vm.input(bytes, `${radio.mode}:${f.band}`);
   else log(`heard ${bytes.length}B on ${f.band}: ${new TextDecoder().decode(bytes).replace(/[^\x20-\x7e]/g, ".").slice(0, 80)}`);
   render();
 }
@@ -169,6 +194,14 @@ $("sayGo").onclick = () => {
   if (radio.mode !== "ws" || !radio.live) { log("ham text goes only through the band router (it adds the callsign); turn the router on"); return; }
   const f = radio.send(new TextEncoder().encode(t)); if (f) log(`say on ${band}: "${t}" (router adds the station id or refuses)`);
 };
+$("msgGo").onclick = () => {
+  const t = $("msg").value.trim(); if (!t) return;
+  if (isHam(band)) { log("ham bands: use Say (through the band router, which adds the callsign)"); return; }
+  if (!radio.live) { log("not sent: turn on a connector first"); return; }
+  const f = radio.send(new TextEncoder().encode(t), { text: true });
+  if (f) { W.tx.push({ band, n: t.length, id: f.id }); showText("tx", band, radio.nodeHex, t); $("msg").value = ""; }
+};
+$("msg").onkeydown = e => { if (e.key === "Enter") $("msgGo").click(); };
 $("band").onchange = () => setBand($("band").value);
 
 // ---- Connectors (all off on load)

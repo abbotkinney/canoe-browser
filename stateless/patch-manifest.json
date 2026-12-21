@@ -15,7 +15,7 @@
     },
     {
       "path": "./sw.js",
-      "sha256": "a3031fb349ef5798047923c8c9387505236cbcb581ba727233cee56ed07e2cf9"
+      "sha256": "a79b6e9eb61581219cbfe38fa3ad73e4882b8b78bafb600ff9f1372662f44b52"
     },
     {
       "path": "./manifest.webmanifest",
@@ -99,7 +99,7 @@
     },
     {
       "path": "./vm/index.html",
-      "sha256": "398d8685a014dea8f63d16768d68a37dc45e601bbe8a9a0b3197706ac6cb8cc3"
+      "sha256": "c8afa8749d88f8700505dcd6945c7e1029e5b0402faad568d813bc008672c70b"
     },
     {
       "path": "./vm/canoe-vm.js",
