@@ -42,6 +42,13 @@
 <div id="phyDetail" class="status">No parent-child exchange yet. A verified round trip is not cryptographic authentication or permission.</div>
 </div>
 <div class="card">
+<h2>Text messages</h2>
+<p class="small">Send a plain text message to connected LWeb BLE peers. This is a mesh broadcast, not private or end-to-end encrypted messaging.</p>
+<label for="textMessage">Message</label><textarea id="textMessage" rows="3" maxlength="4096" placeholder="Write a message…"></textarea>
+<div class="row" style="margin-top:10px"><button id="sendText" disabled>Send text</button><span class="pill" id="textState">Connect a phone node</span></div>
+<div id="textMessages" class="status" aria-live="polite">No messages received yet.</div>
+</div>
+<div class="card">
 <h2>Hands-free talk</h2><p class="small">The page automatically tries to connect and request microphone permission on open. After permission, voice activity automatically starts and stops recordings. If your browser requires a user gesture, tap Turn on hands-free once. Compatible node hosts can send text or audio events back for automatic playback. Outgoing speech is sent to connected LWeb peers and also saved as a local WebM backup.</p>
 <div class="row"><button id="startTalk">Turn on hands-free</button><button id="stopTalk" class="secondary" disabled>Turn off</button><span class="pill" id="talkState">Off</span></div>
 <div class="bar"><i id="level"></i></div>

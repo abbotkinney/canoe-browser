@@ -13,6 +13,15 @@ const VOICE_THRESHOLD=0.035,SILENCE_MS=850,MIN_SEGMENT_MS=300,MAX_SEGMENT_MS=200
 const phySessions=new Map(),verifiedPeers=new Set(),sentOffers=new Set();
 const incomingAudioQueue=[];let incomingPlaying=false;
 function set(id,value){const e=$(id);if(e)e.textContent=value}
+function appendTextMessage(message,from,local=false){
+ const panel=$("textMessages");if(!panel)return;
+ if(panel.textContent==="No messages received yet.")panel.textContent="";
+ const line=document.createElement("div");
+ const stamp=new Date(Number(message.sent_at_ms||Date.now())).toLocaleTimeString();
+ line.textContent=(local?"You":"Node "+from)+" · "+stamp+"\n"+String(message.body||"");
+ line.style.padding="6px 0";line.style.borderBottom="1px solid #344760";panel.append(line);
+ panel.scrollTop=panel.scrollHeight;
+}
 function download(blob,name){const url=URL.createObjectURL(blob),a=document.createElement("a");a.href=url;a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(url),1000)}
 export function parseOscarRequest(line){
  if(typeof line!=="string"||line.length>512||/[^\x20-\x7e]/.test(line))return {ok:false,reason:"Use printable ASCII: RESOLVE <reference> [budget=…]."};
@@ -40,6 +49,7 @@ async function refreshPeers(){
  for(const id of Array.from(sentOffers))if(!present.has(id)){sentOffers.delete(id);phySessions.delete(id);}
  set("peerState",peerCount+" connected BLE peer(s)");set("peerList",peers.length?peers.map(p=>"Node "+p.id).join(" · "):"Connected radio links are present; peer HELLO identities are still being learned.");
  $("sendHello").disabled=!(localNodeId>0&&peerCount>0);
+ if($("sendText"))$("sendText").disabled=!(localNodeId>0&&peerCount>0&&$("textMessage")?.value.trim().length>0);
  set("phyPeers",verifiedPeers.size+" PHY links");
  if(peers.length)startParentChildDiscovery();
  return d;
@@ -165,7 +175,9 @@ function answerOscar(request){
 async function handleAppMessage(m){
  const type=m.type,from=Number(m.from_node_id??m.peer_node_id);
  if(type.startsWith("sigil.")){try{await handlePhy(m)}catch(e){set("phyDetail","PHY exchange error: "+String(e.message||e))}return}
- if(type==="oscar.request"){
+ if(type==="text.message"){
+  if(typeof m.body==="string"&&m.body.length>0)appendTextMessage(m,from,false);
+ }else if(type==="oscar.request"){
   const response=answerOscar(String(m.request||""));
   await sendApp("oscar.response",{to_node_id:from,request:m.request,response,from_node_id:localNodeId});
   set("askResult","Incoming OSCAR request from node "+from+"\n"+m.request+"\n"+response.status+" "+JSON.stringify(response.info));
@@ -268,6 +280,22 @@ function stopTalk(){
 }
 if(typeof document!=="undefined"){
 document.querySelectorAll("[data-request]").forEach(el=>el.addEventListener("click",()=>{$("oscarRequest").value=el.dataset.request;$("validateAsk").click()}));
+$("sendText").addEventListener("click",async()=>{
+ const body=$("textMessage").value.trim();
+ if(!body){set("textState","Enter a message first.");return}
+ if(new TextEncoder().encode(body).length>4096){set("textState","Message exceeds 4096 UTF-8 bytes.");return}
+ $("sendText").disabled=true;set("textState","Queueing message…");
+ try{
+  const d=await sendApp("text.message",{body,sent_at_ms:Date.now()});
+  appendTextMessage({body,sent_at_ms:Date.now()},localNodeId,true);
+  $("textMessage").value="";
+  set("textState","Queued for "+d.queued_peers+" connected peer(s).");
+ }catch(e){set("textState","Send failed: "+String(e.message||e))}
+ finally{$("sendText").disabled=!(localNodeId>0&&peerCount>0)}
+});
+$("textMessage").addEventListener("input",()=>{
+ $("sendText").disabled=!(localNodeId>0&&peerCount>0&&$("textMessage").value.trim().length>0)
+});
 $("validateAsk").addEventListener("click",()=>{const p=parseOscarRequest($("oscarRequest").value.trim());set("askResult",p.ok?"VALID OSCAR RESOLVE REQUEST\n"+p.request:"REFUSED\n"+p.reason)});
 $("askNodes").addEventListener("click",async()=>{const p=parseOscarRequest($("oscarRequest").value.trim());if(!p.ok){set("askResult","REFUSED\n"+p.reason);return}try{const d=await sendApp("oscar.request",{request:p.request,to_node_id:0});set("askResult","OSCAR request queued to "+d.queued_peers+" nearby peer(s). Waiting for node replies…");}catch(e){set("askResult","OSCAR send failed: "+String(e.message||e))}});
 $("saveAsk").addEventListener("click",()=>{const p=parseOscarRequest($("oscarRequest").value.trim());if(!p.ok){set("askResult","REFUSED\n"+p.reason);return}download(new Blob([JSON.stringify({protocol:"oscar.resolve/1",request:p.request},null,2)],{type:"application/json"}),"oscar-request.json");set("askResult","Saved oscar-request.json.")});
