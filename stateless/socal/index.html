@@ -8,6 +8,8 @@ body{display:grid;grid-template-rows:auto minmax(0,1fr) auto;padding-top:env(saf
 header{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:6px 10px;background:var(--panel);border-bottom:1px solid var(--line);min-height:50px}
 h1{font-size:.98rem;margin:0;white-space:nowrap}.sub{font-size:.66rem;color:var(--muted);letter-spacing:.04em}.small{font-size:.72rem;color:var(--muted)}a{color:var(--accent);text-decoration:none}.hbtns{display:flex;gap:4px}.hb{display:inline-grid;place-items:center;min-width:44px;min-height:44px;padding:0;border-radius:50%;border:1px solid var(--line);background:var(--panel);color:var(--ink);font:600 1.1rem system-ui}
 #age{font:700 .72rem system-ui;border-radius:999px;padding:4px 9px;border:1px solid var(--line);white-space:nowrap}#age.fresh{color:#0f2a1a;background:var(--good)}#age.aging{color:#2b1d00;background:var(--warn)}#age.old{color:#2a0a0a;background:var(--bad)}
+#pills{display:flex;flex-direction:column;gap:3px;align-items:flex-end}#lvpill{font:700 .68rem system-ui;border-radius:999px;padding:3px 8px;border:1px solid #ff6bd6;white-space:nowrap;color:#ff6bd6;background:#2a1026}#lvpill.live{color:#2a0722;background:#ff6bd6}#lvpill.stale{color:#ffd0f2;background:#4a1d3f;border-style:dashed}#lvpill.bundled{color:#ffd0f2;background:#3a2a35;border-style:dotted}
+.lvtag{background:#ff6bd6;color:#2a0722;border-color:#ff6bd6}.pkt.lv.on{border-color:#ff6bd6;background:color-mix(in srgb,var(--panel) 75%,#ff6bd6 25%)}
 #mapwrap{position:relative;min-height:0;overflow:hidden;background:#0c171c}#map{display:block;width:100%;height:100%;touch-action:none;user-select:none;-webkit-user-select:none}
 .controls{position:absolute;right:8px;top:8px;display:grid;gap:7px}.badge{position:absolute;left:8px;top:54px;font:700 .66rem system-ui;padding:4px 8px;border-radius:8px;background:#0c171ccc;color:#d8e2e5;border:1px solid #30434b;pointer-events:none;max-width:70%}
 #livebadge{top:80px;display:none;color:#fff;border-color:#fff}
@@ -49,7 +51,7 @@ table{border-collapse:collapse;width:100%;font-size:.76rem}td,th{padding:4px 4px
 .hops td{font-variant-numeric:tabular-nums}.addr{font:600 .7rem ui-monospace,monospace;color:var(--ink);opacity:.85;overflow-wrap:anywhere}.obsglow{color:#38e1ff}
 #q{width:100%;min-height:46px;padding:8px 12px;border-radius:12px;border:1px solid var(--line);background:var(--bg);color:var(--ink);font:16px system-ui}
 </style></head><body>
-<header><div><div class="sub">CANOE · LWEB · TOPOLOGY v3</div><h1>SoCal topology</h1></div><span id="age" class="old" aria-live="polite">Loading…</span><span class="hbtns"><a href="../index.html" class="hb" aria-label="Back to Canoe">←</a><button type="button" class="hb" data-skin-button onclick="CanoeSkin.picker()" aria-label="Skin">◐</button></span></header>
+<header><div><div class="sub">CANOE · LWEB · TOPOLOGY v3</div><h1>SoCal topology</h1></div><span id="pills"><span id="age" class="old" aria-live="polite">Loading…</span><span id="lvpill" aria-live="polite" title="Real traceroutes published by meshview">Live · loading</span></span><span class="hbtns"><a href="../index.html" class="hb" aria-label="Back to Canoe">←</a><button type="button" class="hb" data-skin-button onclick="CanoeSkin.picker()" aria-label="Skin">◐</button></span></header>
 <div id="mapwrap"><canvas id="map" aria-label="Offline map of Southern California public mesh and radio resources"></canvas>
 <div class="badge" id="snapbadge">SNAPSHOT · not live</div><div class="badge" id="livebadge">LIVE · your nodes</div>
 <div class="legendmini" id="legendmini" aria-label="Map key"></div>
@@ -65,9 +67,10 @@ table{border-collapse:collapse;width:100%;font-size:.76rem}td,th{padding:4px 4px
 <div class="note">Distances are straight-line. Personal devices are not listed (they are drawn unnamed, rounded to about 1 km). Receive-only: listing a station is not permission to transmit through it.</div></div>
 <div class="pane" id="pane-spaces"><div class="small" id="spacesmeta">L-Web spaces: our pages, each pinned to a commit. They have no location, so they live here (and in the ◇ Spaces bubble by you), not as map points.</div><div id="spaceslist"></div>
 <div class="note">Opening a space loads it from raw.githack.com (needs a connection; the list itself is stored on this phone). Nothing about you or your location is sent.</div></div>
-<div class="pane" id="pane-paths"><div class="small" id="pathsmeta">Delivery paths heard by your own radio. Nothing yet.</div>
+<div class="pane" id="pane-paths"><div class="sect">Live traceroutes · meshview · reported</div><div class="small" id="livemeta">Loading real paths published by meshview…</div><div id="livepathview"></div><div id="livelist"></div>
+<div class="sect">Heard by your radio</div><div class="small" id="pathsmeta">Delivery paths heard by your own radio. Nothing yet.</div>
 <div class="sect">Your radio · receive only</div><div class="row"><button data-listen="meshcore:usb">MeshCore · USB</button><button data-listen="meshcore:bluetooth">MeshCore · BT</button><button data-listen="meshtastic:usb">Meshtastic · USB</button><button data-listen="meshtastic:bluetooth">Meshtastic · BT</button></div>
-<div id="listenstate" class="small">Off. Radios stay off until you tap one.</div>
+<div id="listenstate" class="small">Off. Radios stay off until you tap one.</div><div id="bandline" class="small"></div><div id="bandnote" class="note" style="display:none"></div>
 <div id="pathview"></div><div class="sect">Packets</div><div id="pktlist"></div>
 <div class="sect">Share</div><div class="row"><button id="exportgeo">⇩ GeoJSON</button><button id="exportrec">⇩ Path records</button><button id="importbtn">⇧ Import</button><input id="importfile" type="file" accept=".geojson,.json,.bin,application/geo+json,application/json" hidden></div><div id="importmsg" class="small"></div>
 <div class="note">Listening is receive-only: Canoe reads what your own companion or node already hands to its phone app (MeshCore rx log and #lweb datagrams, Meshtastic hop counts, last relay and any traceroute reply you receive). It never transmits, never traces or pings anyone else’s node, and never writes your radio’s channels. Observed lines are hops your receiver heard; imported files are someone else’s receiver and count as “reported”. Exports leave personal devices unnamed at ~1 km, drop ids of unlisted devices, and hold no Find My identifiers.</div></div>
@@ -80,7 +83,7 @@ table{border-collapse:collapse;width:100%;font-size:.76rem}td,th{padding:4px 4px
 <div class="note">Third-party nodes are receive-only: we never transmit to them. A drawn line or route is evidence of varying strength, not proof of a working radio path and not permission to relay. The map is not an authority.</div>
 <div class="note">Location: “Locate me” asks this browser for your position only when you tap it. The position stays in this page’s memory: it is never sent, logged, stored or put in a URL. Only the map view (centre rounded to ~1 km, and zoom) is remembered on this phone, and only after you move the map yourself.</div></div>
 <div class="pane" id="pane-filters"><div class="small">Networks</div><div class="chips" id="netchips"></div><div class="small">Evidence grades</div><div class="chips" id="gradechips"></div>
-<div class="row"><button id="spacesToggle" class="active">◇ Spaces bubble on</button></div><div class="row"><button id="links" class="active">Lines on</button><button id="stale">Hide faded</button></div>
+<div class="row"><button id="spacesToggle" class="active">◇ Spaces bubble on</button><button id="liveLines" class="active">Live paths on</button></div><div class="row"><button id="links" class="active">Lines on</button><button id="stale">Hide faded</button></div>
 <div class="note">Zoomed out, only strong lines (observed / reported / our overlay) are drawn, between bubbles. RF-plausible lines appear below ~25 km across, inferred ones below ~8 km.</div></div>
 <div class="pane" id="pane-sources"><div id="snapline" class="small"></div><table><thead><tr><th>Source</th><th>Status</th><th>Age</th><th>Nodes</th></tr></thead><tbody id="srcrows"></tbody></table>
 <div class="row"><button class="primary" id="refresh">Refresh snapshot</button></div><div id="refreshmsg" class="small"></div>
@@ -98,6 +101,8 @@ import { TYPES, TYPE_ORDER, DEFAULT_VIEW, VIEW_KEY, LIMITS, ZOOM, distanceKm, fm
 import { makeResolver, ObservedGraph } from "../radio/path-ingest.js";
 import { describe as describeRecord, decode as decodeRecord, encode as encodeRecord, hex as toHex } from "../radio/path-record.js";
 import { PathListener } from "../radio/path-listen.js";
+import { bandLabel, compareWithLive, fmtMHz } from "../radio/mt-band.js";
+import { LIVE_URL, BUNDLED_URL, LIVE_REFRESH_MS, LIVE_COLOR, LIVE_LABEL, parseLive, liveAge, drawableEdges, hopRows, recordMatches, pathTitle } from "./live-paths.js";
 import { MAP_TABLE, mapAddress, nodeAddress, spaceAddress, pathAddress, slug, parseMapFragment, toGeoJSON, importData, recordsFile, redactRecord } from "./interop.js";
 const REMOTE = "https://raw.githubusercontent.com/abbotkinney/hark-lweb/topology-v2-data/socal-topology.json";
 const DATA_CACHE = "canoe-topology-data";
@@ -113,6 +118,8 @@ let graph = null, links = null, outline = null, basemap = null, places = null, d
 let view = {...DEFAULT_VIEW}, fitKm = 640, selected = null, routeStart = null, route = null, live = null, raf = 0;
 let spaces = [], showSpaces = true, spacesHit = null;
 let resolver = null, rxGraph = null, impGraph = null, listener = null, codexTable = null, pickedPkt = null, baseEdges = [];   // v3: path ingest (memory only)
+let radioBand = null;   // your Meshtastic radio's band, read from its want_config stream (never written)
+let liveDoc = null, liveFrom = null, livePick = null, showLive = true, liveDrawn = 0, liveErr = null;   // real meshview paths (reported)
 let me = null;        // {lat, lon, acc}: geolocation fix, in memory only (never sent, logged, stored or put in a URL)
 let ref = null;       // {lat, lon, label, kind: "me" | "place"} the near list measures from
 let sel = null;       // tap selection: {kind: "node", id} | {kind: "cluster", ids, lat, lon, byNet}
@@ -132,7 +139,10 @@ window.__topo = {get graph(){return graph}, get ui(){return ui}, get route(){ret
   ingest(carrier, hexBytes, now){ return !!ensureListener().feed(carrier, Uint8Array.from(hexBytes.match(/../g).map(x => parseInt(x, 16))), now ?? Date.now()); },
   get packets(){return [...(rxGraph?.packets || []), ...(impGraph?.packets || [])]}, get picked(){return pickedPkt}, get observedEdges(){return rxGraph ? rxGraph.edgeList() : []},
   pickPacket(n){ const p = this.packets.find(x => x.n === n); if (p) pickPacket(p); return !!p; }, geojson(){ return exportGeo(false); },
-  address(id){ return nodeAddress(id); }, MAP_TABLE};
+  address(id){ return nodeAddress(id); }, MAP_TABLE,
+  /* live meshview paths */
+  get liveDoc(){return liveDoc}, get liveFrom(){return liveFrom}, get livePick(){return livePick}, get liveDrawn(){return liveDrawn}, get liveErr(){return liveErr}, get band(){return radioBand}, get bandNote(){return $("bandnote").style.display === "none" ? null : $("bandnote").textContent},
+  pickLive(i){ const p = liveDoc?.paths[i]; if (p) pickLive(p); return !!p; }, loadLive(){ return loadLive(); }};
 
 /* ---------- view: centre (lat, lon) + visible width in km; CSS-pixel projection ---------- */
 const ppk = () => W / view.km;                                         // CSS px per km
@@ -247,6 +257,7 @@ function paint() {
       ctx.lineWidth = view.km > 40 ? 1 : Math.max(.8, g.width * (clustered ? .7 : 1)); ctx.setLineDash(g.dash); ctx.stroke();
       if (e.directed && !clustered) { const ang = Math.atan2(q[1] - p[1], q[0] - p[0]), L = 7; ctx.setLineDash([]); ctx.beginPath(); ctx.moveTo(...q); ctx.lineTo(q[0] - L * Math.cos(ang - .5), q[1] - L * Math.sin(ang - .5)); ctx.lineTo(q[0] - L * Math.cos(ang + .5), q[1] - L * Math.sin(ang + .5)); ctx.closePath(); ctx.fillStyle = ctx.strokeStyle; ctx.fill(); } }
     ctx.setLineDash([]); ctx.globalAlpha = 1; }
+  paintLive();
   if (route) { ctx.beginPath(); route.nodes.forEach((id, i) => { const n = graph.nodes.get(id), p = proj(n.lat, n.lon); i ? ctx.lineTo(...p) : ctx.moveTo(...p); });
     ctx.strokeStyle = route.observed ? "#7ee0a8" : "#ffc56b"; ctx.lineWidth = 4.5; ctx.setLineDash(route.observed ? [] : [9, 6]); ctx.stroke(); ctx.setLineDash([]); }
   const now = Date.now() / 1000, rIcon = view.km > 30 ? 6.5 : view.km > 8 ? 7.5 : 9;
@@ -257,7 +268,7 @@ function paint() {
   const bubbles = clusters.filter(c => c.count > 1).sort((a, b) => a.count - b.count);
   for (const c of bubbles) paintBubble(c);
   for (const c of bubbles.slice().reverse()) typeLine(c, bubbleR(c.count), lb);
-  paintPicked();
+  paintPicked(); paintLivePicked();
   paintLabels([], labelBoxes, true);
   for (const n of [routeStart]) if (n && (!sel || sel.id !== n.id)) { const p = proj(n.lat, n.lon); ctx.lineWidth = 2.5; ctx.strokeStyle = "#fff"; ctx.beginPath(); ctx.arc(...p, rIcon + 5, 0, Math.PI * 2); ctx.stroke(); }
   if (me) { const p = proj(me.lat, me.lon), ar = Math.max(10, (me.acc || 0) / 1000 * ppk());
@@ -416,13 +427,13 @@ function mergeObserved(redraw = true) {
 }
 function ensureListener() {
   if (!listener) listener = new PathListener({codexTable: codexTable || {version: 1, profiles: [{byte: 0, id: "pad", kind: "pad"}, {byte: 13, id: "rp13-v1", kind: "fixed", length: 13}]},
-    onrecord: onRecord, onstate: st => { $("listenstate").textContent = "Radio: " + st; }});
+    onrecord: onRecord, onstate: st => { $("listenstate").textContent = "Radio: " + st; }, onband: b => { radioBand = b; renderBand(); }});
   return listener;
 }
 function onRecord(r) {
   if (!r?.record || !rxGraph) return;
   const last = r.record.hops.at(-1), when = r.record.t0 != null ? r.record.t0 * 1000 + (last?.tMs || 0) : Date.now();
-  rxGraph.add({record: r.record, kind: r.kind, carrier: r.carrier, when});
+  rxGraph.add({record: r.record, kind: r.kind, carrier: r.carrier, when, band: r.band || null});
   mergeObserved(true);
 }
 const hopName = (h, res) => {
@@ -434,19 +445,29 @@ const hopName = (h, res) => {
   if (h.carrier === "meshtastic") return h.id.length === 1 ? `Meshtastic relay …${toHex(h.id)}` : "Unlisted Meshtastic node";
   return h.carrier + " " + toHex(h.id);
 };
+function renderBand() {
+  const b = radioBand, line = $("bandline"), note = $("bandnote");
+  if (!b) { line.textContent = ""; note.style.display = "none"; return; }
+  line.innerHTML = `<b>Your radio:</b> ${esc(bandLabel(b))}${b.carrier ? ` · carrier 0x${b.carrier.id.toString(16).toUpperCase()} ${esc(b.carrier.name)}` : ""}<br><span class="sub2">${esc(b.channelName ? `primary channel “${b.channelName}”` : "primary channel unnamed (default)")} · slot from ${esc(b.slotFrom)}${b.offsetMHz ? ` · offset ${b.offsetMHz.toFixed(4)} MHz` : ""}. Read from your radio’s config; nothing is written to it.</span>`;
+  const counts = {}; for (const p of liveDoc?.paths || []) if (p.channel) counts[p.channel] = (counts[p.channel] || 0) + 1;
+  const cmp = Object.keys(counts).length ? compareWithLive(b, counts) : null;
+  note.style.display = cmp && !cmp.match ? "block" : "none"; note.textContent = cmp && !cmp.match ? cmp.text : "";
+  if (cmp?.match) line.innerHTML += `<br><span class="sub2">Matches live SoCal traffic on ${esc(cmp.onLive)}.</span>`;
+}
 function renderPaths() {
   if (!rxGraph) return;
   const pk = [...rxGraph.packets, ...impGraph.packets].sort((a, b) => b.when - a.when).slice(0, 30);
   $("pathsmeta").innerHTML = `<b>${rxGraph.packets.length}</b> packet${rxGraph.packets.length === 1 ? "" : "s"} heard · <b class="obsglow">${rxGraph.edges.size}</b> observed link${rxGraph.edges.size === 1 ? "" : "s"}` +
     (impGraph.packets.length || impGraph.edges.size ? ` · ${impGraph.packets.length} imported path${impGraph.packets.length === 1 ? "" : "s"} (reported)` : "") + `<br><span class="addr">${esc(mapAddress())}</span>`;
   $("pktlist").innerHTML = pk.length ? pk.map(p => { const imp = impGraph.packets.includes(p), hops = p.record.hops.length;
-    return `<button class="pkt${pickedPkt === p ? " on" : ""}" data-pkt="${imp ? "i" : "r"}${p.n}"><span class="tag ${imp ? "est" : "obs"}">${imp ? "IMPORTED" : "HEARD"}</span><span class="mid"><b>${esc(p.kind)}</b> · ${esc(p.carrier)} · ${hops} hop${hops === 1 ? "" : "s"}${p.edgeKeys.length ? ` · ${p.edgeKeys.length} link${p.edgeKeys.length === 1 ? "" : "s"}` : ""}<br><span class="sub2">${esc(ago(Math.max(0, Date.now() - p.when)))}</span></span><span aria-hidden="true">›</span></button>`; }).join("")
+    return `<button class="pkt${pickedPkt === p ? " on" : ""}" data-pkt="${imp ? "i" : "r"}${p.n}"><span class="tag ${imp ? "est" : "obs"}">${imp ? "IMPORTED" : "HEARD"}</span><span class="mid"><b>${esc(p.kind)}</b> · ${esc(p.carrier)} · ${hops} hop${hops === 1 ? "" : "s"}${p.edgeKeys.length ? ` · ${p.edgeKeys.length} link${p.edgeKeys.length === 1 ? "" : "s"}` : ""}${p.band ? ` · ${esc(p.band.preset)} ${fmtMHz(p.band.mhz)}` : ""}<br><span class="sub2">${esc(ago(Math.max(0, Date.now() - p.when)))}</span></span><span aria-hidden="true">›</span></button>`; }).join("")
     : `<div class="small">No packets yet. Tap your radio above, or open an lweb:// path address.</div>`;
   $("pathview").innerHTML = pickedPkt ? pathViewHTML(pickedPkt) : "";
 }
 function pathViewHTML(p) {
   const rows = describeRecord(p.record), imp = impGraph.packets.includes(p), bytes = encodeRecord(redactRecord(p.record, p.resolved));
   return `<div class="sect">Path · ${esc(p.kind)} · ${rows.length} hops${p.record.dropped ? ` (+${p.record.dropped} dropped)` : ""}</div>` +
+    (p.band ? `<div class="small" id="pathband">Band: ${esc(p.band.region)} · ${esc(p.band.preset)} · ${fmtMHz(p.band.mhz)}${p.band.carrier ? ` · carrier 0x${p.band.carrier_id.toString(16).toUpperCase()} ${esc(p.band.carrier)}` : ""}</div>` : "") +
     `<table class="hops" id="hoptable"><thead><tr><th>#</th><th>Hop</th><th>Via</th><th>t</th><th>SNR / RSSI</th></tr></thead><tbody>` +
     rows.map((r, k) => { const res = p.resolved[k], h = p.record.hops[k];
       return `<tr data-hop="${k}"><td>${k}</td><td>${esc(hopName(h, res))}${res?.id && graph.nodes.get(res.id)?.infra ? `<div class="small">${esc(res.how)}</div>` : ""}</td><td>${esc(r.carrier)}${h.carrier !== "gap" ? `<div class="small">${esc(r.id)}</div>` : ""}</td><td>${r.t ?? "–"}</td><td>${r.snr == null ? "–" : r.snr + " dB"}${r.rssi == null ? "" : " / " + r.rssi + " dBm"}</td></tr>`; }).join("") +
@@ -454,7 +475,7 @@ function pathViewHTML(p) {
     `<div class="addr" id="pathaddr">${esc(pathAddress(bytes))}</div>`;
 }
 function pickPacket(p) {
-  pickedPkt = p; tab("paths"); $("sheet").classList.remove("peek"); $("sheet").classList.add("full"); renderPaths(); $("sheet").scrollTop = 0;
+  pickedPkt = p; livePick = null; if (liveDoc) renderLivePaths(); tab("paths"); $("sheet").classList.remove("peek"); $("sheet").classList.add("full"); renderPaths(); $("sheet").scrollTop = 0;
   const pts = p.resolved.map(r => r.id && graph.nodes.get(r.id)).filter(Boolean);
   if (pts.length) { const la = pts.map(n => n.lat), lo = pts.map(n => n.lon), km = Math.max(4, Math.max((Math.max(...lo) - Math.min(...lo)) * K0 * KM_LAT, (Math.max(...la) - Math.min(...la)) * KM_LAT * W / H) * 1.6);
     flyTo({lat: (Math.min(...la) + Math.max(...la)) / 2, lon: (Math.min(...lo) + Math.max(...lo)) / 2, km}, {save: false}); }
@@ -506,13 +527,80 @@ function applyFragment(h) {
   return false;
 }
 addEventListener("hashchange", () => applyFragment(location.hash));
+/* ---------- live: real traceroutes published by meshview (grade "reported"; not heard by your radio, not estimates) ---------- */
+function liveBadge() {
+  const a = liveAge(liveDoc, Date.now(), liveFrom), el = $("lvpill");
+  el.className = a.level; el.textContent = a.short; el.title = a.text + (liveFrom === "remote" ? " · " + LIVE_URL : liveFrom === "bundled" ? " · offline copy stored with Canoe" : "");
+}
+async function loadLive() {
+  let doc = null, from = null;
+  try { const r = await fetch(LIVE_URL, {cache: "no-store"}); if (!r.ok) throw Error("HTTP " + r.status); doc = parseLive(await r.json()); from = "remote"; liveErr = null; }
+  catch (e) { liveErr = e.message || String(e);
+    if (!liveDoc || liveFrom === "bundled") { try { const r = await fetch(BUNDLED_URL); if (r.ok) { doc = parseLive(await r.json()); from = "bundled"; } } catch {} } }
+  if (doc) { const keep = livePick && doc.paths.find(p => p.id === livePick.id); liveDoc = doc; liveFrom = from; livePick = keep || (livePick && liveFrom === from ? livePick : keep || null); }
+  liveBadge(); renderLivePaths(); renderBand(); draw();
+  return liveFrom;
+}
+function renderLivePaths() {
+  if (!liveDoc) { $("livemeta").textContent = "Live paths unavailable" + (liveErr ? " (" + liveErr + ")" : "") + "."; $("livelist").innerHTML = ""; $("livepathview").innerHTML = ""; return; }
+  const a = liveAge(liveDoc, Date.now(), liveFrom), c = liveDoc.counts;
+  $("livemeta").innerHTML = `<b>${liveDoc.paths.length}</b> real traceroute path${liveDoc.paths.length === 1 ? "" : "s"} · <b style="color:${LIVE_COLOR}">${liveDoc.edges.length}</b> reported link${liveDoc.edges.length === 1 ? "" : "s"} · ${esc(a.text)}` +
+    (liveFrom === "bundled" ? `<br><b>Offline:</b> the published live file could not be fetched${liveErr ? " (" + esc(liveErr) + ")" : ""}; showing the copy bundled with Canoe.` : "") +
+    `<br>Source: meshview.socalmesh.org via MQTT gateways (other people's receivers). Names and positions as meshview publishes them.`;
+  $("livelist").innerHTML = liveDoc.paths.slice(0, 40).map((p, i) => { const hops = p.hops.length - 1, unk = p.hops.filter(h => !h.known).length;
+    return `<button class="pkt lv${livePick === p ? " on" : ""}" data-live="${i}"><span class="tag lvtag">${liveFrom === "bundled" ? "BUNDLED" : "LIVE"}</span><span class="mid"><b>${esc(pathTitle(p))}</b><br><span class="sub2">${hops} hop${hops === 1 ? "" : "s"}${unk ? ` (${unk} unknown)` : ""} · ${p.dir === "back" ? "reply leg" : p.stage === "reply" ? "towards target" : "request in flight"} · ${esc(p.channel || "")} · ${esc(ago(Math.max(0, Date.now() - p.time * 1000)))}</span></span><span aria-hidden="true">›</span></button>`; }).join("") ||
+    `<div class="small">No traceroutes in the last 24 h.</div>`;
+  $("livepathview").innerHTML = livePick ? livePathHTML(livePick) : "";
+}
+function livePathHTML(p) {
+  const rows = hopRows(liveDoc, p), placed = rows.filter(r => r.lat != null).length;
+  return `<div class="sect" style="color:${LIVE_COLOR}">Real path · ${esc(p.channel || "")} · ${new Date(p.time * 1000).toLocaleString()}</div>` +
+    `<table class="hops" id="livehops"><thead><tr><th>#</th><th>Node</th><th>SNR at hop</th></tr></thead><tbody>` +
+    rows.map(r => `<tr data-hop="${r.k}"><td>${r.k}</td><td>${esc(r.name)}${r.hex ? `<div class="small">${esc(r.hex)}${r.lat == null ? " · no published position" : ""}</div>` : ""}</td><td>${esc(r.snrText)}</td></tr>`).join("") +
+    `</tbody></table><div class="note">${p.complete ? "Reached its target." : p.dir === "back" ? "Reply still travelling when meshview heard it." : "Request still travelling when meshview heard it (target " + esc(p.target?.name || "?") + " not reached yet)."} SNR is what each hop measured receiving it (Meshtastic quarter-dB ÷ 4). ${placed} of ${rows.length} hops have a published position; unknown relays did not add themselves. Graded <b>reported</b>: someone else's receiver, not your radio and not an estimate.${recordMatches(p) ? " Path record verified." : ""}</div>` +
+    (p.address ? `<div class="addr">${esc(p.address)}</div>` : "");
+}
+function pickLive(p) {
+  livePick = p; pickedPkt = null; tab("paths"); $("sheet").classList.remove("peek"); $("sheet").classList.add("full"); renderLivePaths(); renderPaths(); $("sheet").scrollTop = 0;
+  const pts = hopRows(liveDoc, p).filter(r => r.lat != null);
+  if (pts.length) { const la = pts.map(n => n.lat), lo = pts.map(n => n.lon), km = Math.max(4, Math.max((Math.max(...lo) - Math.min(...lo)) * K0 * KM_LAT, (Math.max(...la) - Math.min(...la)) * KM_LAT * W / H) * 1.6);
+    flyTo({lat: (Math.min(...la) + Math.max(...la)) / 2, lon: (Math.min(...lo) + Math.max(...lo)) / 2, km}, {save: false}); }
+  draw();
+}
+$("livelist").addEventListener("click", e => { const b = e.target.closest("[data-live]"); if (!b || !liveDoc) return; const p = liveDoc.paths[+b.dataset.live]; if (p) pickLive(p); });
+$("liveLines").onclick = () => { showLive = !showLive; $("liveLines").classList.toggle("active", showLive); $("liveLines").textContent = showLive ? "Live paths on" : "Live paths off"; draw(); };
+function paintLive() {
+  liveDrawn = 0; if (!liveDoc || !showLive || !ui.lines) return;
+  const now = Date.now() / 1000, bb = bounds(80);
+  ctx.setLineDash([]); ctx.strokeStyle = LIVE_COLOR;
+  for (const e of drawableEdges(liveDoc)) {
+    if (Math.max(e.A.lat, e.B.lat) < bb.s || Math.min(e.A.lat, e.B.lat) > bb.n || Math.max(e.A.lon, e.B.lon) < bb.w || Math.min(e.A.lon, e.B.lon) > bb.e) continue;
+    const p = proj(e.A.lat, e.A.lon), q = proj(e.B.lat, e.B.lon), age = Math.max(0, now - e.lastSeen) / 3600;
+    ctx.globalAlpha = Math.max(.25, .9 - age / 30) * (view.km > 120 ? .35 : view.km > 40 ? .5 : 1); ctx.lineWidth = (view.km > 40 ? 1.2 : 2) + Math.min(2, Math.log2(1 + e.count) * .5);
+    ctx.beginPath(); ctx.moveTo(...p); ctx.lineTo(...q); ctx.stroke(); liveDrawn++;
+  }
+  ctx.globalAlpha = 1;
+}
+function paintLivePicked() {
+  if (!livePick || !liveDoc) return;
+  const rows = hopRows(liveDoc, livePick); let prev = null, broke = false;
+  for (const r of rows) { if (r.lat == null) { broke = true; continue; } const q = proj(r.lat, r.lon);
+    if (prev) { ctx.beginPath(); ctx.moveTo(...prev); ctx.lineTo(...q); ctx.strokeStyle = LIVE_COLOR; ctx.lineWidth = 5; ctx.setLineDash(broke ? [3, 7] : []); ctx.globalAlpha = .95; ctx.stroke(); ctx.setLineDash([]); ctx.globalAlpha = 1; }
+    prev = q; broke = false; }
+  ctx.textAlign = "center"; ctx.textBaseline = "middle";
+  for (const r of rows) { if (r.lat == null) continue; const q = proj(r.lat, r.lon);
+    ctx.beginPath(); ctx.arc(q[0], q[1], 4, 0, Math.PI * 2); ctx.fillStyle = "#fff"; ctx.fill();
+    ctx.beginPath(); ctx.arc(q[0], q[1] - 16, 9, 0, Math.PI * 2); ctx.fillStyle = LIVE_COLOR; ctx.fill(); ctx.lineWidth = 2; ctx.strokeStyle = "#0b161b"; ctx.stroke();
+    ctx.fillStyle = "#2a0722"; ctx.font = "800 10px system-ui"; ctx.fillText(String(r.k), q[0], q[1] - 15.5);
+    if (view.km < 80) halo(r.name.slice(0, 22), q[0], q[1] + 14, "700 10px system-ui", "#ffd0f2"); }
+}
 /* ---------- panels ---------- */
 function build(snap) {
   graph = buildGraph(snap, Date.now()); baseEdges = graph.edges; route = null; fitKm = regionFit().km;
   const keep = [rxGraph?.packets || [], impGraph?.packets || []];
   resolver = makeResolver(graph.nodes.values());
   rxGraph = new ObservedGraph(resolver); impGraph = new ObservedGraph(resolver, {grade: "reported", source: "import", kind: "imported-path"});
-  for (const p of keep[0].slice().reverse()) rxGraph.add({record: p.record, kind: p.kind, carrier: p.carrier, when: p.when});
+  for (const p of keep[0].slice().reverse()) rxGraph.add({record: p.record, kind: p.kind, carrier: p.carrier, when: p.when, band: p.band || null});
   for (const p of keep[1].slice().reverse()) impGraph.add({record: p.record, kind: p.kind, carrier: p.carrier, when: p.when});
   mergeObserved(false);
   const age = snapshotAge(graph.snapshot), el = $("age");
@@ -536,7 +624,8 @@ function legend() {
     GRADE_ORDER.map(g => `<div class="legend-row">${line(g)}<span><b>${g}</b> · ${esc(GRADES[g].label)} · half-life ${ago(GRADES[g].halfLifeMs).replace(" ago", "")}</span></div>`).join("") +
     `<div class="legend-row"><svg width="54" height="14"><rect width="54" height="14" rx="3" fill="#0c171c"/><line x1="4" y1="7" x2="50" y2="7" stroke="#ffc56b" stroke-width="4" stroke-dasharray="9,6"/></svg><span>Route estimate (any hop not observed)</span></div>`;
   $("legend").innerHTML += `<div class="legend-row"><svg width="54" height="14"><rect width="54" height="14" rx="3" fill="#0c171c"/><line x1="4" y1="7" x2="50" y2="7" stroke="#38e1ff" stroke-width="7" opacity=".45"/><line x1="4" y1="7" x2="50" y2="7" stroke="#fff" stroke-width="2.6"/></svg><span><b>observed</b> · a hop your own radio heard (Paths tab), ×count</span></div>` +
-    `<div class="legend-row"><svg width="54" height="22"><rect width="54" height="22" rx="3" fill="#0c171c"/><line x1="6" y1="15" x2="48" y2="15" stroke="#38e1ff" stroke-width="5"/><circle cx="10" cy="8" r="6" fill="#38e1ff"/><circle cx="44" cy="8" r="6" fill="#38e1ff"/></svg><span>One packet’s path, hops numbered (dotted across hops the carrier hid)</span></div>`;
+    `<div class="legend-row"><svg width="54" height="22"><rect width="54" height="22" rx="3" fill="#0c171c"/><line x1="6" y1="15" x2="48" y2="15" stroke="#38e1ff" stroke-width="5"/><circle cx="10" cy="8" r="6" fill="#38e1ff"/><circle cx="44" cy="8" r="6" fill="#38e1ff"/></svg><span>One packet’s path, hops numbered (dotted across hops the carrier hid)</span></div>` +
+    `<div class="legend-row"><svg width="54" height="14"><rect width="54" height="14" rx="3" fill="#0c171c"/><line x1="4" y1="7" x2="50" y2="7" stroke="${LIVE_COLOR}" stroke-width="3"/></svg><span><b>${LIVE_LABEL}</b> · a real traceroute / neighbour hop published by meshview in the last 24 h (Paths tab)</span></div>`;
   $("legendmini").innerHTML = TYPE_ORDER.map(k => `<div>${typeSvg(k, 14)}${esc(TYPES[k].label)}</div>`).join("") + `<div><svg width="14" height="14"><circle cx="7" cy="7" r="4.5" fill="#2f80ff" stroke="#fff" stroke-width="2"/></svg>You</div>`;
 }
 function tab(name) { for (const b of document.querySelectorAll("#tabs [data-tab]")) b.classList.toggle("active", b.dataset.tab === name); for (const p of document.querySelectorAll(".pane")) p.classList.toggle("on", p.id === "pane-" + name); $("sheet").classList.remove("collapsed"); requestAnimationFrame(size); }
@@ -614,5 +703,7 @@ try {
   document.body.dataset.view = saved ? "saved" : "default";
   renderPaths(); if (location.hash) applyFragment(location.hash);
   document.body.dataset.ready = "1";
+  loadLive().then(() => { document.body.dataset.live = liveFrom || "none"; });
+  setInterval(loadLive, LIVE_REFRESH_MS); setInterval(() => { liveBadge(); if (liveDoc) renderLivePaths(); }, 30000);
 } catch (e) { $("age").textContent = "No map data"; $("detail").textContent = e.message; document.body.dataset.ready = "error"; }
 </script></body></html>

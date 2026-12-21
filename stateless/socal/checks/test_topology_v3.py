@@ -38,10 +38,14 @@ def main():
         b = p.chromium.launch()
         ctx = b.new_context(viewport={"width": 390, "height": 844}, device_scale_factor=2, is_mobile=True, has_touch=True, accept_downloads=True,
                             service_workers="block")
+        # v3-live: the map also GETs the published live-paths file; serve the bundled real copy for it
+        live_url = "https://raw.githubusercontent.com/abbotkinney/hark-lweb/topology-live-data/paths-live.json"
+        live_body = open(os.path.join(root, "stateless/socal/paths-live.json"), "rb").read()
+        ctx.route(live_url, lambda r: r.fulfill(status=200, body=live_body, headers={"content-type": "application/json", "access-control-allow-origin": "*"}))
         pg = ctx.new_page()
         pg.on("pageerror", lambda e: errs.append("pageerror: " + str(e)))
         pg.on("console", lambda m: m.type == "error" and errs.append("console: " + m.text))
-        pg.on("request", lambda r: (not r.url.startswith("http://127.0.0.1:") and not r.url.startswith(("blob:", "data:"))) and offhost.append(r.url))
+        pg.on("request", lambda r: (not r.url.startswith("http://127.0.0.1:") and not r.url.startswith(("blob:", "data:")) and r.url != live_url) and offhost.append(r.url))
 
         def shell():
             pg.goto(base + "index.html")

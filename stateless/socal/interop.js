@@ -134,5 +134,5 @@ export function importData(input, { knownIds = null } = {}) {
   return out;
 }
 export function recordsFile(packets) {
-  return { schema: RECORDS_SCHEMA, records: packets.map(p => ({ hex: hex(encodeRecord(redactRecord(p.record, p.resolved))), kind: p.kind, when: Math.floor(p.when / 1000) })) };
+  return { schema: RECORDS_SCHEMA, records: packets.map(p => ({ hex: hex(encodeRecord(redactRecord(p.record, p.resolved))), kind: p.kind, when: Math.floor(p.when / 1000), ...(p.band ? { band: p.band } : {}) })) };
 }

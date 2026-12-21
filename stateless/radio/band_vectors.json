@@ -1,0 +1,167 @@
+{
+ "schema": "lweb.band-vectors/1",
+ "source": "FromRadio bytes: meshtastic 2.7.11 protobufs; frequencies: firmware formula re-implemented in radio/tools/band_vectors_mt.py (independent of radio/mt-band.js)",
+ "known": {
+  "US LongFast default slot 20": 906.875,
+  "US LongTurbo slot 14 (SoCal)": 908.75
+ },
+ "streams": {
+  "us_longturbo_default": {
+   "stream": [
+    "08011a0608cdd7d29101",
+    "08022a020a00",
+    "08032a0e320c08011009380140034801501e",
+    "0804520712031201011801",
+    "0805520f080112091201011a046c7765621802",
+    "081438edbd01"
+   ],
+   "expect": {
+    "slots": 52,
+    "slot": 14,
+    "mhz": 908.75
+   }
+  },
+  "us_longfast_default": {
+   "stream": [
+    "08011a0608cdd7d29101",
+    "08022a020a00",
+    "08032a0c320a0801380140034801501e",
+    "0804520712031201011801",
+    "081438edbd01"
+   ],
+   "expect": {
+    "slots": 104,
+    "slot": 20,
+    "mhz": 906.875
+   }
+  },
+  "us_mediumfast_named": {
+   "stream": [
+    "08011a0608cdd7d29101",
+    "08022a020a00",
+    "08032a0e320c08011004380140034801501e",
+    "08045213120f1201011a0a4d656469756d466173741801",
+    "081438edbd01"
+   ],
+   "expect": {
+    "slots": 104,
+    "slot": 45,
+    "mhz": 913.125
+   }
+  },
+  "us_longfast_private_name": {
+   "stream": [
+    "08011a0608cdd7d29101",
+    "08022a020a00",
+    "08032a0c320a0801380140034801501e",
+    "08045212120e1201011a09536f43616c4d6573681801",
+    "081438edbd01"
+   ],
+   "expect": {
+    "slots": 104,
+    "slot": 13,
+    "mhz": 905.125
+   }
+  },
+  "us_longturbo_channel_num_14": {
+   "stream": [
+    "08011a0608cdd7d29101",
+    "08022a020a00",
+    "08032a10320e08011009380140034801501e580e",
+    "0804520e120a1201011a05536f43616c1801",
+    "081438edbd01"
+   ],
+   "expect": {
+    "slots": 52,
+    "slot": 14,
+    "mhz": 908.75
+   }
+  },
+  "us_override_offset": {
+   "stream": [
+    "08011a0608cdd7d29101",
+    "08022a020a00",
+    "08032a163214080135cdcc4c3c380140034801501e7500c86444",
+    "0804520712031201011801",
+    "081438edbd01"
+   ],
+   "expect": {
+    "slots": 104,
+    "slot": null,
+    "mhz": 915.1375
+   }
+  }
+ },
+ "us_defaults": {
+  "LONG_FAST": {
+   "slots": 104,
+   "slot": 20,
+   "mhz": 906.875
+  },
+  "LONG_SLOW": {
+   "slots": 208,
+   "slot": 27,
+   "mhz": 905.3125
+  },
+  "MEDIUM_SLOW": {
+   "slots": 104,
+   "slot": 52,
+   "mhz": 914.875
+  },
+  "MEDIUM_FAST": {
+   "slots": 104,
+   "slot": 45,
+   "mhz": 913.125
+  },
+  "SHORT_SLOW": {
+   "slots": 104,
+   "slot": 75,
+   "mhz": 920.625
+  },
+  "SHORT_FAST": {
+   "slots": 104,
+   "slot": 68,
+   "mhz": 918.875
+  },
+  "LONG_MODERATE": {
+   "slots": 208,
+   "slot": 6,
+   "mhz": 902.6875
+  },
+  "SHORT_TURBO": {
+   "slots": 52,
+   "slot": 50,
+   "mhz": 926.75
+  },
+  "LONG_TURBO": {
+   "slots": 52,
+   "slot": 14,
+   "mhz": 908.75
+  },
+  "MEDIUM_TURBO": {
+   "slots": 52,
+   "slot": 47,
+   "mhz": 925.25
+  },
+  "LONG_FAST_slot_20": {
+   "slots": 104,
+   "slot": 20,
+   "mhz": 906.875
+  },
+  "LONG_TURBO_slot_14": {
+   "slots": 52,
+   "slot": 14,
+   "mhz": 908.75
+  },
+  "LONG_TURBO_slot_1": {
+   "slots": 52,
+   "slot": 1,
+   "mhz": 902.25
+  },
+  "LONG_TURBO_slot_52": {
+   "slots": 52,
+   "slot": 52,
+   "mhz": 927.75
+  }
+ }
+}

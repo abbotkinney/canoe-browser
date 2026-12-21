@@ -6,6 +6,7 @@
 // Meshtastic: want_config), exactly what the official phone apps send to read messages.
 import { MeshCoreAdapter, RESP, appStart, deviceQuery, getChannel, syncNext, parseChannelInfo, hashtagSecret, CHANNEL_NAME, DATA_TYPE_LWEB } from "./meshcore.js";
 import { MeshtasticAdapter } from "./meshtastic.js";
+import { BandWatcher, bandTag } from "./mt-band.js";
 import { makeCodex } from "./codex.js";
 import { withPathProfile, unpackBatch, hop, makeRecord } from "./path-record.js";
 import { MeshCoreIngest, MC, decodeFromRadioFull, recordFromMeshtastic, recordsFromTraceroute, mergeCarried, TRACEROUTE_APP, PRIVATE_APP } from "./path-ingest.js";
@@ -13,8 +14,11 @@ import { MeshCoreIngest, MC, decodeFromRadioFull, recordFromMeshtastic, recordsF
 export const sessionId = () => crypto.getRandomValues(new Uint8Array(4));   // per page load, never stored
 
 export class PathListener {
-  constructor({ codexTable, onrecord = () => {}, onstate = () => {}, self = sessionId() } = {}) {
-    this.codex = makeCodex(withPathProfile(codexTable)); this.onrecord = onrecord; this.onstate = onstate; this.self = self;
+  constructor({ codexTable, onrecord = () => {}, onstate = () => {}, onband = () => {}, self = sessionId() } = {}) {
+    this.codex = makeCodex(withPathProfile(codexTable)); this.onstate = onstate; this.self = self; this.onband = onband;
+    // Meshtastic band (region, preset, MHz) read from the want_config stream; every Meshtastic record is tagged with it.
+    this.band = null; this.bands = new BandWatcher(b => { this.band = b; this.onband(b); });
+    this.onrecord = r => onrecord(r && r.carrier === "meshtastic" ? { ...r, band: this.band ? bandTag(this.band) : null } : r);
     this.mc = new MeshCoreIngest({ self, onpath: r => this.onrecord({ ...r, carrier: "meshcore" }) }); this.radio = null;
   }
   async lwebChannelHash() { const s = await hashtagSecret(CHANNEL_NAME); return new Uint8Array(await crypto.subtle.digest("SHA-256", s))[0]; }
@@ -32,6 +36,7 @@ export class PathListener {
       return r;
     }
     if (carrier === "meshtastic") {
+      if (this.bands.push(f)) return null;                                    // config / channel frames: read-only band info
       let p; try { p = decodeFromRadioFull(f).packet; } catch { return null; }
       if (!p || !p.decoded || p.viaMqtt) return null;                          // MQTT-bridged packets were not heard over RF here
       const base = recordFromMeshtastic(p, { self: this.self, now });

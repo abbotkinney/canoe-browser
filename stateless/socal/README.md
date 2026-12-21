@@ -70,3 +70,26 @@ hark-lweb `topology/socal_crawl.py` (canonical).
 * **GeoJSON**: export nodes + observed/estimated edges + path records; import a GeoJSON or
   path-record file (imported evidence is graded "reported").
 * Check: `python stateless/socal/checks/test_topology_v3.py --canoe . --out v3-results.json --shots DIR`.
+
+## v3-live: real delivery paths (meshview) and your radio's band
+
+* **Live paths.** On load and every 5 min the map GETs
+  `https://raw.githubusercontent.com/abbotkinney/hark-lweb/topology-live-data/paths-live.json`
+  (`lweb.paths-live/1`, written every 10 min by hark-lweb `topology/live/meshview_live.py` from
+  meshview.socalmesh.org traceroute + neighbour packets). Lines are drawn in pink as
+  **reported (meshview, live)**: other people's receivers via MQTT, distinct from **observed** (your
+  radio) and from estimates. Header badge: `Live · N min ago`, `Stale` after 30 min, `Bundled` when the
+  file cannot be fetched and the copy stored with Canoe (`paths-live.json`, the first real file) is used.
+  The Paths tab lists the newest real traceroutes; tapping one shows each hop (name, `!id`, SNR dB)
+  and draws it. Every path also carries its `lweb.path-record/1` bytes, checked on the page.
+  No synthetic path is shown by default (synthetic frames exist only in `checks/test_topology_v3.py`).
+* **Your radio's band.** When a Meshtastic radio is connected, the want_config stream it already sends
+  (Config.LoRaConfig + primary channel) gives region, preset, slot and centre frequency, computed with
+  the firmware formula (`radio/mt-band.js`, pinned to meshtastic/firmware develop 6aba010c). Shown in the
+  Paths tab radio row, e.g. `US · LONG_TURBO · slot 14 · 908.750 MHz · BW 500 kHz · SF11 · CR 4/8 ·
+  carrier 0x1E ISM_US915_LORA`. Every heard Meshtastic packet / observed edge / exported record is tagged
+  with the band. If the radio is not on a preset+frequency the live traffic uses, a note names the live
+  presets. Read-only: nothing is written to the radio and nothing is transmitted.
+* Checks: `tests/live-paths.test.mjs`, `tests/mt-band.test.mjs` (fixture want_config streams serialized by
+  the official Meshtastic protobufs: `radio/band_vectors.json`, `radio/tools/band_vectors_mt.py`),
+  headless `checks/test_topology_live.py`.

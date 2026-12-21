@@ -1,9 +1,9 @@
 {
   "schema": "canoe.patch.v1",
-  "version": "1.10.0",
+  "version": "1.11.0",
   "channel": "stable",
   "minShell": "1.2.0",
-  "notes": "Canoe mobile shell with bottom dock; topology v3 interop (delivery-path records on MeshCore/Meshtastic batches, receive-only observed edges and per-packet path view, lweb:// addresses for map nodes, Spaces and path records via the Go bar, GeoJSON export/import) and installable icons; offline-first SoCal topology map (v2.1: Locate me on tap with a fix kept in memory only, offline place/ZIP search, resources-first LA metro view with labeled type bubbles, Near-you list with NOAA weather radio and APRS pinned, tap-to-enlarge info blip, bundled coastline/freeways/places; Spaces tab of commit-pinned L-Web pages; evidence-graded edges with decay, estimate-labeled routes, snapshot age and per-source freshness, optional live own-node overlay view), cache-first app shell, touch navigation with anchored pinch zoom, optional snapshot refresh, canonical RP13 evidence decay, and directed APRS path routing, and RP-13 TV (live 80x60 video over 13-byte FAX frames), and Chirp (phone-to-phone RP-13 over sound), and L-Web Spaces (content-addressed pages over sound or hub), and the Sunlight/LWeb/Quiet skins, and the VM panel (HHVM/Harmony Q6 VM on a virtual serial port; same-browser, band-router, listen-only USB/Bluetooth connectors).",
+  "notes": "Canoe mobile shell with bottom dock; live delivery paths (real Meshtastic traceroutes and neighbour reports published by meshview, refreshed every 5 min from hark-lweb topology-live-data, graded reported, bundled offline copy) and your Meshtastic radio's band (region, preset, slot, MHz read from its config, never written) on the SoCal map; topology v3 interop (delivery-path records on MeshCore/Meshtastic batches, receive-only observed edges and per-packet path view, lweb:// addresses for map nodes, Spaces and path records via the Go bar, GeoJSON export/import) and installable icons; offline-first SoCal topology map (v2.1: Locate me on tap with a fix kept in memory only, offline place/ZIP search, resources-first LA metro view with labeled type bubbles, Near-you list with NOAA weather radio and APRS pinned, tap-to-enlarge info blip, bundled coastline/freeways/places; Spaces tab of commit-pinned L-Web pages; evidence-graded edges with decay, estimate-labeled routes, snapshot age and per-source freshness, optional live own-node overlay view), cache-first app shell, touch navigation with anchored pinch zoom, optional snapshot refresh, canonical RP13 evidence decay, and directed APRS path routing, and RP-13 TV (live 80x60 video over 13-byte FAX frames), and Chirp (phone-to-phone RP-13 over sound), and L-Web Spaces (content-addressed pages over sound or hub), and the Sunlight/LWeb/Quiet skins, and the VM panel (HHVM/Harmony Q6 VM on a virtual serial port; same-browser, band-router, listen-only USB/Bluetooth connectors).",
   "assets": [
     {
       "path": "./index.html",
@@ -15,7 +15,7 @@
     },
     {
       "path": "./sw.js",
-      "sha256": "ac46946ba1b903aa0616f3da3442d99b31778fd8b9e9cc4652f6daa98013a5a6"
+      "sha256": "09936fe332545b331765f63d8126e375426385878b9a47f82582d477add5e74a"
     },
     {
       "path": "./manifest.webmanifest",
@@ -47,7 +47,7 @@
     },
     {
       "path": "./package.json",
-      "sha256": "7358201509f52b4e99b97edc99bac23721a1cbb6b82db865d4af84154d1b0fc7"
+      "sha256": "a7d1b8ccd1a1997827bb506040f030e882f97ae09ea455e2e4caff251426fc03"
     },
     {
       "path": "./NODE_RUNTIME.md",
@@ -55,7 +55,7 @@
     },
     {
       "path": "./socal/index.html",
-      "sha256": "fd6fd0b09d921c655f03653e39719098cce1446191dd99f0f5916f0b11f1ae7c"
+      "sha256": "09abb681fca9fe545df5eddb2703287655215e5df6382c0b43082ecd48931239"
     },
     {
       "path": "./socal/vendor/topology-core.js",
@@ -123,7 +123,7 @@
     },
     {
       "path": "./socal/interop.js",
-      "sha256": "1a6f3a6ef1fb66d252c6024d0c83ccc31b6a806228d296fbcd15002f57568792"
+      "sha256": "110fad4baa9a978c05c4c64c83e2f24774122c03f41dd1a0517484b6aa523183"
     },
     {
       "path": "./radio/path-record.js",
@@ -131,11 +131,11 @@
     },
     {
       "path": "./radio/path-ingest.js",
-      "sha256": "91683d1fdb8664b34d8db74051b450761b2a9e8191d22bc80d8976c5b48c7df8"
+      "sha256": "145330366163afc53168d5466fd9ee1330ff165176b4cecfd7c1b29e3004ff8f"
     },
     {
       "path": "./radio/path-listen.js",
-      "sha256": "982c4d529d2e6fa97ecc87d1a5cb2a377fe448fdfcf31802ebe6fea0b37dbe3b"
+      "sha256": "68d1ef6eec998bdbca0e0f3ff4226b106232e40ffc8cba7e2b7ed59f1c5662ca"
     },
     {
       "path": "./radio/path-carry.js",
@@ -144,6 +144,18 @@
     {
       "path": "./PATH-RECORD.md",
       "sha256": "2ab8b5d44c5c66664cab373bfb225c3066b913a0ee3c18e5075c73b225f5a058"
+    },
+    {
+      "path": "./socal/live-paths.js",
+      "sha256": "c768037dbfc956f21b2f0291420ff6dcbeabf9e948231b0c57a6ccba1bae68a7"
+    },
+    {
+      "path": "./socal/paths-live.json",
+      "sha256": "c897bddff7bd08d1603bd9ce2ed79783c230797e16e7911e868677c7806e56b7"
+    },
+    {
+      "path": "./radio/mt-band.js",
+      "sha256": "6637c3bd4f11e40bce6e61b008188ab4ea760c13f554ef0e01a9d8e50e78db5f"
     }
   ]
 }

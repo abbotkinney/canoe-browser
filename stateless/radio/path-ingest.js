@@ -251,7 +251,7 @@ export function makeResolver(nodes, { maxKm = 120 } = {}) {
  *  them, in memory only. Imported records use a second graph graded "reported". */
 export class ObservedGraph {
   constructor(resolver, { maxPackets = 200, grade = "observed", source = "canoe-rx", kind = "path-ingest" } = {}) { this.resolver = resolver; this.grade = grade; this.source = source; this.kind = kind; this.edges = new Map(); this.packets = []; this.seq = 0; this.maxPackets = maxPackets; }
-  add({ record, kind = "packet", carrier = null, when = Date.now(), dir = null }) {
+  add({ record, kind = "packet", carrier = null, when = Date.now(), dir = null, band = null }) {
     const res = this.resolver.resolvePath(record.hops), keys = [];
     for (let k = 0; k + 1 < record.hops.length; k++) {
       const a = res[k].id, b = res[k + 1].id;
@@ -264,14 +264,15 @@ export class ObservedGraph {
       e.count++; e.seen = Math.floor(when / 1000); e.last_seen_ms = when; e.snr_last = record.hops[k + 1].snr ?? e.snr_last ?? null;
       const c = record.hops[k + 1].carrier; if (!e.carriers.includes(c)) e.carriers.push(c);
       const how = [res[k].how, res[k + 1].how].join("/"); if (!e.resolution.includes(how)) e.resolution.push(how);
+      if (band) { e.bands = e.bands || []; if (!e.bands.some(x => x.region === band.region && x.preset === band.preset && x.mhz === band.mhz)) e.bands.push(band); }
       keys.push(key);
     }
     const pkt = { n: ++this.seq, when, kind, dir, carrier: carrier || record.hops.find(h => h.carrier !== "canoe" && h.carrier !== "gap")?.carrier || "unknown",
-      record, bytes: encode(record), resolved: res, edgeKeys: keys };
+      record, bytes: encode(record), resolved: res, edgeKeys: keys, band };
     this.packets.unshift(pkt); if (this.packets.length > this.maxPackets) this.packets.pop();
     return pkt;
   }
-  edgeList() { return [...this.edges.values()].map(e => ({ ...e, carriers: [...e.carriers], resolution: [...e.resolution] })); }
+  edgeList() { return [...this.edges.values()].map(e => ({ ...e, carriers: [...e.carriers], resolution: [...e.resolution], ...(e.bands ? { bands: [...e.bands] } : {}) })); }
 }
 
 export { decode as decodeRecord, encode as encodeRecord, CARRIER, u32 };

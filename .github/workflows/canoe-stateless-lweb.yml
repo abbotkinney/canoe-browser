@@ -72,6 +72,8 @@ jobs:
           python stateless/socal/checks/test_topology_page.py --canoe . --router _node/node --out topology-results.json --shots topology-shots
       - name: Topology v3 interop (Canoe opens the map, lweb:// routes, observed edges + path view from synthetic frames, GeoJSON export)
         run: python stateless/socal/checks/test_topology_v3.py --canoe . --out topology-v3-results.json --shots topology-shots
+      - name: Topology v3-live (real meshview paths from a local copy of the published file, hop list, badge, radio band from a fixture want_config stream, bundled fallback)
+        run: python stateless/socal/checks/test_topology_live.py --canoe . --out topology-live-results.json --shots topology-shots
       - name: Same page from the commit-pinned raw.githack URL, with an online refresh from hark-lweb topology-v2-data
         run: |
           set -o pipefail
@@ -95,4 +97,4 @@ jobs:
           EOF
       - uses: actions/upload-artifact@v4
         if: always()
-        with: { name: topology-page-evidence, path: "topology-results.json\ntopology-v3-results.json\ntopology-githack.json\ntopology-shots/*.png" }
+        with: { name: topology-page-evidence, path: "topology-results.json\ntopology-v3-results.json\ntopology-live-results.json\ntopology-githack.json\ntopology-shots/*.png" }
