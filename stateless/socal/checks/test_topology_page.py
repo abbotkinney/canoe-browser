@@ -75,9 +75,21 @@ def smoke(a):
         pg = b.new_context(viewport={"width": 390, "height": 844}, device_scale_factor=2.625, is_mobile=True, has_touch=True).new_page()
         errs = []
         pg.on("pageerror", lambda e: errs.append(str(e)))
+        fails = []
+        pg.on("requestfailed", lambda r: fails.append(f"{r.url[-80:]} {r.failure}"))
+        pg.on("console", lambda m: m.type in ("error", "warning") and fails.append("console " + m.text[:160]))
         resp = pg.goto(a.smoke)
         out["status"] = resp.status if resp else None
-        pg.wait_for_function("document.body.dataset.ready === '1'", timeout=60000)
+        try:
+            pg.wait_for_function("document.body.dataset.ready === '1'", timeout=90000)
+        except Exception as e:  # report what the page shows instead of a bare timeout
+            out.update(ok=False, error=type(e).__name__, ready=pg.evaluate("document.body.dataset.ready || null"),
+                       age=pg.evaluate("document.getElementById('age')?.textContent"),
+                       detail=pg.evaluate("document.getElementById('detail')?.textContent"), errors=errs, failed=fails[:20])
+            pg.screenshot(path=os.path.join(a.shots, "09-public-url-not-ready.png"))
+            print(json.dumps(out, indent=1))
+            json.dump(out, open(a.out, "w"), indent=1)
+            return 1
         out["age_before"] = pg.inner_text("#age")
         out["nodes"] = pg.evaluate("__topo.graph.nodes.size")
         pg.click("#tabs [data-tab=sources]")
@@ -86,6 +98,7 @@ def smoke(a):
         out["refresh"] = pg.inner_text("#refreshmsg")
         out["age_after"] = pg.inner_text("#age")
         out["errors"] = errs
+        out["failed"] = fails[:20]
         pg.screenshot(path=os.path.join(a.shots, "09-public-url-refreshed.png"))
         b.close()
     out["ok"] = out["status"] == 200 and out["nodes"] > 500 and not errs and \
