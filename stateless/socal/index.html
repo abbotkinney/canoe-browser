@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,viewport-fit=cover"><meta name="theme-color" content="#F4DA91"><link rel="manifest" href="../manifest.webmanifest"><title>Canoe · SoCal topology v2</title>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,viewport-fit=cover"><meta name="theme-color" content="#F4DA91"><link rel="manifest" href="../manifest.webmanifest"><title>Canoe · SoCal topology v3</title>
 <script src="../skin.js"></script>
 <style>
 :root{color-scheme:dark;--bg:#101b20;--panel:#19282e;--line:#30434b;--ink:#edf4f3;--muted:#a9b9b9;--accent:#9bd6bc;--good:#7ee0a8;--warn:#ffc56b;--bad:#ff8f8f;--meshtastic:#67e8a5;--meshcore:#c77dff;--aprs:#ffb547;--nwr:#ff6b6b;--own:#ffffff}
@@ -45,9 +45,11 @@ table{border-collapse:collapse;width:100%;font-size:.76rem}td,th{padding:4px 4px
 .sect{font:700 .68rem system-ui;letter-spacing:.05em;text-transform:uppercase;color:var(--muted);margin:8px 0 2px}
 .space{display:flex;align-items:center;gap:9px;min-height:52px;margin:3px 0;padding:6px 10px;border-radius:12px;border:1px solid var(--line);color:var(--ink);font:500 .8rem system-ui}.space .ic{flex:0 0 26px;height:26px;display:grid;place-items:center;border-radius:7px;background:#7d5cff;color:#fff;font:800 .8rem system-ui}
 .gtag{display:inline-block;border-radius:5px;padding:0 5px;font:700 .64rem system-ui;color:#0c171c;background:#9fd3ff}
+.pkt{display:flex;gap:8px;align-items:center;width:100%;min-height:48px;margin:3px 0;padding:6px 8px;text-align:left;border-radius:12px;font:500 .78rem system-ui}.pkt.on{border-color:#38e1ff;background:color-mix(in srgb,var(--panel) 75%,#38e1ff 25%)}
+.hops td{font-variant-numeric:tabular-nums}.addr{font:600 .7rem ui-monospace,monospace;color:var(--ink);opacity:.85;overflow-wrap:anywhere}.obsglow{color:#38e1ff}
 #q{width:100%;min-height:46px;padding:8px 12px;border-radius:12px;border:1px solid var(--line);background:var(--bg);color:var(--ink);font:16px system-ui}
 </style></head><body>
-<header><div><div class="sub">CANOE · LWEB · TOPOLOGY v2</div><h1>SoCal topology</h1></div><span id="age" class="old" aria-live="polite">Loading…</span><span class="hbtns"><a href="../index.html" class="hb" aria-label="Back to Canoe">←</a><button type="button" class="hb" data-skin-button onclick="CanoeSkin.picker()" aria-label="Skin">◐</button></span></header>
+<header><div><div class="sub">CANOE · LWEB · TOPOLOGY v3</div><h1>SoCal topology</h1></div><span id="age" class="old" aria-live="polite">Loading…</span><span class="hbtns"><a href="../index.html" class="hb" aria-label="Back to Canoe">←</a><button type="button" class="hb" data-skin-button onclick="CanoeSkin.picker()" aria-label="Skin">◐</button></span></header>
 <div id="mapwrap"><canvas id="map" aria-label="Offline map of Southern California public mesh and radio resources"></canvas>
 <div class="badge" id="snapbadge">SNAPSHOT · not live</div><div class="badge" id="livebadge">LIVE · your nodes</div>
 <div class="legendmini" id="legendmini" aria-label="Map key"></div>
@@ -57,12 +59,18 @@ table{border-collapse:collapse;width:100%;font-size:.76rem}td,th{padding:4px 4px
 <button id="findfab" class="fab" aria-label="Find a place or ZIP">⌕ Place / ZIP</button>
 <button id="locate" class="fab" aria-label="Show my location">◎ Locate me</button></div>
 <section id="sheet" class="peek" aria-label="Map panel"><div id="grab"></div>
-<div id="tabs" role="tablist"><button data-tab="near" class="active">Near</button><button data-tab="find">Find</button><button data-tab="spaces">Spaces</button><button data-tab="info">Info</button><button data-tab="filters">Filters</button><button data-tab="sources">Sources</button><button data-tab="live">Your nodes</button><button data-tab="legend">Legend</button><button id="collapse" aria-label="Collapse panel">▾</button></div>
+<div id="tabs" role="tablist"><button data-tab="near" class="active">Near</button><button data-tab="find">Find</button><button data-tab="spaces">Spaces</button><button data-tab="paths">Paths</button><button data-tab="info">Info</button><button data-tab="filters">Filters</button><button data-tab="sources">Sources</button><button data-tab="live">Your nodes</button><button data-tab="legend">Legend</button><button id="collapse" aria-label="Collapse panel">▾</button></div>
 <div class="pane on" id="pane-near"><div class="nearhead"><div id="nearref" class="small">Resources in view, nearest the map centre</div><button id="forgetme" style="display:none">Stop using location</button></div>
 <div id="pinned"></div><button class="res pin" id="spacesrow" style="display:none"></button><div class="sect" id="meshhead">Mesh resources</div><div id="nearlist"></div>
 <div class="note">Distances are straight-line. Personal devices are not listed (they are drawn unnamed, rounded to about 1 km). Receive-only: listing a station is not permission to transmit through it.</div></div>
 <div class="pane" id="pane-spaces"><div class="small" id="spacesmeta">L-Web spaces: our pages, each pinned to a commit. They have no location, so they live here (and in the ◇ Spaces bubble by you), not as map points.</div><div id="spaceslist"></div>
 <div class="note">Opening a space loads it from raw.githack.com (needs a connection; the list itself is stored on this phone). Nothing about you or your location is sent.</div></div>
+<div class="pane" id="pane-paths"><div class="small" id="pathsmeta">Delivery paths heard by your own radio. Nothing yet.</div>
+<div class="sect">Your radio · receive only</div><div class="row"><button data-listen="meshcore:usb">MeshCore · USB</button><button data-listen="meshcore:bluetooth">MeshCore · BT</button><button data-listen="meshtastic:usb">Meshtastic · USB</button><button data-listen="meshtastic:bluetooth">Meshtastic · BT</button></div>
+<div id="listenstate" class="small">Off. Radios stay off until you tap one.</div>
+<div id="pathview"></div><div class="sect">Packets</div><div id="pktlist"></div>
+<div class="sect">Share</div><div class="row"><button id="exportgeo">⇩ GeoJSON</button><button id="exportrec">⇩ Path records</button><button id="importbtn">⇧ Import</button><input id="importfile" type="file" accept=".geojson,.json,.bin,application/geo+json,application/json" hidden></div><div id="importmsg" class="small"></div>
+<div class="note">Listening is receive-only: Canoe reads what your own companion or node already hands to its phone app (MeshCore rx log and #lweb datagrams, Meshtastic hop counts, last relay and any traceroute reply you receive). It never transmits, never traces or pings anyone else’s node, and never writes your radio’s channels. Observed lines are hops your receiver heard; imported files are someone else’s receiver and count as “reported”. Exports leave personal devices unnamed at ~1 km, drop ids of unlisted devices, and hold no Find My identifiers.</div></div>
 <div class="pane" id="pane-find"><input id="q" type="search" inputmode="search" autocomplete="off" enterkeyhint="search" placeholder="Place, neighbourhood or ZIP (e.g. Venice, 90291)" aria-label="Place or ZIP">
 <div id="findres"></div><div class="note">Search runs on this phone against a small bundled list of SoCal places and ZIP codes. Nothing you type is sent anywhere.</div></div>
 <div class="pane" id="pane-info"><div id="meta" class="small"></div><div id="detail">Drag to pan. Pinch or +/− to zoom. Tap a bubble or node for details.</div>
@@ -85,8 +93,12 @@ table{border-collapse:collapse;width:100%;font-size:.76rem}td,th{padding:4px 4px
 <script>if("serviceWorker" in navigator)navigator.serviceWorker.register("../sw.js").catch(()=>{});</script>
 <script type="module">
 import { verifyEngine } from "./rp13-gate.js";
-import { GRADES, GRADE_ORDER, NETS, buildGraph, findRoute, snapshotAge, sourceRows, newestSnapshot, overlayRows, makeOverlayConnector, ago } from "./topology-v2.js";
+import { GRADES, GRADE_ORDER, NETS, buildGraph, findRoute, edgeState, snapshotAge, sourceRows, newestSnapshot, overlayRows, makeOverlayConnector, ago } from "./topology-v2.js";
 import { TYPES, TYPE_ORDER, DEFAULT_VIEW, VIEW_KEY, LIMITS, ZOOM, distanceKm, fmtDistance, hourAgo, linkIndex, bestLink, cluster, clusterTotals, nearResources, pinnedResources, searchPlaces, labelsFor, encodeView, decodeView, selectZoomKm, gradesAt } from "./topology-ux.js";
+import { makeResolver, ObservedGraph } from "../radio/path-ingest.js";
+import { describe as describeRecord, decode as decodeRecord, encode as encodeRecord, hex as toHex } from "../radio/path-record.js";
+import { PathListener } from "../radio/path-listen.js";
+import { MAP_TABLE, mapAddress, nodeAddress, spaceAddress, pathAddress, slug, parseMapFragment, toGeoJSON, importData, recordsFile, redactRecord } from "./interop.js";
 const REMOTE = "https://raw.githubusercontent.com/abbotkinney/hark-lweb/topology-v2-data/socal-topology.json";
 const DATA_CACHE = "canoe-topology-data";
 const LINE = {observed: "#ffffff", reported: "#9fd3ff"};   // evidence-backed lines; hypotheses take the network colour
@@ -100,6 +112,7 @@ const K0 = Math.cos(34 * Math.PI / 180), KM_LAT = 111.32;          // fixed-lati
 let graph = null, links = null, outline = null, basemap = null, places = null, dpr = 1, W = 1, H = 1;
 let view = {...DEFAULT_VIEW}, fitKm = 640, selected = null, routeStart = null, route = null, live = null, raf = 0;
 let spaces = [], showSpaces = true, spacesHit = null;
+let resolver = null, rxGraph = null, impGraph = null, listener = null, codexTable = null, pickedPkt = null, baseEdges = [];   // v3: path ingest (memory only)
 let me = null;        // {lat, lon, acc}: geolocation fix, in memory only (never sent, logged, stored or put in a URL)
 let ref = null;       // {lat, lon, label, kind: "me" | "place"} the near list measures from
 let sel = null;       // tap selection: {kind: "node", id} | {kind: "cluster", ids, lat, lon, byNet}
@@ -114,7 +127,12 @@ window.__topo = {get graph(){return graph}, get ui(){return ui}, get route(){ret
   screenOf(id){const n=graph.nodes.get(id),p=proj(n.lat,n.lon),r=canvas.getBoundingClientRect();return [r.left+p[0],r.top+p[1]]},
   screenOfLatLon(lat,lon){const p=proj(lat,lon),r=canvas.getBoundingClientRect();return [r.left+p[0],r.top+p[1]]},
   focus(id,km=2){const n=graph.nodes.get(id);setView({lat:n.lat,lon:n.lon,km});},
-  setView(v){setView(v)}, deselect(){deselect()}};
+  setView(v){setView(v)}, deselect(){deselect()},
+  /* v3 hooks: feed a frame through the same receive path a radio uses; read paths; export */
+  ingest(carrier, hexBytes, now){ return !!ensureListener().feed(carrier, Uint8Array.from(hexBytes.match(/../g).map(x => parseInt(x, 16))), now ?? Date.now()); },
+  get packets(){return [...(rxGraph?.packets || []), ...(impGraph?.packets || [])]}, get picked(){return pickedPkt}, get observedEdges(){return rxGraph ? rxGraph.edgeList() : []},
+  pickPacket(n){ const p = this.packets.find(x => x.n === n); if (p) pickPacket(p); return !!p; }, geojson(){ return exportGeo(false); },
+  address(id){ return nodeAddress(id); }, MAP_TABLE};
 
 /* ---------- view: centre (lat, lon) + visible width in km; CSS-pixel projection ---------- */
 const ppk = () => W / view.km;                                         // CSS px per km
@@ -218,7 +236,13 @@ function paint() {
       if (clustered) { const ia = owner.get(e.a), ib = owner.get(e.b); if (ia != null && ia === ib) continue;
         if (ia != null && clusters[ia].count > 1) p = [clusters[ia].x, clusters[ia].y]; if (ib != null && clusters[ib].count > 1) q = [clusters[ib].x, clusters[ib].y];
         const key = ia + ":" + ib; if (drawn.has(key)) continue; drawn.set(key, 1); }
-      lastEdgeGrades.add(e.state.grade); ctx.beginPath(); ctx.moveTo(...p); ctx.lineTo(...q); ctx.strokeStyle = LINE[e.state.grade] || color(a.net);
+      lastEdgeGrades.add(e.state.grade);
+      if (e.state.grade === "observed") {   // v3: heard by our own receiver - cyan glow under a white core, hop count when zoomed in
+        ctx.setLineDash([]); ctx.globalAlpha = .45; ctx.strokeStyle = "#38e1ff"; ctx.lineWidth = (view.km > 40 ? 3 : 7); ctx.beginPath(); ctx.moveTo(...p); ctx.lineTo(...q); ctx.stroke();
+        ctx.globalAlpha = Math.max(.6, e.state.opacity); ctx.strokeStyle = "#ffffff"; ctx.lineWidth = view.km > 40 ? 1.4 : 2.6; ctx.beginPath(); ctx.moveTo(...p); ctx.lineTo(...q); ctx.stroke();
+        if (!clustered && e.count > 0 && view.km < 60) { ctx.globalAlpha = 1; const mx = (p[0] + q[0]) / 2, my = (p[1] + q[1]) / 2; halo("×" + e.count, mx, my - 8, "800 10px system-ui", "#b9f3ff"); }
+        ctx.globalAlpha = 1; continue; }
+      ctx.beginPath(); ctx.moveTo(...p); ctx.lineTo(...q); ctx.strokeStyle = LINE[e.state.grade] || color(a.net);
       ctx.globalAlpha = (e.state.stale ? 0.08 : e.state.opacity) * (view.km > 40 ? .22 : clustered ? .55 : 1) * (e.state.grade === "plausible" && view.km > ZOOM.edgesAllKm ? .5 : 1);
       ctx.lineWidth = view.km > 40 ? 1 : Math.max(.8, g.width * (clustered ? .7 : 1)); ctx.setLineDash(g.dash); ctx.stroke();
       if (e.directed && !clustered) { const ang = Math.atan2(q[1] - p[1], q[0] - p[0]), L = 7; ctx.setLineDash([]); ctx.beginPath(); ctx.moveTo(...q); ctx.lineTo(q[0] - L * Math.cos(ang - .5), q[1] - L * Math.sin(ang - .5)); ctx.lineTo(q[0] - L * Math.cos(ang + .5), q[1] - L * Math.sin(ang + .5)); ctx.closePath(); ctx.fillStyle = ctx.strokeStyle; ctx.fill(); } }
@@ -233,6 +257,7 @@ function paint() {
   const bubbles = clusters.filter(c => c.count > 1).sort((a, b) => a.count - b.count);
   for (const c of bubbles) paintBubble(c);
   for (const c of bubbles.slice().reverse()) typeLine(c, bubbleR(c.count), lb);
+  paintPicked();
   paintLabels([], labelBoxes, true);
   for (const n of [routeStart]) if (n && (!sel || sel.id !== n.id)) { const p = proj(n.lat, n.lon); ctx.lineWidth = 2.5; ctx.strokeStyle = "#fff"; ctx.beginPath(); ctx.arc(...p, rIcon + 5, 0, Math.PI * 2); ctx.stroke(); }
   if (me) { const p = proj(me.lat, me.lon), ar = Math.max(10, (me.acc || 0) / 1000 * ppk());
@@ -264,7 +289,7 @@ function blipHTML() {
     const title = n.infra ? esc(n.name || n.id) : "Personal device (unnamed, ~1 km)";
     return `<b>${title}</b><div class="k">${esc(TYPES[n.net]?.label || n.net)} · ${esc(n.kind)}</div>` +
       `<div>Best link: ${b.grade ? `<span class="gtag" style="background:${GCOL[b.grade]}">${esc(b.text)}</span>` : "none"} · ${b.count} link${b.count === 1 ? "" : "s"}</div>` +
-      `<div>Last seen ${esc(hourAgo(n.seen))}</div><div>${km == null ? `<span class="k">Tap ◎ Locate me for distance</span>` : esc(refText(km))}</div>` +
+      `<div>Last seen ${esc(hourAgo(n.seen))}</div><div class="addr">${esc(nodeAddress(n.id))}</div><div>${km == null ? `<span class="k">Tap ◎ Locate me for distance</span>` : esc(refText(km))}</div>` +
       `<button id="blipmore">Details &amp; route ›</button>`; }
   const ns = sel.ids.map(id => graph.nodes.get(id)), best = ns.map(n => bestLink(links, n.id).grade).filter(Boolean).sort((a, b) => GRADES[a].rank - GRADES[b].rank)[0];
   const linkCount = ns.reduce((s, n) => s + bestLink(links, n.id).count, 0), seen = Math.max(...ns.map(n => n.seen || 0));
@@ -299,6 +324,7 @@ function choose(n) {
   const c = nodeEdges(n), seen = hourAgo(n.seen);
   const title = n.infra ? esc(n.name || n.id) : "Personal device (unnamed, ~1 km)";
   $("detail").innerHTML = `<b>${title}</b> · ${esc(NETS[n.net] || n.net)} · ${esc(n.kind)}<br>${esc(n.radio)}${n.radio_assumed ? " (preset assumed)" : ""} · last heard ${seen}<br>Sources: ${esc((n.sources || []).join(", "))}<br>Edges: ${GRADE_ORDER.filter(g => c[g]).map(g => `${c[g]} ${g}`).join(" · ") || "none"}`;
+  $("detail").insertAdjacentHTML("beforeend", `<div class="addr">${esc(nodeAddress(n.id))}</div>`);
   $("routeFrom").disabled = false; $("routeTo").disabled = !routeStart || routeStart.id === n.id; draw();
 }
 function showRoute() {
@@ -373,15 +399,122 @@ function paintSpaces() { spacesHit = null; if (!showSpaces || !spaces.length) re
   ctx.fillStyle = "#fff"; ctx.textAlign = "center"; ctx.textBaseline = "middle"; ctx.fillText(t, x, y + .5);
   spacesHit = {x, y, w: Math.max(w, 48), h: Math.max(h, 44)}; }
 function renderSpaces() {
-  $("spaceslist").innerHTML = spaces.map(s => `<a class="space" href="${esc(s.url)}" target="_blank" rel="noopener noreferrer" data-space="${esc(s.path)}"><span class="ic">${esc(SPACE_ICON[s.kind] || "◇")}</span><span class="mid"><span class="nm">${esc(s.name)}</span><br><span class="sub2">${esc(s.title)} · ${esc(s.repo.split("/")[1])} ${esc(s.branch)} @${esc(s.commit.slice(0, 7))}</span></span><span aria-hidden="true">↗</span></a>`).join("");
+  $("spaceslist").innerHTML = spaces.map(s => `<a class="space" href="${esc(s.url)}" target="_blank" rel="noopener noreferrer" data-space="${esc(s.path)}" data-slug="${esc(slug(s.name))}"><span class="ic">${esc(SPACE_ICON[s.kind] || "◇")}</span><span class="mid"><span class="nm">${esc(s.name)}</span><br><span class="sub2">${esc(s.title)} · ${esc(s.repo.split("/")[1])} ${esc(s.branch)} @${esc(s.commit.slice(0, 7))}</span><br><span class="addr">${esc(spaceAddress(s))}</span></span><span aria-hidden="true">↗</span></a>`).join("");
   $("spacesrow").style.display = spaces.length ? "" : "none";
   $("spacesrow").innerHTML = `<span class="ic" style="flex:0 0 22px;color:#7d5cff;font:800 1rem system-ui">◇</span><span class="mid"><span class="nm">${spaces.length} L-Web spaces</span><br><span class="sub2">Our pages (VM, Ghost, Rectifier, Harmony, games, nodes) · no location</span></span><span class="dist">Open ›</span>`; }
 function openSpaces() { tab("spaces"); $("sheet").classList.remove("peek"); $("sheet").classList.add("full"); }
 $("spacesrow").onclick = e => { e.stopPropagation(); openSpaces(); };
 $("spacesToggle").onclick = () => { showSpaces = !showSpaces; $("spacesToggle").classList.toggle("active", showSpaces); $("spacesToggle").textContent = showSpaces ? "◇ Spaces bubble on" : "◇ Spaces bubble off"; draw(); };
+/* ---------- v3: delivery paths heard by our own radio (receive only), imports, exports ---------- */
+function mergeObserved(redraw = true) {
+  if (!graph) return;
+  const now = Date.now(), extra = [...rxGraph.edgeList(), ...impGraph.edgeList()].filter(e => graph.nodes.has(e.a) && graph.nodes.has(e.b)).map(e => ({...e, state: edgeState(e, now)}));
+  graph.edges = baseEdges.concat(extra);
+  graph.counts = Object.fromEntries(GRADE_ORDER.map(g => [g, 0])); for (const e of graph.edges) graph.counts[e.state.grade]++;
+  links = linkIndex(graph);
+  if (redraw) { chips(); renderPaths(); draw(); }
+}
+function ensureListener() {
+  if (!listener) listener = new PathListener({codexTable: codexTable || {version: 1, profiles: [{byte: 0, id: "pad", kind: "pad"}, {byte: 13, id: "rp13-v1", kind: "fixed", length: 13}]},
+    onrecord: onRecord, onstate: st => { $("listenstate").textContent = "Radio: " + st; }});
+  return listener;
+}
+function onRecord(r) {
+  if (!r?.record || !rxGraph) return;
+  const last = r.record.hops.at(-1), when = r.record.t0 != null ? r.record.t0 * 1000 + (last?.tMs || 0) : Date.now();
+  rxGraph.add({record: r.record, kind: r.kind, carrier: r.carrier, when});
+  mergeObserved(true);
+}
+const hopName = (h, res) => {
+  const n = res?.id && graph.nodes.get(res.id);
+  if (n) return n.infra ? (n.name || n.id) : "Personal device (unnamed)";
+  if (h.carrier === "gap") return `${h.id[0]} relay${h.id[0] === 1 ? "" : "s"} the carrier did not expose`;
+  if (h.carrier === "canoe") return "Canoe receiver (session id)";
+  if (h.carrier === "meshcore") return `Unlisted MeshCore ${h.id.length === 1 ? "hash" : "key"} ${toHex(h.id)}`;
+  if (h.carrier === "meshtastic") return h.id.length === 1 ? `Meshtastic relay …${toHex(h.id)}` : "Unlisted Meshtastic node";
+  return h.carrier + " " + toHex(h.id);
+};
+function renderPaths() {
+  if (!rxGraph) return;
+  const pk = [...rxGraph.packets, ...impGraph.packets].sort((a, b) => b.when - a.when).slice(0, 30);
+  $("pathsmeta").innerHTML = `<b>${rxGraph.packets.length}</b> packet${rxGraph.packets.length === 1 ? "" : "s"} heard · <b class="obsglow">${rxGraph.edges.size}</b> observed link${rxGraph.edges.size === 1 ? "" : "s"}` +
+    (impGraph.packets.length || impGraph.edges.size ? ` · ${impGraph.packets.length} imported path${impGraph.packets.length === 1 ? "" : "s"} (reported)` : "") + `<br><span class="addr">${esc(mapAddress())}</span>`;
+  $("pktlist").innerHTML = pk.length ? pk.map(p => { const imp = impGraph.packets.includes(p), hops = p.record.hops.length;
+    return `<button class="pkt${pickedPkt === p ? " on" : ""}" data-pkt="${imp ? "i" : "r"}${p.n}"><span class="tag ${imp ? "est" : "obs"}">${imp ? "IMPORTED" : "HEARD"}</span><span class="mid"><b>${esc(p.kind)}</b> · ${esc(p.carrier)} · ${hops} hop${hops === 1 ? "" : "s"}${p.edgeKeys.length ? ` · ${p.edgeKeys.length} link${p.edgeKeys.length === 1 ? "" : "s"}` : ""}<br><span class="sub2">${esc(ago(Math.max(0, Date.now() - p.when)))}</span></span><span aria-hidden="true">›</span></button>`; }).join("")
+    : `<div class="small">No packets yet. Tap your radio above, or open an lweb:// path address.</div>`;
+  $("pathview").innerHTML = pickedPkt ? pathViewHTML(pickedPkt) : "";
+}
+function pathViewHTML(p) {
+  const rows = describeRecord(p.record), imp = impGraph.packets.includes(p), bytes = encodeRecord(redactRecord(p.record, p.resolved));
+  return `<div class="sect">Path · ${esc(p.kind)} · ${rows.length} hops${p.record.dropped ? ` (+${p.record.dropped} dropped)` : ""}</div>` +
+    `<table class="hops" id="hoptable"><thead><tr><th>#</th><th>Hop</th><th>Via</th><th>t</th><th>SNR / RSSI</th></tr></thead><tbody>` +
+    rows.map((r, k) => { const res = p.resolved[k], h = p.record.hops[k];
+      return `<tr data-hop="${k}"><td>${k}</td><td>${esc(hopName(h, res))}${res?.id && graph.nodes.get(res.id)?.infra ? `<div class="small">${esc(res.how)}</div>` : ""}</td><td>${esc(r.carrier)}${h.carrier !== "gap" ? `<div class="small">${esc(r.id)}</div>` : ""}</td><td>${r.t ?? "–"}</td><td>${r.snr == null ? "–" : r.snr + " dB"}${r.rssi == null ? "" : " / " + r.rssi + " dBm"}</td></tr>`; }).join("") +
+    `</tbody></table><div class="note">${imp ? "Imported: someone else's receiver, graded reported." : `Heard by your radio: ${p.edgeKeys.length} observed link${p.edgeKeys.length === 1 ? "" : "s"} between listed nodes.`} Hashes are matched to listed nodes (“nearest of N” when a 1-byte hash fits several); gaps and unlisted hops never make lines.</div>` +
+    `<div class="addr" id="pathaddr">${esc(pathAddress(bytes))}</div>`;
+}
+function pickPacket(p) {
+  pickedPkt = p; tab("paths"); $("sheet").classList.remove("peek"); $("sheet").classList.add("full"); renderPaths(); $("sheet").scrollTop = 0;
+  const pts = p.resolved.map(r => r.id && graph.nodes.get(r.id)).filter(Boolean);
+  if (pts.length) { const la = pts.map(n => n.lat), lo = pts.map(n => n.lon), km = Math.max(4, Math.max((Math.max(...lo) - Math.min(...lo)) * K0 * KM_LAT, (Math.max(...la) - Math.min(...la)) * KM_LAT * W / H) * 1.6);
+    flyTo({lat: (Math.min(...la) + Math.max(...la)) / 2, lon: (Math.min(...lo) + Math.max(...lo)) / 2, km}, {save: false}); }
+  draw();
+}
+$("pktlist").addEventListener("click", e => { const b = e.target.closest("[data-pkt]"); if (!b) return; const g = b.dataset.pkt[0] === "i" ? impGraph : rxGraph, n = +b.dataset.pkt.slice(1);
+  const p = g.packets.find(x => x.n === n); if (p) pickPacket(p); });
+function paintPicked() {
+  if (!pickedPkt) return;
+  const pts = pickedPkt.resolved.map((r, k) => ({k, n: r.id && graph.nodes.get(r.id), gap: pickedPkt.record.hops[k].carrier === "gap"}));
+  let prev = null, broke = false;
+  for (const x of pts) { if (x.gap || !x.n) { broke = true; continue; }
+    const q = proj(x.n.lat, x.n.lon);
+    if (prev) { ctx.beginPath(); ctx.moveTo(...prev); ctx.lineTo(...q); ctx.strokeStyle = "#38e1ff"; ctx.lineWidth = 5; ctx.setLineDash(broke ? [3, 7] : []); ctx.globalAlpha = .95; ctx.stroke(); ctx.setLineDash([]); ctx.globalAlpha = 1; }
+    prev = q; broke = false; }
+  ctx.textAlign = "center"; ctx.textBaseline = "middle";
+  for (const x of pts) { if (!x.n) continue; const q = proj(x.n.lat, x.n.lon);
+    ctx.beginPath(); ctx.arc(q[0], q[1] - 16, 9, 0, Math.PI * 2); ctx.fillStyle = "#38e1ff"; ctx.fill(); ctx.lineWidth = 2; ctx.strokeStyle = "#0b161b"; ctx.stroke();
+    ctx.fillStyle = "#0b161b"; ctx.font = "800 10px system-ui"; ctx.fillText(String(x.k), q[0], q[1] - 15.5); }
+}
+function download(name, obj, type) { const a = document.createElement("a"); a.href = URL.createObjectURL(new Blob([JSON.stringify(obj, null, 1)], {type})); a.download = name; document.body.append(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 1500); }
+function exportGeo(dl = true) { const obj = toGeoJSON({graph, packets: [...rxGraph.packets, ...impGraph.packets], spaces}); if (dl) download("canoe-socal-map.geojson", obj, "application/geo+json"); return obj; }
+$("exportgeo").onclick = () => { const o = exportGeo(); $("importmsg").textContent = `Exported ${o.features.length.toLocaleString()} features.`; };
+$("exportrec").onclick = () => { const o = recordsFile([...rxGraph.packets, ...impGraph.packets]); download("canoe-path-records.json", o, "application/json"); $("importmsg").textContent = `Exported ${o.records.length} path record${o.records.length === 1 ? "" : "s"}.`; };
+$("importbtn").onclick = () => $("importfile").click();
+function importInto(d) {
+  const now = Date.now();
+  for (const r of d.records) impGraph.add({record: r.record, kind: "import:" + r.kind, when: r.when || now});
+  for (const e of d.edges) { const [a, b] = e.a < e.b ? [e.a, e.b] : [e.b, e.a], key = a + "|" + b; if (impGraph.edges.has(key)) continue;
+    impGraph.edges.set(key, {a, b, grade: "reported", kind: e.kind, source: "import", directed: false, count: e.count || 1, km: e.km, seen: e.seen || Math.floor(now / 1000), last_seen_ms: (e.seen || now / 1000) * 1000, carriers: [], resolution: []}); }
+  mergeObserved(true);
+  return `Imported ${d.records.length} path record${d.records.length === 1 ? "" : "s"} and ${d.edges.length} line${d.edges.length === 1 ? "" : "s"} as reported evidence` + (d.skipped ? ` (${d.skipped} skipped)` : "") + ".";
+}
+$("importfile").onchange = async e => { const f = e.target.files[0]; if (!f) return;
+  try { const d = /\.bin$/i.test(f.name) ? importData(new Uint8Array(await f.arrayBuffer())) : importData(await f.text(), {knownIds: new Set(graph.nodes.keys())});
+    $("importmsg").textContent = importInto(d); } catch (err) { $("importmsg").textContent = "Not a map GeoJSON or path-record file (" + (err.message || err) + ")."; }
+  e.target.value = ""; };
+for (const b of document.querySelectorAll("[data-listen]")) b.onclick = async () => { const [carrier, via] = b.dataset.listen.split(":");
+  if (via === "usb" && !navigator.serial) { $("listenstate").textContent = "This browser has no Web Serial (try Chrome on Android or desktop)."; return; }
+  if (via === "bluetooth" && !navigator.bluetooth) { $("listenstate").textContent = "This browser has no Web Bluetooth."; return; }
+  $("listenstate").textContent = "Connecting to your " + carrier + " radio (" + via + ")…";
+  try { await ensureListener().start(carrier, via); } catch (err) { $("listenstate").textContent = "Not listening: " + (err.message || err); } };
+function applyFragment(h) {
+  const r = parseMapFragment(h); if (!r || !graph) return false;
+  if (r.kind === "node") { const n = graph.nodes.get(r.id); if (!n) return false; selectNode(n, {flyKm: 3}); return true; }
+  if (r.kind === "space") { openSpaces(); const el = document.querySelector(`[data-slug="${r.slug}"]`); if (el) { el.classList.add("on"); el.style.borderColor = "#b9a6ff"; el.scrollIntoView({block: "nearest"}); } return !!el; }
+  if (r.kind === "path") { const record = decodeRecord(r.bytes), same = impGraph.packets.find(p => toHex(p.bytes) === toHex(r.bytes)) || impGraph.add({record, kind: "link", when: Date.now()}); mergeObserved(true); pickPacket(same); return true; }
+  if (r.kind === "map") return true;
+  return false;
+}
+addEventListener("hashchange", () => applyFragment(location.hash));
 /* ---------- panels ---------- */
 function build(snap) {
-  graph = buildGraph(snap, Date.now()); links = linkIndex(graph); route = null; fitKm = regionFit().km;
+  graph = buildGraph(snap, Date.now()); baseEdges = graph.edges; route = null; fitKm = regionFit().km;
+  const keep = [rxGraph?.packets || [], impGraph?.packets || []];
+  resolver = makeResolver(graph.nodes.values());
+  rxGraph = new ObservedGraph(resolver); impGraph = new ObservedGraph(resolver, {grade: "reported", source: "import", kind: "imported-path"});
+  for (const p of keep[0].slice().reverse()) rxGraph.add({record: p.record, kind: p.kind, carrier: p.carrier, when: p.when});
+  for (const p of keep[1].slice().reverse()) impGraph.add({record: p.record, kind: p.kind, carrier: p.carrier, when: p.when});
+  mergeObserved(false);
   const age = snapshotAge(graph.snapshot), el = $("age");
   el.className = age.level; el.textContent = "Snapshot " + age.text;
   el.title = "Built " + new Date(graph.snapshot.built).toLocaleString();
@@ -402,6 +535,8 @@ function legend() {
     `<div class="legend-row"><svg width="54" height="22"><rect width="54" height="22" rx="3" fill="#0c171c"/><circle cx="27" cy="11" r="7" fill="#2f80ff" stroke="#fff" stroke-width="2.5"/></svg><span>You (only after you tap Locate me; never stored)</span></div>` +
     GRADE_ORDER.map(g => `<div class="legend-row">${line(g)}<span><b>${g}</b> · ${esc(GRADES[g].label)} · half-life ${ago(GRADES[g].halfLifeMs).replace(" ago", "")}</span></div>`).join("") +
     `<div class="legend-row"><svg width="54" height="14"><rect width="54" height="14" rx="3" fill="#0c171c"/><line x1="4" y1="7" x2="50" y2="7" stroke="#ffc56b" stroke-width="4" stroke-dasharray="9,6"/></svg><span>Route estimate (any hop not observed)</span></div>`;
+  $("legend").innerHTML += `<div class="legend-row"><svg width="54" height="14"><rect width="54" height="14" rx="3" fill="#0c171c"/><line x1="4" y1="7" x2="50" y2="7" stroke="#38e1ff" stroke-width="7" opacity=".45"/><line x1="4" y1="7" x2="50" y2="7" stroke="#fff" stroke-width="2.6"/></svg><span><b>observed</b> · a hop your own radio heard (Paths tab), ×count</span></div>` +
+    `<div class="legend-row"><svg width="54" height="22"><rect width="54" height="22" rx="3" fill="#0c171c"/><line x1="6" y1="15" x2="48" y2="15" stroke="#38e1ff" stroke-width="5"/><circle cx="10" cy="8" r="6" fill="#38e1ff"/><circle cx="44" cy="8" r="6" fill="#38e1ff"/></svg><span>One packet’s path, hops numbered (dotted across hops the carrier hid)</span></div>`;
   $("legendmini").innerHTML = TYPE_ORDER.map(k => `<div>${typeSvg(k, 14)}${esc(TYPES[k].label)}</div>`).join("") + `<div><svg width="14" height="14"><circle cx="7" cy="7" r="4.5" fill="#2f80ff" stroke="#fff" stroke-width="2"/></svg>You</div>`;
 }
 function tab(name) { for (const b of document.querySelectorAll("#tabs [data-tab]")) b.classList.toggle("active", b.dataset.tab === name); for (const p of document.querySelectorAll(".pane")) p.classList.toggle("on", p.id === "pane-" + name); $("sheet").classList.remove("collapsed"); requestAnimationFrame(size); }
@@ -471,11 +606,13 @@ try {
   outline = o; basemap = bm; places = pl; size();
   try { const sp = await fetch("./vendor/lweb-spaces.json").then(r => r.ok ? r.json() : null); spaces = (sp?.spaces || []).filter(x => /^https:\/\/raw\.githack\.com\/abbotkinney\/[\w.-]+\/[0-9a-f]{40}\//.test(x.url)); } catch {}
   renderSpaces();
+  try { codexTable = await fetch("../radio/codex.json").then(r => r.ok ? r.json() : null); } catch {}
   let saved = null; try { saved = decodeView(localStorage.getItem(VIEW_KEY)); } catch {}
   view = saved || {...DEFAULT_VIEW};
   build(newestSnapshot(bundled, remote)); size();
   verifyEngine().then(g => { $("meta").textContent += g.pass ? " · RP13 checks passed" : " · RP13 check warning"; }).catch(() => {});
   document.body.dataset.view = saved ? "saved" : "default";
+  renderPaths(); if (location.hash) applyFragment(location.hash);
   document.body.dataset.ready = "1";
 } catch (e) { $("age").textContent = "No map data"; $("detail").textContent = e.message; document.body.dataset.ready = "error"; }
 </script></body></html>

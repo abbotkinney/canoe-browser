@@ -119,7 +119,7 @@ test("page wiring: live layer off by default, legend, filters, estimate label, c
   assert.match(page, /caches\.open\(DATA_CACHE\)/);
   assert.doesNotMatch(page, /0\.0\.0\.0|stun:|turn:/i);
   const sw = read("../sw.js");
-  assert.match(sw, /canoe-shell-v1\.9\.1/);
+  assert.match(sw, /canoe-shell-v1\.10\.0/);
   assert.match(sw, /'\.\/socal\/socal-topology\.json','\.\/socal\/topology-v2\.js'/);
   assert.match(sw, /k\.startsWith\('canoe-shell-'\)/);                                    // the data cache survives upgrades
 });

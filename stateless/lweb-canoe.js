@@ -1,5 +1,6 @@
 /* Canoe local LWeb node adapter. Resolver and fixture are vendored byte-for-byte from abbotkinney/lweb PR #7. */
 import {sha256Bytes} from './sha256.js';
+import {parseMapAddress,mapFragment,mapAddress} from './socal/interop.js';
 import {canonicalAnchorsBytes,canonicalStatesBytes,crc32Ieee,resolveReference,resolveCanoeRoute,decodeWireFragment} from './lweb-spec-v1.js';
 const byId=id=>document.getElementById(id), encoder=new TextEncoder();
 let fixture=null,verified=false;
@@ -26,6 +27,8 @@ function render(r){
 function reportError(e){const code=e&&e.code?e.code:'ERR_SYNTAX';show('Address not resolved',code+' — not present in the local cartridge. No network or external-browser fallback was attempted.','Local resolution error')}
 async function navigate(input){
  const v=String(input||'').trim();if(!v)return false;
+ let mp=null;try{mp=parseMapAddress(v)}catch(e){reportError(e);return false}
+ if(mp){location.href='./socal/index.html'+mapFragment(mp);return true}   // map table: nodes, Spaces, path records (no cartridge needed)
  const sg=v.match(/^(?:web\+)?lweb:(\/\/)?([0-9a-hjkmnp-tv-z]{6})$/i);
  if(sg&&!sg[1]){location.href='./spaces/index.html#lweb:'+sg[2].toUpperCase();return true}
  if(!verified){show('LWeb unavailable','Cartridge integrity verification has not passed. Local resolution is disabled.','Integrity failure');return false}
@@ -49,10 +52,11 @@ async function boot(){
   const info=await CanoeRuntime.getInfo(),caps=await CanoeRuntime.listCapabilities();
   byId('node-status').textContent=info.name+' · '+info.trust+' · '+(caps.includes('device.identity')?'host identity capability available':'no host identity adapter')+' · local browser node';
   if(location.hash.startsWith('#lweb=')||location.hash.startsWith('#x256=')){await navigate(location.hash);return}
+  const ma=byId('map-address');if(ma)ma.textContent=mapAddress();
   render({kind:'cartridge',table_hash:fixture.cartridge.table_hash});
  }catch(e){verified=false;byId('lweb-status').textContent='Cartridge integrity failed · resolution disabled';byId('node-status').textContent='Canoe browser node · local-only mode';show('Cartridge unavailable',String(e.message||e),'Fail-closed status')}
 }
-window.CanoeLWeb=Object.freeze({navigate,resolve:r=>{if(!verified)throw Error('Cartridge not verified');return resolveReference(r,fixture.registry)},getStatus:()=>({verified,table_hash:verified?fixture.cartridge.table_hash:null})});
-window.addEventListener('hashchange',()=>{if(!verified)return;const h=location.hash;try{if(h.startsWith('#lweb='))render(resolveCanoeRoute(h,fixture.registry));else if(h.startsWith('#x256='))navigate(h)}catch(e){reportError(e)}});
+window.CanoeLWeb=Object.freeze({navigate,mapAddress,resolve:r=>{if(!verified)throw Error('Cartridge not verified');return resolveReference(r,fixture.registry)},getStatus:()=>({verified,table_hash:verified?fixture.cartridge.table_hash:null})});
+window.addEventListener('hashchange',()=>{const h=location.hash;if(h.startsWith('#lweb=')){let mp=null;try{mp=parseMapAddress(h)}catch{}if(mp){navigate(h);return}}if(!verified)return;try{if(h.startsWith('#lweb='))render(resolveCanoeRoute(h,fixture.registry));else if(h.startsWith('#x256='))navigate(h)}catch(e){reportError(e)}});
 byId('nav').addEventListener('submit',e=>{e.preventDefault();navigate(byId('address').value)});
 boot();

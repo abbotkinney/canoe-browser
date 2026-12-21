@@ -57,3 +57,16 @@ hark-lweb `topology/socal_crawl.py` (canonical).
 - **Near** (the default sheet): NOAA weather radio and APRS fixed stations pinned, then mesh resources nearest to you / the chosen place / the map centre (in view). Personal devices are never listed. Tap a row to fly there.
 - Orientation layer `vendor/socal-basemap.json`: Natural Earth 10m land (coastline) and roads (freeways), clipped and simplified (~35 KB). No tile server. Rebuild with `tools/socal_basemap.py`.
 - **Spaces**: `vendor/lweb-spaces.json` lists our L-Web pages (Canoe VM, Ghost, Rectifier, Harmony, Harmony VM pages, Daemon cartridge, Sigils, Track B node, the hark-lweb node page, and the Canoe stateless pages), each pinned to a commit and opened from raw.githack. Spaces have no location: they appear in the Spaces tab, as a row in Near, and as one pinned "◇ Spaces" bubble above you (or above Venice before you locate). The bubble can be turned off in Filters.
+
+## v3: observed paths and interop
+
+* **Paths tab**: tap MeshCore or Meshtastic (USB / Bluetooth) to listen with your own radio,
+  receive only. Every heard packet becomes a delivery-path record (`../PATH-RECORD.md`);
+  consecutive hops between listed nodes become **observed** edges (white core, cyan glow, ×count).
+  Tap a packet for its hop-by-hop list; the path is drawn with numbered hops.
+* **Addresses**: the map is `lweb://8e59da20` (`@socal`); each node `lweb://8e59da20/n/<prefix>/<key>`,
+  each Space `lweb://8e59da20/s/<slug>`, each path record `lweb://8e59da20/p/<base64url>`. Canoe's Go
+  bar resolves them and opens the map at that node, Space or path.
+* **GeoJSON**: export nodes + observed/estimated edges + path records; import a GeoJSON or
+  path-record file (imported evidence is graded "reported").
+* Check: `python stateless/socal/checks/test_topology_v3.py --canoe . --out v3-results.json --shots DIR`.

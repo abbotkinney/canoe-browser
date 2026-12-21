@@ -1,0 +1,337 @@
+{
+ "schema": "lweb.path-vectors/1",
+ "source": "path records: radio/path-record.js, re-decoded by an independent Python reader; Meshtastic: meshtastic 2.7.11 protobufs; MeshCore: meshcore.js 1.15.1 Packet.fromBytes / Connection.onFrameReceived",
+ "codec": {
+  "schema": "lweb.path-record/1",
+  "t_unit_ms": 10,
+  "records": {
+   "empty": {
+    "hex": "1000",
+    "t0": null,
+    "dropped": 0,
+    "hops": []
+   },
+   "origin_only": {
+    "hex": "12016b2b4d80bcca0e517a00",
+    "t0": 1798000000,
+    "dropped": 0,
+    "hops": [
+     {
+      "carrier": "canoe",
+      "id": "ca0e517a",
+      "tMs": 0,
+      "snr": null,
+      "rssi": null
+     }
+    ]
+   },
+   "meshcore_3hop": {
+    "hex": "12056b2b4d80bcca0e517a0020da20ec20b6bf0bb0e5019102f6a3",
+    "t0": 1798000000,
+    "dropped": 0,
+    "hops": [
+     {
+      "carrier": "canoe",
+      "id": "ca0e517a",
+      "tMs": 0,
+      "snr": null,
+      "rssi": null
+     },
+     {
+      "carrier": "meshcore",
+      "id": "da",
+      "tMs": null,
+      "snr": null,
+      "rssi": null
+     },
+     {
+      "carrier": "meshcore",
+      "id": "ec",
+      "tMs": null,
+      "snr": null,
+      "rssi": null
+     },
+     {
+      "carrier": "meshcore",
+      "id": "b6",
+      "tMs": null,
+      "snr": null,
+      "rssi": null
+     },
+     {
+      "carrier": "canoe",
+      "id": "0bb0e501",
+      "tMs": 2730,
+      "snr": -2.5,
+      "rssi": -93
+     }
+    ]
+   },
+   "meshtastic_gap": {
+    "hex": "12046b2b4d80583d545899e0024040bfca0e517a9201199b",
+    "t0": 1798000000,
+    "dropped": 0,
+    "hops": [
+     {
+      "carrier": "meshtastic",
+      "id": "3d545899",
+      "tMs": null,
+      "snr": null,
+      "rssi": null
+     },
+     {
+      "carrier": "gap",
+      "id": "02",
+      "tMs": null,
+      "snr": null,
+      "rssi": null
+     },
+     {
+      "carrier": "meshtastic",
+      "id": "40",
+      "tMs": null,
+      "snr": null,
+      "rssi": null
+     },
+     {
+      "carrier": "canoe",
+      "id": "ca0e517a",
+      "tMs": 1460,
+      "snr": 6.25,
+      "rssi": -101
+     }
+    ]
+   },
+   "sound_hub": {
+    "hex": "12036b2b4d80bcca0e517a007c1122334499019c55667788a09c01",
+    "t0": 1798000000,
+    "dropped": 0,
+    "hops": [
+     {
+      "carrier": "canoe",
+      "id": "ca0e517a",
+      "tMs": 0,
+      "snr": null,
+      "rssi": null
+     },
+     {
+      "carrier": "sound",
+      "id": "11223344",
+      "tMs": 1530,
+      "snr": null,
+      "rssi": null
+     },
+     {
+      "carrier": "hub",
+      "id": "55667788",
+      "tMs": 200000,
+      "snr": null,
+      "rssi": null
+     }
+    ]
+   },
+   "truncated": {
+    "hex": "1302096b2b4d80bcca0e517a002a46f31c",
+    "t0": 1798000000,
+    "dropped": 9,
+    "hops": [
+     {
+      "carrier": "canoe",
+      "id": "ca0e517a",
+      "tMs": 0,
+      "snr": null,
+      "rssi": null
+     },
+     {
+      "carrier": "meshcore",
+      "id": "46f3",
+      "tMs": null,
+      "snr": 7,
+      "rssi": null
+     }
+    ]
+   },
+   "no_t0": {
+    "hex": "1002000130020304",
+    "t0": null,
+    "dropped": 0,
+    "hops": [
+     {
+      "carrier": "unknown",
+      "id": "01",
+      "tMs": null,
+      "snr": null,
+      "rssi": null
+     },
+     {
+      "carrier": "meshcore",
+      "id": "020304",
+      "tMs": null,
+      "snr": null,
+      "rssi": null
+     }
+    ]
+   }
+  },
+  "batches": {
+   "meshcore": {
+    "mtu": 165,
+    "frames_in": 12,
+    "frames_sent": 9,
+    "batch": "010d000102030405060708090a0b0c0d0d0e0f101112131415161718190d1a1b1c1d1e1f202122232425260d2728292a2b2c2d2e2f303132330d3435363738393a3b3c3d3e3f400d4142434445464748494a4b4c4d0d4e4f505152535455565758595a0d5b5c5d5e5f60616263646566670d68696a6b6c6d6e6f707172737450001b12056b2b4d80bcca0e517a0020da20ec20b6bf0bb0e5019102f6a3",
+    "length": 157,
+    "record": "12056b2b4d80bcca0e517a0020da20ec20b6bf0bb0e5019102f6a3"
+   },
+   "meshtastic": {
+    "mtu": 233,
+    "frames_in": 12,
+    "frames_sent": 12,
+    "batch": "010d000102030405060708090a0b0c0d0d0e0f101112131415161718190d1a1b1c1d1e1f202122232425260d2728292a2b2c2d2e2f303132330d3435363738393a3b3c3d3e3f400d4142434445464748494a4b4c4d0d4e4f505152535455565758595a0d5b5c5d5e5f60616263646566670d68696a6b6c6d6e6f70717273740d75767778797a7b7c7d7e7f80810d82838485868788898a8b8c8d8e0d8f909192939495969798999a9b50001b12056b2b4d80bcca0e517a0020da20ec20b6bf0bb0e5019102f6a3",
+    "length": 199,
+    "record": "12056b2b4d80bcca0e517a0020da20ec20b6bf0bb0e5019102f6a3"
+   },
+   "frames": [
+    "000102030405060708090a0b0c",
+    "0d0e0f10111213141516171819",
+    "1a1b1c1d1e1f20212223242526",
+    "2728292a2b2c2d2e2f30313233",
+    "3435363738393a3b3c3d3e3f40",
+    "4142434445464748494a4b4c4d",
+    "4e4f505152535455565758595a",
+    "5b5c5d5e5f6061626364656667",
+    "68696a6b6c6d6e6f7071727374",
+    "75767778797a7b7c7d7e7f8081",
+    "82838485868788898a8b8c8d8e",
+    "8f909192939495969798999a9b"
+   ]
+  },
+  "invalid": {
+   "bad_version": "2100",
+   "truncated_hop": "1201ca0e",
+   "trailing": "1000ff",
+   "reserved_flags": "1400",
+   "bad_time": "1001a401ffffffffff7f"
+  }
+ },
+ "meshcore": {
+  "source": "meshcore.js 1.15.1 Packet.fromBytes / Connection.onFrameReceived",
+  "packets": {
+   "advert_flood_1b": {
+    "raw": "1103daecb61f98cc82f499ca0d284d7297bce1062b50759abfe4092e53789dc2e70c31567b002f486b5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a825061706120486574",
+    "routeType": 1,
+    "payloadType": 4,
+    "pathLen": 3,
+    "hashSize": 1,
+    "hashCount": 3,
+    "path": [
+     "da",
+     "ec",
+     "b6"
+    ],
+    "payload": "1f98cc82f499ca0d284d7297bce1062b50759abfe4092e53789dc2e70c31567b002f486b5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a825061706120486574",
+    "transport": null,
+    "advertPub": "1f98cc82f499ca0d284d7297bce1062b50759abfe4092e53789dc2e70c31567b"
+   },
+   "grp_data_flood_2b": {
+    "raw": "194246f306c62b1234c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3",
+    "routeType": 1,
+    "payloadType": 6,
+    "pathLen": 66,
+    "hashSize": 2,
+    "hashCount": 2,
+    "path": [
+     "46f3",
+     "06c6"
+    ],
+    "payload": "2b1234c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3",
+    "transport": null,
+    "advertPub": null
+   },
+   "txt_transport_flood": {
+    "raw": "083412efbe013c9988776655",
+    "routeType": 0,
+    "payloadType": 2,
+    "pathLen": 1,
+    "hashSize": 1,
+    "hashCount": 1,
+    "path": [
+     "3c"
+    ],
+    "payload": "9988776655",
+    "transport": [
+     4660,
+     48879
+    ],
+    "advertPub": null
+   },
+   "txt_direct": {
+    "raw": "0a02511999887766",
+    "routeType": 2,
+    "payloadType": 2,
+    "pathLen": 2,
+    "hashSize": 1,
+    "hashCount": 2,
+    "path": [
+     "51",
+     "19"
+    ],
+    "payload": "99887766",
+    "transport": null,
+    "advertPub": null
+   }
+  },
+  "pushes": {
+   "rx_advert": {
+    "frame": "88f6a31103daecb61f98cc82f499ca0d284d7297bce1062b50759abfe4092e53789dc2e70c31567b002f486b5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a825061706120486574",
+    "lastSnr": -2.5,
+    "lastRssi": -93,
+    "raw": "1103daecb61f98cc82f499ca0d284d7297bce1062b50759abfe4092e53789dc2e70c31567b002f486b5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a825061706120486574"
+   },
+   "rx_grp": {
+    "frame": "881cb5194246f306c62b1234c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3",
+    "lastSnr": 7,
+    "lastRssi": -75,
+    "raw": "194246f306c62b1234c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3"
+   },
+   "channel_data": {
+    "frame": "1b1c000003424cff0f010d2a2a2a2a2a2a2a2a2a2a2a2a2a",
+    "snr": 7,
+    "channel": 3,
+    "pathLen": 66,
+    "dataType": 65356,
+    "data": "010d2a2a2a2a2a2a2a2a2a2a2a2a2a"
+   },
+   "trace": {
+    "frame": "890002007856341201000000ecb619f210",
+    "pathLen": 2,
+    "flags": 0,
+    "tag": 305419896,
+    "authCode": 1,
+    "pathHashes": "ecb6",
+    "pathSnrs": [
+     6.25,
+     -3.5
+    ],
+    "lastSnr": 4
+   }
+  },
+  "lweb_channel_hash": 43
+ },
+ "meshtastic": {
+  "nodes": {
+   "WLA": 1028937881,
+   "DRAW": 1080879680,
+   "METRO": 1835919893,
+   "KILLNET": 1977729468,
+   "REQUESTER": 287454020
+  },
+  "fromradio": {
+   "relayed_1hop": "080b12330d9958543d15ffffffff220608011202686935010100003d804d2b6b450000c8404802609bffffffffffffffff017803980140",
+   "relayed_3hop": "080c122e0d9958543d15ffffffff2206084312020801350201000045000090c04804608bffffffffffffffff017807980140",
+   "direct": "080d122a0d15ea6d6d15ffffffff2205080112017835030100004500003041480360b0ffffffffffffffff017803",
+   "old_firmware": "080e12180d15ea6d6d15ffffffff2205080112017835040100004803",
+   "traceroute_response": "080f125d0d15ea6d6d154433221122340846122b0a089958543d40ea6c40121518f8ffffffffffffffff0180ffffffffffffffff011a04bcc1e17522020c14350df0ad0b3505010000450000404048056093ffffffffffffffff0178079801bc01",
+   "lweb_private": "081012f6010d9958543d15ffffffff22cd0108800212c701010d000102030405060708090a0b0c0d0d0e0f101112131415161718190d1a1b1c1d1e1f202122232425260d2728292a2b2c2d2e2f303132330d3435363738393a3b3c3d3e3f400d4142434445464748494a4b4c4d0d4e4f505152535455565758595a0d5b5c5d5e5f60616263646566670d68696a6b6c6d6e6f70717273740d75767778797a7b7c7d7e7f80810d82838485868788898a8b8c8d8e0d8f909192939495969798999a9b50001b12056b2b4d80bcca0e517a0020da20ec20b6bf0bb0e5019102f6a33506010000450000104048026090ffffffffffffffff017803980140"
+  }
+ }
+}
