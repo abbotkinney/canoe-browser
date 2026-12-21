@@ -8,7 +8,7 @@ const page = read("../socal/index.html");
 const shell = read("../index.html");
 const manifest = JSON.parse(read("../manifest.webmanifest"));
 const worker = read("../sw.js");
-const data = JSON.parse(read("../socal/socal.json"));
+const data = JSON.parse(read("../socal/socal-topology.json"));
 const outline = JSON.parse(read("../socal/vendor/ca-outline.json"));
 
 test("SoCal map is a self-contained mobile-first page", () => {
@@ -18,32 +18,33 @@ test("SoCal map is a self-contained mobile-first page", () => {
   assert.equal(manifest.icons.length, 2);
   assert.match(page, /viewport-fit=cover/);
   assert.match(page, /touch-action:none/);
-  assert.match(page, /buildTopology, findPath/);
-  assert.match(page, /findPath\(topology,a,b\)/);
-  assert.match(page, /kind==="observed".*startsWith\("ap:"\)/);
+  assert.match(page, /buildGraph, findRoute/);
   assert.match(page, /pointerdown/);
   assert.match(page, /pointermove/);
-  assert.match(page, /panX=mx\*dpr/);
-  assert.match(page, /drag.moved=true/);
-  assert.match(page, /Pinch to zoom/);
-  assert.doesNotMatch(page, /leaflet|basemaps\.cartocdn|openstreetmap/i);
+  assert.match(page, /drag.moved = true/);
+  assert.match(page, /Pinch or/);
+  assert.match(page, /min-height:44px/);
+  assert.doesNotMatch(page, /leaflet|basemaps\.cartocdn|openstreetmap|tile\.openstreetmap/i);
 });
 
-test("map opens from bundled data without waiting for network tiles", () => {
-  assert.match(page, /fetch\("\.\/socal\.json"\)/);
+test("map opens from the stored snapshot, shows its age, and refresh is optional", () => {
+  assert.match(page, /fetch\("\.\/socal-topology\.json"\)/);
   assert.match(page, /fetch\("\.\/vendor\/ca-outline\.json"\)/);
-  assert.match(page, /Offline map ready/);
-  assert.match(page, /protocol check unavailable/);
-  assert.match(page, /Using offline snapshot/);
-  assert.ok(data.nodes.length > 0 && data.links.length > 0);
+  assert.match(page, /SNAPSHOT · not live/);
+  assert.match(page, /"Snapshot " \+ age\.text/);
+  assert.match(page, /The stored snapshot stays/);
+  assert.match(page, /raw\.githubusercontent\.com\/abbotkinney\/hark-lweb\/topology-v2-data\/socal-topology\.json/);
+  assert.doesNotMatch(page, /[?&](token|access_token|key)=/i);
+  assert.equal(data.schema, "lweb.topology.snapshot/2");
+  assert.ok(data.nodes.length > 0 && data.edges.length > 0);
   assert.equal(outline.type, "Feature");
 });
 
 test("service worker caches the map, data, protocol vectors and outline before network use", () => {
-  for (const asset of ["./socal/index.html","./socal/socal.json","./socal/vendor/ca-outline.json","./socal/vendor/vectors.json","./socal/vendor/rp13_state_engine.js","./socal/vendor/topology-core.js","./icon-192.png","./icon-512.png"]) {
+  for (const asset of ["./socal/index.html","./socal/socal-topology.json","./socal/topology-v2.js","./socal/vendor/ca-outline.json","./socal/vendor/vectors.json","./socal/vendor/rp13_state_engine.js","./socal/vendor/topology-core.js","./icon-192.png","./icon-512.png"]) {
     assert.ok(worker.includes(asset), "missing offline asset: " + asset);
   }
-  assert.match(worker, /canoe-shell-v1\.7\.4/);
+  assert.match(worker, /canoe-shell-v1\.8\.0/);
   assert.match(worker, /if\(!refresh\)\{const cached=await caches\.match/);
   assert.match(worker, /searchParams\.has\('refresh'\)/);
 });

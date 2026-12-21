@@ -49,3 +49,40 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: always()
         with: { name: vm-page-evidence, path: "vm-*.json\nvm-*.png" }
+
+  topology-page-headless:
+    name: Topology v2 page (headless Chromium 390x844, real band router view client, offline reload)
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - name: hark-lweb band router with the read-only overlay view (topology-v2)
+        uses: actions/checkout@v4
+        with: { repository: abbotkinney/hark-lweb, ref: topology-v2, path: _node, sparse-checkout: node }
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.12" }
+      - name: Install and syntax-check the crawler copy
+        run: |
+          pip install --quiet playwright websockets cryptography pytest
+          python -c "import ast,sys; ast.parse(open('tools/socal_crawl.py').read()); print('crawler parses')"
+      - name: Headless tests
+        run: |
+          python -m playwright install --with-deps chromium
+          mkdir -p topology-shots
+          python stateless/socal/checks/test_topology_page.py --canoe . --router _node/node --out topology-results.json --shots topology-shots
+      - name: Summary
+        if: always()
+        run: |
+          python - <<'EOF' >> "$GITHUB_STEP_SUMMARY"
+          import json
+          try:
+              r = json.load(open("topology-results.json"))
+          except Exception as e:
+              print("no results:", e); raise SystemExit
+          print(f"### Topology v2 page: {r['passed']}/{r['total']} passed")
+          for x in r["results"]:
+              print(("- ✅ " if x["ok"] else "- ❌ ") + x["name"])
+          EOF
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: topology-page-evidence, path: "topology-results.json\ntopology-shots/*.png" }
