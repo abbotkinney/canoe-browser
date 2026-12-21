@@ -65,13 +65,46 @@ def start_router(node_dir):
     return box
 
 
+def smoke(a):
+    """Public-URL smoke test: the page loads at 390x844, shows its snapshot age, and an ONLINE refresh
+    reaches the hark-lweb data branch (topology-v2-data)."""
+    from playwright.sync_api import sync_playwright
+    out = {"url": a.smoke}
+    with sync_playwright() as p:
+        b = p.chromium.launch()
+        pg = b.new_context(viewport={"width": 390, "height": 844}, device_scale_factor=2.625, is_mobile=True, has_touch=True).new_page()
+        errs = []
+        pg.on("pageerror", lambda e: errs.append(str(e)))
+        resp = pg.goto(a.smoke)
+        out["status"] = resp.status if resp else None
+        pg.wait_for_function("document.body.dataset.ready === '1'", timeout=60000)
+        out["age_before"] = pg.inner_text("#age")
+        out["nodes"] = pg.evaluate("__topo.graph.nodes.size")
+        pg.click("#tabs [data-tab=sources]")
+        pg.click("#refresh")
+        pg.wait_for_function("!document.getElementById('refresh').disabled", timeout=60000)
+        out["refresh"] = pg.inner_text("#refreshmsg")
+        out["age_after"] = pg.inner_text("#age")
+        out["errors"] = errs
+        pg.screenshot(path=os.path.join(a.shots, "09-public-url-refreshed.png"))
+        b.close()
+    out["ok"] = out["status"] == 200 and out["nodes"] > 500 and not errs and \
+        ("Updated to the snapshot" in out["refresh"] or "No newer snapshot" in out["refresh"])
+    print(json.dumps(out, indent=1))
+    json.dump(out, open(a.out, "w"), indent=1)
+    return 0 if out["ok"] else 1
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--canoe", default=".")
     ap.add_argument("--router", help="hark-lweb node/ directory (topology-v2 branch); omit to skip the live test")
     ap.add_argument("--out", default="topology-results.json")
     ap.add_argument("--shots", default=".")
+    ap.add_argument("--smoke", help="only load this public URL (e.g. the commit-pinned raw.githack page) and test an online refresh")
     a = ap.parse_args()
+    if a.smoke:
+        return smoke(a)
     os.makedirs(a.shots, exist_ok=True)
     srv = start_http(os.path.abspath(a.canoe))
     url = f"http://127.0.0.1:{srv.server_address[1]}/stateless/socal/index.html"

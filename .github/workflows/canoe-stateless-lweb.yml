@@ -70,6 +70,10 @@ jobs:
           python -m playwright install --with-deps chromium
           mkdir -p topology-shots
           python stateless/socal/checks/test_topology_page.py --canoe . --router _node/node --out topology-results.json --shots topology-shots
+      - name: Same page from the commit-pinned raw.githack URL, with an online refresh from hark-lweb topology-v2-data
+        run: |
+          python stateless/socal/checks/test_topology_page.py --smoke "https://raw.githack.com/${{ github.repository }}/${{ github.sha }}/stateless/socal/index.html" --out topology-githack.json --shots topology-shots | tee topology-githack.txt
+          { echo '### Public URL smoke'; echo '```'; cat topology-githack.txt; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
       - name: Summary
         if: always()
         run: |
@@ -85,4 +89,4 @@ jobs:
           EOF
       - uses: actions/upload-artifact@v4
         if: always()
-        with: { name: topology-page-evidence, path: "topology-results.json\ntopology-shots/*.png" }
+        with: { name: topology-page-evidence, path: "topology-results.json\ntopology-githack.json\ntopology-shots/*.png" }
