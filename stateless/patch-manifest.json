@@ -1,9 +1,9 @@
 {
   "schema": "canoe.patch.v1",
-  "version": "1.8.0",
+  "version": "1.9.0",
   "channel": "stable",
   "minShell": "1.2.0",
-  "notes": "Canoe mobile shell with bottom dock and installable icons; offline-first SoCal topology map (v2: evidence-graded edges with decay, estimate-labeled routes, snapshot age and per-source freshness, optional live own-node overlay view), cache-first app shell, touch navigation with anchored pinch zoom, optional snapshot refresh, canonical RP13 evidence decay, and directed APRS path routing, and RP-13 TV (live 80x60 video over 13-byte FAX frames), and Chirp (phone-to-phone RP-13 over sound), and L-Web Spaces (content-addressed pages over sound or hub), and the Sunlight/LWeb/Quiet skins, and the VM panel (HHVM/Harmony Q6 VM on a virtual serial port; same-browser, band-router, listen-only USB/Bluetooth connectors).",
+  "notes": "Canoe mobile shell with bottom dock and installable icons; offline-first SoCal topology map (v2.1: Locate me on tap with a fix kept in memory only, offline place/ZIP search, resources-first LA metro view with labeled type bubbles, Near-you list with NOAA weather radio and APRS pinned, tap-to-enlarge info blip, bundled coastline/freeways/places; evidence-graded edges with decay, estimate-labeled routes, snapshot age and per-source freshness, optional live own-node overlay view), cache-first app shell, touch navigation with anchored pinch zoom, optional snapshot refresh, canonical RP13 evidence decay, and directed APRS path routing, and RP-13 TV (live 80x60 video over 13-byte FAX frames), and Chirp (phone-to-phone RP-13 over sound), and L-Web Spaces (content-addressed pages over sound or hub), and the Sunlight/LWeb/Quiet skins, and the VM panel (HHVM/Harmony Q6 VM on a virtual serial port; same-browser, band-router, listen-only USB/Bluetooth connectors).",
   "assets": [
     {
       "path": "./index.html",
@@ -15,7 +15,7 @@
     },
     {
       "path": "./sw.js",
-      "sha256": "0e43c2ac43b6cd48eac0ac09edda655ecd7ecea5fdd1ea84298b05499722827e"
+      "sha256": "973ee2d4fad0fb2b4192826bc931886ffa042f7d93608f78b4099850beb56792"
     },
     {
       "path": "./manifest.webmanifest",
@@ -47,7 +47,7 @@
     },
     {
       "path": "./package.json",
-      "sha256": "5b12ed36f8060b51fd1e9a7a5a9bd655e627bb59cb6df5772df68de3c7711c4a"
+      "sha256": "91b7e05525bc7aa97e72b60b10d589772c6791751b8f4d46425f710dfe6b7075"
     },
     {
       "path": "./NODE_RUNTIME.md",
@@ -55,7 +55,7 @@
     },
     {
       "path": "./socal/index.html",
-      "sha256": "b1710642434b99baec3c44162a1b64d5ae143ed677ed566baecaad3f3f2b4753"
+      "sha256": "3555bf414dc3533ef7a15cd6508ed15836b1497571d20a0cc0ade10fadbef56d"
     },
     {
       "path": "./socal/vendor/topology-core.js",
@@ -64,6 +64,10 @@
     {
       "path": "./socal/topology-v2.js",
       "sha256": "c67d69d61892f6f229f683644d238f5df6cc9f86665f2ef2fe2eeef530a7ddc5"
+    },
+    {
+      "path": "./socal/topology-ux.js",
+      "sha256": "845d8d9bff6d6c63ad3b5d2e8c35079b3048d6679d4ce613558bedbd820f93c6"
     },
     {
       "path": "./tv/index.html",

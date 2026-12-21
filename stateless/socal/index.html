@@ -2,19 +2,19 @@
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,viewport-fit=cover"><meta name="theme-color" content="#F4DA91"><link rel="manifest" href="../manifest.webmanifest"><title>Canoe · SoCal topology v2</title>
 <script src="../skin.js"></script>
 <style>
-:root{color-scheme:dark;--bg:#101b20;--panel:#19282e;--line:#30434b;--ink:#edf4f3;--muted:#a9b9b9;--accent:#9bd6bc;--good:#7ee0a8;--warn:#ffc56b;--bad:#ff8f8f;--meshtastic:#67e8a5;--meshcore:#c77dff;--aprs:#ffb547;--nwr:#5ab8ff;--own:#ffffff}
+:root{color-scheme:dark;--bg:#101b20;--panel:#19282e;--line:#30434b;--ink:#edf4f3;--muted:#a9b9b9;--accent:#9bd6bc;--good:#7ee0a8;--warn:#ffc56b;--bad:#ff8f8f;--meshtastic:#67e8a5;--meshcore:#c77dff;--aprs:#ffb547;--nwr:#ff6b6b;--own:#ffffff}
 *{box-sizing:border-box}html,body{margin:0;width:100%;height:100%;overflow:hidden;background:var(--bg);color:var(--ink);font:14px/1.4 system-ui,-apple-system,sans-serif}
 body{display:grid;grid-template-rows:auto minmax(0,1fr) auto;padding-top:env(safe-area-inset-top);padding-bottom:env(safe-area-inset-bottom)}
 header{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:6px 10px;background:var(--panel);border-bottom:1px solid var(--line);min-height:50px}
 h1{font-size:.98rem;margin:0;white-space:nowrap}.sub{font-size:.66rem;color:var(--muted);letter-spacing:.04em}.small{font-size:.72rem;color:var(--muted)}a{color:var(--accent);text-decoration:none}.hbtns{display:flex;gap:4px}.hb{display:inline-grid;place-items:center;min-width:44px;min-height:44px;padding:0;border-radius:50%;border:1px solid var(--line);background:var(--panel);color:var(--ink);font:600 1.1rem system-ui}
 #age{font:700 .72rem system-ui;border-radius:999px;padding:4px 9px;border:1px solid var(--line);white-space:nowrap}#age.fresh{color:#0f2a1a;background:var(--good)}#age.aging{color:#2b1d00;background:var(--warn)}#age.old{color:#2a0a0a;background:var(--bad)}
 #mapwrap{position:relative;min-height:0;overflow:hidden;background:#0c171c}#map{display:block;width:100%;height:100%;touch-action:none;user-select:none;-webkit-user-select:none}
-.controls{position:absolute;right:8px;top:8px;display:grid;gap:7px}.badge{position:absolute;left:8px;top:8px;font:700 .66rem system-ui;padding:4px 8px;border-radius:8px;background:#0c171ccc;color:#d8e2e5;border:1px solid #30434b;pointer-events:none;max-width:70%}
-#livebadge{top:34px;display:none;color:#fff;border-color:#fff}
+.controls{position:absolute;right:8px;top:8px;display:grid;gap:7px}.badge{position:absolute;left:8px;top:54px;font:700 .66rem system-ui;padding:4px 8px;border-radius:8px;background:#0c171ccc;color:#d8e2e5;border:1px solid #30434b;pointer-events:none;max-width:70%}
+#livebadge{top:80px;display:none;color:#fff;border-color:#fff}
 button{min-height:44px;min-width:44px;padding:8px 12px;border:1px solid var(--line);border-radius:12px;background:var(--panel);color:var(--ink);font:600 .86rem system-ui;touch-action:manipulation}button.primary{background:var(--accent);color:#102027;border-color:var(--accent)}button.active{border-color:var(--accent);box-shadow:inset 0 0 0 1px var(--accent)}button:disabled{opacity:.45}
 .controls button{background:#20343bee;color:#edf4f3;border-color:#30434b}
 #sheet{background:var(--panel);border-top:1px solid var(--line);border-radius:16px 16px 0 0;padding:6px 10px calc(8px + env(safe-area-inset-bottom));max-height:44dvh;overflow:auto;z-index:2}
-#sheet.collapsed{max-height:104px;overflow:hidden}#grab{width:38px;height:4px;border-radius:9px;background:var(--line);margin:0 auto 6px}
+#sheet.collapsed{max-height:104px;overflow:hidden}#grab{width:60px;height:5px;padding:0;cursor:pointer;border-radius:9px;background:var(--line);margin:0 auto 6px}
 #tabs{display:flex;gap:4px;overflow-x:auto;padding-bottom:6px}#tabs button{min-height:40px;padding:6px 10px;font-size:.78rem;border-radius:10px;flex:0 0 auto}
 .pane{display:none}.pane.on{display:block}.row{display:flex;gap:6px;align-items:center;flex-wrap:wrap;margin:4px 0}
 .chips{display:flex;gap:6px;flex-wrap:wrap;margin:4px 0 8px}.chip{min-height:40px;padding:5px 10px;font-size:.76rem;border-radius:999px}
@@ -26,83 +26,270 @@ table{border-collapse:collapse;width:100%;font-size:.76rem}td,th{padding:4px 4px
 .switch{display:flex;align-items:center;gap:10px;min-height:44px;font-weight:600}.switch input{width:26px;height:26px}
 .note{font-size:.72rem;color:var(--muted);margin-top:6px}
 @media(min-width:760px){#sheet{max-height:34dvh}}
+
+#sheet.peek{max-height:232px}#sheet.full{max-height:56dvh}
+.legendmini{position:absolute;left:8px;right:60px;top:8px;display:flex;flex-wrap:wrap;gap:2px 9px;padding:4px 8px;border-radius:9px;background:#0c171cd9;border:1px solid #30434b;font:600 .66rem system-ui;color:#d8e2e5;pointer-events:none}
+.legendmini div{display:flex;align-items:center;gap:6px}.legendmini svg{flex:0 0 14px}
+.fab{position:absolute;bottom:10px;min-height:48px;padding:10px 16px;border-radius:999px;font:700 .9rem system-ui;box-shadow:0 2px 10px #0008;z-index:1}
+#locate{right:10px;background:#2f80ff;color:#fff;border-color:#9cc2ff}#locate.on{background:#fff;color:#1d5fd0}
+#findfab{left:10px;background:#20343bf2;color:#edf4f3;border-color:#3f5862}
+#blip{position:absolute;z-index:3;display:none;max-width:236px;padding:8px 10px 6px;border-radius:12px;background:#0f1d22f5;color:#edf4f3;border:1px solid #6d8a94;box-shadow:0 4px 18px #000a;font:12px/1.35 system-ui;pointer-events:auto}
+#blip b{font-size:.84rem}#blip .k{color:#a9b9b9}#blip button{min-height:40px;margin-top:4px;padding:4px 10px;font-size:.76rem;border-radius:9px;background:#20343b;color:#edf4f3;border-color:#3f5862}
+#blip .gtag{display:inline-block;border-radius:5px;padding:0 5px;font:700 .66rem system-ui;color:#0c171c}
+#locmsg{position:absolute;left:10px;right:10px;bottom:66px;display:none;padding:8px 10px;border-radius:10px;background:#2b1d00f0;color:#ffe2b0;border:1px solid #ffc56b;font:600 .78rem system-ui;z-index:2}
+.nearhead{display:flex;align-items:center;justify-content:space-between;gap:6px;margin:2px 0 4px}.nearhead .small{flex:1}
+.res{display:flex;align-items:center;gap:9px;width:100%;min-height:52px;margin:3px 0;padding:6px 8px;text-align:left;border-radius:12px;font:500 .8rem system-ui}
+.res svg{flex:0 0 22px}.res .nm{font-weight:700;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.res .mid{flex:1;min-width:0}.res .sub2{font-size:.7rem;opacity:.8}.res .dist{font:700 .8rem system-ui;white-space:nowrap}
+.res.pin{border-color:#5d7f8a;background:color-mix(in srgb,var(--panel) 80%,#5ab8ff 20%)}
+.sect{font:700 .68rem system-ui;letter-spacing:.05em;text-transform:uppercase;color:var(--muted);margin:8px 0 2px}
+.gtag{display:inline-block;border-radius:5px;padding:0 5px;font:700 .64rem system-ui;color:#0c171c;background:#9fd3ff}
+#q{width:100%;min-height:46px;padding:8px 12px;border-radius:12px;border:1px solid var(--line);background:var(--bg);color:var(--ink);font:16px system-ui}
 </style></head><body>
 <header><div><div class="sub">CANOE · LWEB · TOPOLOGY v2</div><h1>SoCal topology</h1></div><span id="age" class="old" aria-live="polite">Loading…</span><span class="hbtns"><a href="../index.html" class="hb" aria-label="Back to Canoe">←</a><button type="button" class="hb" data-skin-button onclick="CanoeSkin.picker()" aria-label="Skin">◐</button></span></header>
-<div id="mapwrap"><canvas id="map" aria-label="Offline map of Southern California public mesh and radio observations"></canvas>
+<div id="mapwrap"><canvas id="map" aria-label="Offline map of Southern California public mesh and radio resources"></canvas>
 <div class="badge" id="snapbadge">SNAPSHOT · not live</div><div class="badge" id="livebadge">LIVE · your nodes</div>
-<div class="controls"><button id="plus" aria-label="Zoom in">+</button><button id="minus" aria-label="Zoom out">−</button><button id="reset" aria-label="Fit map">Fit</button></div></div>
-<section id="sheet" aria-label="Map panel"><div id="grab"></div>
-<div id="tabs" role="tablist"><button data-tab="info" class="active">Info</button><button data-tab="filters">Filters</button><button data-tab="sources">Sources</button><button data-tab="live">Your nodes</button><button data-tab="legend">Legend</button><button id="collapse" aria-label="Collapse panel">▾</button></div>
-<div class="pane on" id="pane-info"><div id="meta" class="small"></div><div id="detail">Drag to pan. Pinch or +/− to zoom. Tap a node for details.</div>
+<div class="legendmini" id="legendmini" aria-label="Map key"></div>
+<div class="controls"><button id="plus" aria-label="Zoom in">+</button><button id="minus" aria-label="Zoom out">−</button><button id="reset" aria-label="Show all of SoCal">All</button></div>
+<div id="blip" role="dialog" aria-live="polite"></div>
+<div id="locmsg" role="status"></div>
+<button id="findfab" class="fab" aria-label="Find a place or ZIP">⌕ Place / ZIP</button>
+<button id="locate" class="fab" aria-label="Show my location">◎ Locate me</button></div>
+<section id="sheet" class="peek" aria-label="Map panel"><div id="grab"></div>
+<div id="tabs" role="tablist"><button data-tab="near" class="active">Near</button><button data-tab="find">Find</button><button data-tab="info">Info</button><button data-tab="filters">Filters</button><button data-tab="sources">Sources</button><button data-tab="live">Your nodes</button><button data-tab="legend">Legend</button><button id="collapse" aria-label="Collapse panel">▾</button></div>
+<div class="pane on" id="pane-near"><div class="nearhead"><div id="nearref" class="small">Resources in view, nearest the map centre</div><button id="forgetme" style="display:none">Stop using location</button></div>
+<div id="pinned"></div><div class="sect" id="meshhead">Mesh resources</div><div id="nearlist"></div>
+<div class="note">Distances are straight-line. Personal devices are not listed (they are drawn unnamed, rounded to about 1 km). Receive-only: listing a station is not permission to transmit through it.</div></div>
+<div class="pane" id="pane-find"><input id="q" type="search" inputmode="search" autocomplete="off" enterkeyhint="search" placeholder="Place, neighbourhood or ZIP (e.g. Venice, 90291)" aria-label="Place or ZIP">
+<div id="findres"></div><div class="note">Search runs on this phone against a small bundled list of SoCal places and ZIP codes. Nothing you type is sent anywhere.</div></div>
+<div class="pane" id="pane-info"><div id="meta" class="small"></div><div id="detail">Drag to pan. Pinch or +/− to zoom. Tap a bubble or node for details.</div>
 <div class="row"><button id="routeFrom" disabled>Route from here</button><button id="routeTo" disabled>Route to here</button><button id="clear">Clear</button></div>
 <div id="route" class="small">Pick a node, then “Route from here” and another node, then “Route to here”.</div>
-<div class="note">Third-party nodes are receive-only: we never transmit to them. A drawn line or route is evidence of varying strength, not proof of a working radio path and not permission to relay. The map is not an authority.</div></div>
+<div class="row"><button id="forgetview">Forget saved map view</button></div>
+<div class="note">Third-party nodes are receive-only: we never transmit to them. A drawn line or route is evidence of varying strength, not proof of a working radio path and not permission to relay. The map is not an authority.</div>
+<div class="note">Location: “Locate me” asks this browser for your position only when you tap it. The position stays in this page’s memory: it is never sent, logged, stored or put in a URL. Only the map view (centre rounded to ~1 km, and zoom) is remembered on this phone, and only after you move the map yourself.</div></div>
 <div class="pane" id="pane-filters"><div class="small">Networks</div><div class="chips" id="netchips"></div><div class="small">Evidence grades</div><div class="chips" id="gradechips"></div>
-<div class="row"><button id="links" class="active">Lines on</button><button id="stale">Hide faded</button></div></div>
+<div class="row"><button id="links" class="active">Lines on</button><button id="stale">Hide faded</button></div>
+<div class="note">Zoomed out, only strong lines (observed / reported / our overlay) are drawn, between bubbles. RF-plausible lines appear below ~25 km across, inferred ones below ~8 km.</div></div>
 <div class="pane" id="pane-sources"><div id="snapline" class="small"></div><table><thead><tr><th>Source</th><th>Status</th><th>Age</th><th>Nodes</th></tr></thead><tbody id="srcrows"></tbody></table>
 <div class="row"><button class="primary" id="refresh">Refresh snapshot</button></div><div id="refreshmsg" class="small"></div>
 <div class="note">The map always opens from the copy stored on this phone. Refresh asks the published data branch for a newer snapshot; if it fails, the stored one stays.</div></div>
 <div class="pane" id="pane-live"><label class="switch"><input type="checkbox" id="liveToggle"> Connect to local band router</label>
 <div class="small">Off by default. Reads only the sanitized MNP Overlay v3 / mailbox peer state from <code>ws://127.0.0.1:8915/</code> on this device (no addresses, keys or tokens). Nothing is sent to any radio.</div>
 <div id="livestate" class="small">Off.</div><div id="liverows"></div><div id="liveevents"></div></div>
-<div class="pane" id="pane-legend"><div id="legend"></div><div class="note">Line strength fades with age (time decay per grade). Personal devices are drawn small, unnamed and rounded to about 1 km. Arrows mark one-way evidence (heard-by).</div></div>
+<div class="pane" id="pane-legend"><div id="legend"></div><div class="note">Bubbles group nearby nodes; the number is how many, the coloured ring shows the mix by type, and the line under it counts each type. Zoom in (or tap a bubble) to split them. Line strength fades with age (time decay per grade). Personal devices are drawn small, unnamed and rounded to about 1 km. Arrows mark one-way evidence (heard-by). Map: Natural Earth coastline and freeways, US Census places and ZIPs, all bundled; no tile server.</div></div>
 </section>
 <script>if("serviceWorker" in navigator)navigator.serviceWorker.register("../sw.js").catch(()=>{});</script>
 <script type="module">
 import { verifyEngine } from "./rp13-gate.js";
 import { GRADES, GRADE_ORDER, NETS, buildGraph, findRoute, snapshotAge, sourceRows, newestSnapshot, overlayRows, makeOverlayConnector, ago } from "./topology-v2.js";
+import { TYPES, TYPE_ORDER, DEFAULT_VIEW, VIEW_KEY, LIMITS, ZOOM, distanceKm, fmtDistance, hourAgo, linkIndex, bestLink, cluster, clusterTotals, nearResources, pinnedResources, searchPlaces, labelsFor, encodeView, decodeView, selectZoomKm, gradesAt } from "./topology-ux.js";
 const REMOTE = "https://raw.githubusercontent.com/abbotkinney/hark-lweb/topology-v2-data/socal-topology.json";
 const DATA_CACHE = "canoe-topology-data";
 const LINE = {observed: "#ffffff", reported: "#9fd3ff"};   // evidence-backed lines; hypotheses take the network colour
+const GCOL = {observed: "#ffffff", reported: "#9fd3ff", overlay: "#7ee0a8", plausible: "#ffc56b", inferred: "#8a9a9f"};
 const $ = id => document.getElementById(id), css = getComputedStyle(document.documentElement);
 const color = n => css.getPropertyValue("--" + n).trim() || "#9ab";
 const esc = s => String(s ?? "").replace(/[&<>"]/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
 const canvas = $("map"), ctx = canvas.getContext("2d", {alpha: false});
 const ui = {nets: new Set(Object.keys(NETS)), grades: new Set(GRADE_ORDER), lines: true, hideStale: false};
-let graph = null, outline = null, base = null, dpr = 1, scale = 1, panX = 0, panY = 0, selected = null, routeStart = null, route = null, live = null, raf = 0;
-window.__topo = {get graph(){return graph}, get ui(){return ui}, get route(){return route}, get view(){return {scale, panX, panY}}, get live(){return live}, get selected(){return selected},
+const K0 = Math.cos(34 * Math.PI / 180), KM_LAT = 111.32;          // fixed-latitude equirectangular projection for SoCal
+let graph = null, links = null, outline = null, basemap = null, places = null, dpr = 1, W = 1, H = 1;
+let view = {...DEFAULT_VIEW}, fitKm = 640, selected = null, routeStart = null, route = null, live = null, raf = 0;
+let me = null;        // {lat, lon, acc}: geolocation fix, in memory only (never sent, logged, stored or put in a URL)
+let ref = null;       // {lat, lon, label, kind: "me" | "place"} the near list measures from
+let sel = null;       // tap selection: {kind: "node", id} | {kind: "cluster", ids, lat, lon, byNet}
+let grow = 0, growTo = 0, fly = null, lastClusters = [], lastNear = [], lastLabels = [], lastEdgeGrades = new Set(), saveTimer = 0, nearTimer = 0;
+window.__topo = {get graph(){return graph}, get ui(){return ui}, get route(){return route}, get live(){return live}, get selected(){return selected},
+  get view(){return {lat: view.lat, lon: view.lon, km: view.km, scale: fitKm / view.km}}, get me(){return me}, get ref(){return ref}, get sel(){return sel},
+  get grow(){return grow}, get flying(){return !!fly || !!growAnim}, get clusters(){return lastClusters}, get near(){return lastNear},
+  get clustered(){return view.km > ZOOM.clusterOffKm}, get labels(){return lastLabels}, get edgeGrades(){return [...lastEdgeGrades]},
+  bounds(pad=0){return bounds(pad)}, VIEW_KEY,
   /* test/automation hooks: screen position of a node (CSS px, page coords) and centring the view on it */
-  screenOf(id){const n=graph.nodes.get(id),p=nodeXY(n),r=canvas.getBoundingClientRect();return [r.left+p[0]/dpr,r.top+p[1]/dpr]},
-  focus(id,s=12){const n=graph.nodes.get(id),p=pt(n.lat,n.lon);scale=s;panX=-(p[0]-canvas.width/2)*scale;panY=-(p[1]-canvas.height/2)*scale;paint()}};
+  screenOf(id){const n=graph.nodes.get(id),p=proj(n.lat,n.lon),r=canvas.getBoundingClientRect();return [r.left+p[0],r.top+p[1]]},
+  screenOfLatLon(lat,lon){const p=proj(lat,lon),r=canvas.getBoundingClientRect();return [r.left+p[0],r.top+p[1]]},
+  focus(id,km=2){const n=graph.nodes.get(id);setView({lat:n.lat,lon:n.lon,km});},
+  setView(v){setView(v)}, deselect(){deselect()}};
 
-function extent() { let s = 90, n = -90, w = 180, e = -180; for (const x of graph.nodes.values()) { s = Math.min(s, x.lat); n = Math.max(n, x.lat); w = Math.min(w, x.lon); e = Math.max(e, x.lon); } if (s > n) [s, n, w, e] = graph.snapshot.bbox; const pl = (n - s) * .04 + .05, pw = (e - w) * .04 + .05; return [s - pl, n + pl, w - pw, e + pw]; }
-function fit() { const [s, n, w, e] = extent(), W = canvas.width, H = canvas.height, k = Math.cos((s + n) / 2 * Math.PI / 180), u = Math.min(W / ((e - w) * k), H / (n - s)); return {u, k, ox: (W - (e - w) * k * u) / 2, oy: (H - (n - s) * u) / 2, w, n}; }
-const pt = (lat, lon) => [base.ox + (lon - base.w) * base.k * base.u, base.oy + (base.n - lat) * base.u];
-const scr = p => [(p[0] - canvas.width / 2) * scale + canvas.width / 2 + panX, (p[1] - canvas.height / 2) * scale + canvas.height / 2 + panY];
-const nodeXY = n => scr(pt(n.lat, n.lon));
-function size() { const r = canvas.getBoundingClientRect(); dpr = Math.min(devicePixelRatio || 1, 2); canvas.width = Math.max(1, Math.round(r.width * dpr)); canvas.height = Math.max(1, Math.round(r.height * dpr)); if (graph) { base = fit(); draw(); } }
-const draw = () => { if (!raf) raf = requestAnimationFrame(() => { raf = 0; paint(); }); };
-const edgeVisible = e => { const a = graph.nodes.get(e.a), b = graph.nodes.get(e.b); return ui.grades.has(e.state.grade) && ui.nets.has(a.net) && ui.nets.has(b.net) && !(ui.hideStale && e.state.stale); };
-function paint() {
-  if (!graph || !base) return;
-  ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.fillStyle = "#0c171c"; ctx.fillRect(0, 0, canvas.width, canvas.height);
-  if (outline) { ctx.fillStyle = "#17272d"; ctx.strokeStyle = "#53666d"; ctx.lineWidth = 1.2 * dpr;
-    for (const f of (outline.type === "Feature" ? [outline] : (outline.features || []))) { const g = f.geometry; if (!g) continue;
-      for (const poly of g.type === "Polygon" ? [g.coordinates] : g.type === "MultiPolygon" ? g.coordinates : []) for (const ring of poly) { ctx.beginPath(); ring.forEach((v, i) => { const p = scr(pt(v[1], v[0])); i ? ctx.lineTo(...p) : ctx.moveTo(...p); }); ctx.closePath(); ctx.fill(); ctx.stroke(); } } }
-  if (ui.lines) {
-    const order = [...graph.edges].sort((x, y) => GRADES[y.state.grade].rank - GRADES[x.state.grade].rank);
-    for (const e of order) { if (!edgeVisible(e)) continue;
-      const a = graph.nodes.get(e.a), b = graph.nodes.get(e.b), g = GRADES[e.state.grade], p = nodeXY(a), q = nodeXY(b);
-      ctx.beginPath(); ctx.moveTo(...p); ctx.lineTo(...q); ctx.strokeStyle = LINE[e.state.grade] || color(a.net);
-      ctx.globalAlpha = e.state.stale ? 0.08 : e.state.opacity; ctx.lineWidth = Math.max(.8, g.width * dpr * Math.min(2, .6 + scale * .25)); ctx.setLineDash(g.dash.map(x => x * dpr)); ctx.stroke();
-      if (e.directed) { const ang = Math.atan2(q[1] - p[1], q[0] - p[0]), L = 6 * dpr; ctx.setLineDash([]); ctx.beginPath(); ctx.moveTo(...q); ctx.lineTo(q[0] - L * Math.cos(ang - .5), q[1] - L * Math.sin(ang - .5)); ctx.lineTo(q[0] - L * Math.cos(ang + .5), q[1] - L * Math.sin(ang + .5)); ctx.closePath(); ctx.fillStyle = ctx.strokeStyle; ctx.fill(); } }
-    ctx.setLineDash([]); ctx.globalAlpha = 1; }
-  if (route) { ctx.beginPath(); route.nodes.forEach((id, i) => { const p = nodeXY(graph.nodes.get(id)); i ? ctx.lineTo(...p) : ctx.moveTo(...p); });
-    ctx.strokeStyle = route.observed ? "#7ee0a8" : "#ffc56b"; ctx.lineWidth = 4.5 * dpr; ctx.setLineDash(route.observed ? [] : [9 * dpr, 6 * dpr]); ctx.stroke(); ctx.setLineDash([]); }
-  const now = Date.now() / 1000;
-  for (const n of graph.nodes.values()) { if (!ui.nets.has(n.net)) continue;
-    const p = nodeXY(n), r = (n.infra ? 3.4 : 1.8) * dpr * Math.min(2.2, .75 + scale * .18);
-    ctx.globalAlpha = Math.max(.3, 1 - Math.max(0, now - (n.seen || now)) / 86400 / 14);
-    ctx.beginPath(); ctx.arc(...p, r, 0, Math.PI * 2); ctx.fillStyle = color(n.net); ctx.fill();
-    if (n.infra) { ctx.lineWidth = .8 * dpr; ctx.strokeStyle = "#e6eef0"; ctx.stroke(); }
-    if (selected?.id === n.id || routeStart?.id === n.id) { ctx.globalAlpha = 1; ctx.lineWidth = 3 * dpr; ctx.strokeStyle = "#fff"; ctx.beginPath(); ctx.arc(...p, r + 4 * dpr, 0, Math.PI * 2); ctx.stroke(); } }
-  ctx.globalAlpha = 1;
+/* ---------- view: centre (lat, lon) + visible width in km; CSS-pixel projection ---------- */
+const ppk = () => W / view.km;                                         // CSS px per km
+const proj = (lat, lon) => [W / 2 + (lon - view.lon) * K0 * KM_LAT * ppk(), H / 2 - (lat - view.lat) * KM_LAT * ppk()];
+const unproj = (x, y) => ({lat: view.lat - (y - H / 2) / (KM_LAT * ppk()), lon: view.lon + (x - W / 2) / (K0 * KM_LAT * ppk())});
+const clampKm = km => Math.max(LIMITS.minKm, Math.min(LIMITS.maxKm, km));
+function setView(v) { view = {lat: v.lat, lon: v.lon, km: clampKm(v.km)}; draw(); scheduleNear(); }
+function bounds(pad = 0) { const a = unproj(-pad, -pad), b = unproj(W + pad, H + pad); return {n: a.lat, w: a.lon, s: b.lat, e: b.lon}; }
+function regionFit() { let s = 90, n = -90, w = 180, e = -180; for (const x of graph.nodes.values()) { s = Math.min(s, x.lat); n = Math.max(n, x.lat); w = Math.min(w, x.lon); e = Math.max(e, x.lon); }
+  const km = Math.max((e - w) * K0 * KM_LAT, (n - s) * KM_LAT * W / H) * 1.06; return {lat: (s + n) / 2, lon: (w + e) / 2, km}; }
+/** Remember the view (rounded, view only) after the user moves the map. Never called from the geolocation fix. */
+function saveView() { const v = encodeView(view); clearTimeout(saveTimer); saveTimer = setTimeout(() => { try { localStorage.setItem(VIEW_KEY, v); } catch {} }, 400); }
+function flyTo(target, {ms = 380, save = true} = {}) {
+  const from = {...view}, to = {lat: target.lat, lon: target.lon, km: clampKm(target.km ?? view.km)}, t0 = performance.now();
+  fly = {step(now) { const t = Math.min(1, (now - t0) / ms), k = t < .5 ? 2 * t * t : 1 - (-2 * t + 2) ** 2 / 2;
+    view = {lat: from.lat + (to.lat - from.lat) * k, lon: from.lon + (to.lon - from.lon) * k, km: Math.exp(Math.log(from.km) + (Math.log(to.km) - Math.log(from.km)) * k)};
+    if (t >= 1) { fly = null; scheduleNear(); if (save) saveView(); } }};
+  draw();
 }
-function hit(x, y) { let best = null, dist = 22 * dpr; for (const n of graph.nodes.values()) { if (!ui.nets.has(n.net)) continue; const p = nodeXY(n), d = Math.hypot(p[0] - x * dpr, p[1] - y * dpr); if (d < dist) { best = n; dist = d; } } return best; }
+function size() { const r = canvas.getBoundingClientRect(); dpr = Math.min(devicePixelRatio || 1, 2); W = Math.max(1, r.width); H = Math.max(1, r.height);
+  canvas.width = Math.max(1, Math.round(W * dpr)); canvas.height = Math.max(1, Math.round(H * dpr)); if (graph) { fitKm = regionFit().km; draw(); } }
+const draw = () => { if (!raf) raf = requestAnimationFrame(frame); };
+let growAnim = null;   // the tapped bubble grows / shrinks over ~300 ms
+function animateGrow(to) { growTo = to; growAnim = {from: grow, to, t0: performance.now(), ms: 300}; draw(); }
+function frame(now) { raf = 0; if (fly) fly.step(now);
+  if (growAnim) { const t = Math.min(1, (now - growAnim.t0) / growAnim.ms), k = 1 - (1 - t) ** 3; grow = growAnim.from + (growAnim.to - growAnim.from) * k;
+    if (t >= 1) { grow = growAnim.to; growAnim = null; if (!growTo && sel?.closing) sel = null; } }
+  paint(); if (fly || growAnim) draw(); }
+
+/* ---------- drawing ---------- */
+function shapePath(c, shape, x, y, r) { c.beginPath();
+  if (shape === "diamond") { c.moveTo(x, y - r * 1.15); c.lineTo(x + r * 1.15, y); c.lineTo(x, y + r * 1.15); c.lineTo(x - r * 1.15, y); c.closePath(); }
+  else if (shape === "triangle") { c.moveTo(x, y - r * 1.2); c.lineTo(x + r * 1.1, y + r * .85); c.lineTo(x - r * 1.1, y + r * .85); c.closePath(); }
+  else if (shape === "square") { c.rect(x - r * .95, y - r * .95, r * 1.9, r * 1.9); }
+  else c.arc(x, y, r, 0, Math.PI * 2); }
+function icon(n, x, y, r, alpha = 1) { const t = TYPES[n.net] || TYPES.meshtastic; ctx.globalAlpha = alpha;
+  shapePath(ctx, n.infra ? t.shape : "circle", x, y, n.infra ? r : r * .55); ctx.fillStyle = color(n.net); ctx.fill();
+  if (n.infra) { ctx.lineWidth = 1.4; ctx.strokeStyle = "#f4f8f9"; ctx.stroke(); } ctx.globalAlpha = 1; }
+function halo(text, x, y, font, fill = "#dbe6e8") { ctx.font = font; ctx.lineWidth = 3.2; ctx.strokeStyle = "#0b161b"; ctx.lineJoin = "round"; ctx.strokeText(text, x, y); ctx.fillStyle = fill; ctx.fillText(text, x, y); }
+function paintBase() {
+  ctx.fillStyle = "#0a1820"; ctx.fillRect(0, 0, W, H);
+  const land = basemap?.land || [];
+  if (land.length) { ctx.fillStyle = "#1a2b31"; ctx.strokeStyle = "#5d7b86"; ctx.lineWidth = 1.2;
+    for (const ring of land) { ctx.beginPath(); ring.forEach((v, i) => { const p = proj(v[1], v[0]); i ? ctx.lineTo(...p) : ctx.moveTo(...p); }); ctx.closePath(); ctx.fill(); ctx.stroke(); } }
+  else if (outline) { ctx.fillStyle = "#17272d"; ctx.strokeStyle = "#53666d"; ctx.lineWidth = 1.2;
+    for (const f of (outline.type === "Feature" ? [outline] : (outline.features || []))) { const g = f.geometry; if (!g) continue;
+      for (const poly of g.type === "Polygon" ? [g.coordinates] : g.type === "MultiPolygon" ? g.coordinates : []) for (const ring of poly) { ctx.beginPath(); ring.forEach((v, i) => { const p = proj(v[1], v[0]); i ? ctx.lineTo(...p) : ctx.moveTo(...p); }); ctx.closePath(); ctx.fill(); ctx.stroke(); } } }
+  const shields = [];
+  for (const rd of basemap?.roads || []) { if (rd.c === 2 && view.km > 160) continue;
+    ctx.beginPath(); rd.p.forEach((v, i) => { const p = proj(v[1], v[0]); i ? ctx.lineTo(...p) : ctx.moveTo(...p); });
+    ctx.strokeStyle = rd.c === 1 ? "#55707a" : "#3f565f"; ctx.lineWidth = rd.c === 1 ? (view.km < 80 ? 2.4 : 1.6) : 1.2; ctx.stroke();
+    if (view.km <= 90) { const m = proj(rd.p[rd.p.length >> 1][1], rd.p[rd.p.length >> 1][0]); if (m[0] > 20 && m[0] < W - 20 && m[1] > 20 && m[1] < H - 20 && !shields.some(s => s.ref === rd.ref && Math.hypot(s.x - m[0], s.y - m[1]) < 140)) shields.push({ref: rd.ref, x: m[0], y: m[1]}); } }
+  return shields;
+}
+function paintLabels(shields, boxes, top) {
+  ctx.textAlign = "center"; ctx.textBaseline = "middle";
+  if (!top) for (const s of shields) { ctx.font = "700 10px system-ui"; const w = ctx.measureText(s.ref).width + 8, b = [s.x - w / 2, s.y - 8, w, 16];
+    if (boxes.some(o => b[0] < o[0] + o[2] && o[0] < b[0] + b[2] && b[1] < o[1] + o[3] && o[1] < b[1] + b[3])) continue; boxes.push(b);
+    ctx.fillStyle = s.ref.startsWith("I-") ? "#24508f" : s.ref.startsWith("US") ? "#e8e8e8" : "#2c6b45"; ctx.strokeStyle = "#d7e2e4"; ctx.lineWidth = 1;
+    ctx.beginPath(); ctx.roundRect ? ctx.roundRect(...b, 4) : ctx.rect(...b); ctx.fill(); ctx.stroke(); ctx.fillStyle = s.ref.startsWith("US") ? "#111" : "#fff"; ctx.fillText(s.ref, s.x, s.y + .5); }
+  const lab = labelsFor(places, view.km), bb = bounds(40);
+  for (const p of lab) { if ((p[3] <= 2) !== top) continue; if (p[1] < bb.s || p[1] > bb.n || p[2] < bb.w || p[2] > bb.e) continue;
+    const [x, y] = proj(p[1], p[2]), font = p[3] === 1 ? "800 13px system-ui" : p[3] === 2 ? "700 12px system-ui" : p[4] === "neighbourhood" ? "italic 600 11px system-ui" : "600 11px system-ui";
+    ctx.font = font; const w = ctx.measureText(p[0]).width + 6, b = [x - w / 2, y - 8, w, 16];
+    if (!top && boxes.some(o => b[0] < o[0] + o[2] && o[0] < b[0] + b[2] && b[1] < o[1] + o[3] && o[1] < b[1] + b[3])) continue;
+    if (top && boxes.some(o => o.top && b[0] < o[0] + o[2] && o[0] < b[0] + b[2] && b[1] < o[1] + o[3] && o[1] < b[1] + b[3])) continue; b.top = top; boxes.push(b);
+    halo(p[0], x, y, font, p[3] <= 2 ? "#f1f6f6" : "#c3d1d4"); lastLabels.push(p[0]); }
+}
+function visibleNodes() { const bb = bounds(60), out = [];
+  for (const n of graph.nodes.values()) { if (!ui.nets.has(n.net) || n.lat < bb.s || n.lat > bb.n || n.lon < bb.w || n.lon > bb.e) continue; out.push(n); } return out; }
+function ringSegments(x, y, r, byNet, total, lw) { let a0 = -Math.PI / 2;
+  for (const k of TYPE_ORDER) { const v = byNet[k]; if (!v) continue; const a1 = a0 + v / total * Math.PI * 2;
+    ctx.beginPath(); ctx.arc(x, y, r, a0, a1); ctx.strokeStyle = color(k); ctx.lineWidth = lw; ctx.stroke(); a0 = a1; } }
+function bubbleR(count) { return Math.min(22, 11.5 + 2.8 * Math.log2(count)); }
+function paintBubble(c, extra = 0) { const r = bubbleR(c.count) * (1 + extra);
+  ctx.beginPath(); ctx.arc(c.x, c.y, r, 0, Math.PI * 2); ctx.fillStyle = "#0e1c21ee"; ctx.fill();
+  ringSegments(c.x, c.y, r - 2.5, c.byNet, c.count, 5);
+  ctx.textAlign = "center"; ctx.textBaseline = "middle"; ctx.fillStyle = "#fff"; ctx.font = `800 ${Math.round((c.count > 99 ? 11 : 12.5) * (1 + extra * .6))}px system-ui`; ctx.fillText(String(c.count), c.x, c.y + .5); return r; }
+function typeLine(c, r, boxes) { const parts = TYPE_ORDER.filter(k => c.byNet[k]).map(k => [k, c.byNet[k] + " " + TYPES[k].short]); if (!parts.length) return;
+  ctx.font = "700 10px system-ui"; const ws = parts.map(p => ctx.measureText(p[1]).width), w = ws.reduce((s, v) => s + v, 0) + 6 * (parts.length - 1) + 8, y = c.y + r + 9, b = [c.x - w / 2, y - 7, w, 14];
+  if (boxes.some(o => b[0] < o[0] + o[2] && o[0] < b[0] + b[2] && b[1] < o[1] + o[3] && o[1] < b[1] + b[3])) return; boxes.push(b);
+  ctx.fillStyle = "#0b161bd9"; ctx.beginPath(); ctx.roundRect ? ctx.roundRect(...b, 6) : ctx.rect(...b); ctx.fill();
+  let x = b[0] + 4; ctx.textAlign = "left"; parts.forEach((p, i) => { ctx.fillStyle = color(p[0]); ctx.fillText(p[1], x, y + .5); x += ws[i] + 6; }); ctx.textAlign = "center"; }
+const edgeVisible = (e, allowed) => { const a = graph.nodes.get(e.a), b = graph.nodes.get(e.b); return allowed.has(e.state.grade) && ui.grades.has(e.state.grade) && ui.nets.has(a.net) && ui.nets.has(b.net) && !(ui.hideStale && e.state.stale); };
+function paint() {
+  if (!graph) return;
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  const shields = paintBase(), boxes = [];
+  const vis = visibleNodes(), clustered = view.km > ZOOM.clusterOffKm;
+  const pts = vis.map(n => { const p = proj(n.lat, n.lon); return {id: n.id, net: n.net, x: p[0], y: p[1], w: n.infra ? 1 : 0}; });
+  const clusters = clustered ? cluster(pts, 64) : pts.map(p => ({x: p.x, y: p.y, ids: [p.id], count: 1, byNet: {[p.net]: 1}, infra: p.w}));
+  const owner = new Map(); clusters.forEach((c, i) => c.ids.forEach(id => owner.set(id, i)));
+  // reserve bubble areas so labels avoid them
+  for (const c of clusters) if (c.count > 1) { const r = bubbleR(c.count); boxes.push([c.x - r, c.y - r, 2 * r, 2 * r]); }
+  lastLabels = []; lastEdgeGrades = new Set(); const labelBoxes = boxes.slice(); paintLabels(shields, labelBoxes, false);
+  if (ui.lines) {
+    const allowed = gradesAt(view.km), drawn = new Map();
+    const order = graph.edges.filter(e => edgeVisible(e, allowed) && (owner.has(e.a) || owner.has(e.b))).sort((x, y) => GRADES[y.state.grade].rank - GRADES[x.state.grade].rank);
+    for (const e of order) { const a = graph.nodes.get(e.a), b = graph.nodes.get(e.b), g = GRADES[e.state.grade];
+      let p = proj(a.lat, a.lon), q = proj(b.lat, b.lon);
+      if (clustered) { const ia = owner.get(e.a), ib = owner.get(e.b); if (ia != null && ia === ib) continue;
+        if (ia != null && clusters[ia].count > 1) p = [clusters[ia].x, clusters[ia].y]; if (ib != null && clusters[ib].count > 1) q = [clusters[ib].x, clusters[ib].y];
+        const key = ia + ":" + ib; if (drawn.has(key)) continue; drawn.set(key, 1); }
+      lastEdgeGrades.add(e.state.grade); ctx.beginPath(); ctx.moveTo(...p); ctx.lineTo(...q); ctx.strokeStyle = LINE[e.state.grade] || color(a.net);
+      ctx.globalAlpha = (e.state.stale ? 0.08 : e.state.opacity) * (view.km > 40 ? .22 : clustered ? .55 : 1) * (e.state.grade === "plausible" && view.km > ZOOM.edgesAllKm ? .5 : 1);
+      ctx.lineWidth = view.km > 40 ? 1 : Math.max(.8, g.width * (clustered ? .7 : 1)); ctx.setLineDash(g.dash); ctx.stroke();
+      if (e.directed && !clustered) { const ang = Math.atan2(q[1] - p[1], q[0] - p[0]), L = 7; ctx.setLineDash([]); ctx.beginPath(); ctx.moveTo(...q); ctx.lineTo(q[0] - L * Math.cos(ang - .5), q[1] - L * Math.sin(ang - .5)); ctx.lineTo(q[0] - L * Math.cos(ang + .5), q[1] - L * Math.sin(ang + .5)); ctx.closePath(); ctx.fillStyle = ctx.strokeStyle; ctx.fill(); } }
+    ctx.setLineDash([]); ctx.globalAlpha = 1; }
+  if (route) { ctx.beginPath(); route.nodes.forEach((id, i) => { const n = graph.nodes.get(id), p = proj(n.lat, n.lon); i ? ctx.lineTo(...p) : ctx.moveTo(...p); });
+    ctx.strokeStyle = route.observed ? "#7ee0a8" : "#ffc56b"; ctx.lineWidth = 4.5; ctx.setLineDash(route.observed ? [] : [9, 6]); ctx.stroke(); ctx.setLineDash([]); }
+  const now = Date.now() / 1000, rIcon = view.km > 30 ? 6.5 : view.km > 8 ? 7.5 : 9;
+  // personal devices first (small), then infrastructure, then bubbles on top
+  const singles = clusters.filter(c => c.count === 1).map(c => graph.nodes.get(c.ids[0])).sort((a, b) => (a.infra ? 1 : 0) - (b.infra ? 1 : 0));
+  for (const n of singles) { const p = proj(n.lat, n.lon); icon(n, p[0], p[1], rIcon, Math.max(.45, 1 - Math.max(0, now - (n.seen || now)) / 86400 / 14)); }
+  const lb = clusters.filter(c => c.count > 1).map(c => { const r = bubbleR(c.count); return [c.x - r, c.y - r, 2 * r, 2 * r]; });
+  const bubbles = clusters.filter(c => c.count > 1).sort((a, b) => a.count - b.count);
+  for (const c of bubbles) paintBubble(c);
+  for (const c of bubbles.slice().reverse()) typeLine(c, bubbleR(c.count), lb);
+  paintLabels([], labelBoxes, true);
+  for (const n of [routeStart]) if (n && (!sel || sel.id !== n.id)) { const p = proj(n.lat, n.lon); ctx.lineWidth = 2.5; ctx.strokeStyle = "#fff"; ctx.beginPath(); ctx.arc(...p, rIcon + 5, 0, Math.PI * 2); ctx.stroke(); }
+  if (me) { const p = proj(me.lat, me.lon), ar = Math.max(10, (me.acc || 0) / 1000 * ppk());
+    ctx.beginPath(); ctx.arc(...p, ar, 0, Math.PI * 2); ctx.fillStyle = "rgba(47,128,255,.16)"; ctx.fill(); ctx.lineWidth = 1.2; ctx.strokeStyle = "rgba(120,170,255,.7)"; ctx.stroke();
+    ctx.beginPath(); ctx.arc(...p, 8, 0, Math.PI * 2); ctx.fillStyle = "#2f80ff"; ctx.fill(); ctx.lineWidth = 3; ctx.strokeStyle = "#fff"; ctx.stroke(); }
+  else if (ref?.kind === "place") { const p = proj(ref.lat, ref.lon); ctx.beginPath(); ctx.moveTo(p[0], p[1]); ctx.arc(p[0], p[1] - 14, 7, Math.PI * .75, Math.PI * 2.25); ctx.closePath(); ctx.fillStyle = "#ff5d8f"; ctx.fill(); ctx.lineWidth = 2; ctx.strokeStyle = "#fff"; ctx.stroke(); }
+  // the tapped node or bubble: drawn last, enlarged (animated) so it stands out
+  let anchor = null;
+  if (sel) { const g = 1 + 1.4 * grow;
+    if (sel.kind === "node") { const n = graph.nodes.get(sel.id); if (n) { const p = proj(n.lat, n.lon), r = rIcon * g;
+      ctx.beginPath(); ctx.arc(...p, r + 9, 0, Math.PI * 2); ctx.fillStyle = "rgba(255,255,255,.16)"; ctx.fill(); ctx.lineWidth = 2.5; ctx.strokeStyle = "#fff"; ctx.stroke();
+      shapePath(ctx, n.infra ? (TYPES[n.net] || TYPES.meshtastic).shape : "circle", p[0], p[1], r); ctx.fillStyle = color(n.net); ctx.fill(); ctx.lineWidth = 2; ctx.strokeStyle = "#f4f8f9"; ctx.stroke(); anchor = {x: p[0], y: p[1], r: r + 9}; } }
+    else { const p = proj(sel.lat, sel.lon), c = {x: p[0], y: p[1], count: sel.ids.length, byNet: sel.byNet};
+      ctx.globalAlpha = .9; const r = paintBubble(c, .9 * grow); ctx.globalAlpha = 1; ctx.beginPath(); ctx.arc(p[0], p[1], r + 4, 0, Math.PI * 2); ctx.lineWidth = 2.5; ctx.strokeStyle = "#fff"; ctx.stroke(); anchor = {x: p[0], y: p[1], r: r + 4}; } }
+  placeBlip(anchor);
+  paintScale();
+  lastClusters = clusters.map(c => ({x: c.x, y: c.y, count: c.count, byNet: c.byNet, ids: c.ids, r: c.count > 1 ? bubbleR(c.count) : rIcon}));
+}
+function paintScale() { const target = W * .28, kmPer = target / ppk(), mi = kmPer / 1.609344, steps = [.1, .2, .5, 1, 2, 5, 10, 20, 50, 100, 200];
+  const s = steps.reduce((b, v) => v <= mi ? v : b, steps[0]), px = s * 1.609344 * ppk(), x = 12, y = H - 70;
+  ctx.strokeStyle = "#e6eef0"; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(x, y - 5); ctx.lineTo(x, y); ctx.lineTo(x + px, y); ctx.lineTo(x + px, y - 5); ctx.stroke();
+  ctx.textAlign = "left"; ctx.textBaseline = "bottom"; halo(s + " mi", x + 4, y - 3, "700 10px system-ui"); }
+
+/* ---------- selection, blip ---------- */
+function refText(km) { return km == null ? "" : me ? fmtDistance(km) + " from you" : ref ? fmtDistance(km) + " from " + ref.label : ""; }
+function blipHTML() {
+  if (sel.kind === "node") { const n = graph.nodes.get(sel.id), b = bestLink(links, n.id), km = ref ? distanceKm(ref, n) : null;
+    const title = n.infra ? esc(n.name || n.id) : "Personal device (unnamed, ~1 km)";
+    return `<b>${title}</b><div class="k">${esc(TYPES[n.net]?.label || n.net)} · ${esc(n.kind)}</div>` +
+      `<div>Best link: ${b.grade ? `<span class="gtag" style="background:${GCOL[b.grade]}">${esc(b.text)}</span>` : "none"} · ${b.count} link${b.count === 1 ? "" : "s"}</div>` +
+      `<div>Last seen ${esc(hourAgo(n.seen))}</div><div>${km == null ? `<span class="k">Tap ◎ Locate me for distance</span>` : esc(refText(km))}</div>` +
+      `<button id="blipmore">Details &amp; route ›</button>`; }
+  const ns = sel.ids.map(id => graph.nodes.get(id)), best = ns.map(n => bestLink(links, n.id).grade).filter(Boolean).sort((a, b) => GRADES[a].rank - GRADES[b].rank)[0];
+  const linkCount = ns.reduce((s, n) => s + bestLink(links, n.id).count, 0), seen = Math.max(...ns.map(n => n.seen || 0));
+  const near = ref ? Math.min(...ns.map(n => distanceKm(ref, n))) : null;
+  return `<b>${sel.ids.length} nodes here</b><div class="k">${TYPE_ORDER.filter(k => sel.byNet[k]).map(k => `<span style="color:${color(k)}">${sel.byNet[k]} ${esc(TYPES[k].label)}</span>`).join(" · ")}</div>` +
+    `<div>Best link: ${best ? `<span class="gtag" style="background:${GCOL[best]}">${esc(best)}</span>` : "none"} · ${linkCount} link ends</div><div>Newest heard ${esc(hourAgo(seen))}</div>` +
+    `<div>${near == null ? `<span class="k">Tap ◎ Locate me for distance</span>` : "Nearest " + esc(refText(near))}</div><button id="blipzoom">Zoom in to split ›</button>`;
+}
+function placeBlip(a) { const b = $("blip");
+  if (!a || !sel || sel.closing) { b.style.display = "none"; return; }
+  if (b.dataset.for !== sel.key) { b.innerHTML = blipHTML(); b.dataset.for = sel.key;
+    $("blipmore")?.addEventListener("click", () => { tab("info"); ($("sheet").classList.remove("peek"), $("sheet").classList.add("full")); });
+    $("blipzoom")?.addEventListener("click", () => flyTo({lat: sel.lat, lon: sel.lon, km: Math.max(ZOOM.clusterOffKm * .9, view.km / 3)})); }
+  b.style.display = "block"; const bw = b.offsetWidth, bh = b.offsetHeight;
+  let x = a.x + a.r + 8, y = a.y - bh / 2; if (x + bw > W - 6) x = a.x - a.r - 8 - bw; if (x < 6) { x = Math.max(6, Math.min(W - bw - 6, a.x - bw / 2)); y = a.y + a.r + 8; if (y + bh > H - 60) y = a.y - a.r - 8 - bh; }
+  b.style.left = Math.round(x) + "px"; b.style.top = Math.round(Math.max(6, Math.min(H - bh - 6, y))) + "px"; }
+function selectNode(n, {flyKm = null} = {}) {
+  sel = {kind: "node", id: n.id, key: "n:" + n.id}; grow = 0; animateGrow(1); choose(n);
+  flyTo({lat: n.lat, lon: n.lon, km: flyKm ?? selectZoomKm(view.km)});
+}
+function selectCluster(c) { const ns = c.ids.map(id => graph.nodes.get(id)), lat = ns.reduce((s, n) => s + n.lat, 0) / ns.length, lon = ns.reduce((s, n) => s + n.lon, 0) / ns.length;
+  sel = {kind: "cluster", ids: c.ids, byNet: c.byNet, lat, lon, key: "c:" + c.ids.length + ":" + c.ids[0]}; grow = 0; animateGrow(1);
+  flyTo({lat, lon, km: selectZoomKm(view.km)}); }
+function deselect() { if (!sel) return; sel.closing = true; animateGrow(0); $("blip").style.display = "none"; draw(); }
+function hit(x, y) { let best = null, bd = Infinity;
+  for (const c of lastClusters) { const d = Math.hypot(c.x - x, c.y - y), lim = Math.max(24, c.r + 6); if (d > lim) continue;
+    const n = c.count === 1 ? graph.nodes.get(c.ids[0]) : null, score = d - (c.count > 1 ? 4 : n?.infra ? 6 : 0); if (score < bd) { bd = score; best = c; } }
+  return best; }
 function nodeEdges(n) { const c = {}; for (const e of graph.edges) if (e.a === n.id || e.b === n.id) c[e.state.grade] = (c[e.state.grade] || 0) + 1; return c; }
 function choose(n) {
-  selected = n; tab("info");
-  const c = nodeEdges(n), seen = n.seen ? ago(Date.now() - n.seen * 1000) : "unknown";
+  selected = n;
+  const c = nodeEdges(n), seen = hourAgo(n.seen);
   const title = n.infra ? esc(n.name || n.id) : "Personal device (unnamed, ~1 km)";
   $("detail").innerHTML = `<b>${title}</b> · ${esc(NETS[n.net] || n.net)} · ${esc(n.kind)}<br>${esc(n.radio)}${n.radio_assumed ? " (preset assumed)" : ""} · last heard ${seen}<br>Sources: ${esc((n.sources || []).join(", "))}<br>Edges: ${GRADE_ORDER.filter(g => c[g]).map(g => `${c[g]} ${g}`).join(" · ") || "none"}`;
   $("routeFrom").disabled = false; $("routeTo").disabled = !routeStart || routeStart.id === n.id; draw();
@@ -114,8 +301,61 @@ function showRoute() {
     `<span class="tag ${r.observed ? "obs" : "est"}">${r.label.toUpperCase()}</span> ${r.edges.length} hop${r.edges.length === 1 ? "" : "s"} · ${r.edges.reduce((s, e) => s + (e.km || 0), 0).toFixed(1)} km<br>${esc(r.summary)}`;
   draw();
 }
+
+/* ---------- near you / resources in view ---------- */
+const typeSvg = (net, s = 22) => { const t = TYPES[net] || TYPES.meshtastic, c = color(net), h = s / 2, r = s * .34;
+  const shape = t.shape === "diamond" ? `<path d="M${h} ${h - r * 1.15}L${h + r * 1.15} ${h}L${h} ${h + r * 1.15}L${h - r * 1.15} ${h}Z"/>` : t.shape === "triangle" ? `<path d="M${h} ${h - r * 1.2}L${h + r * 1.1} ${h + r * .85}L${h - r * 1.1} ${h + r * .85}Z"/>` : t.shape === "square" ? `<rect x="${h - r}" y="${h - r}" width="${2 * r}" height="${2 * r}"/>` : `<circle cx="${h}" cy="${h}" r="${r}"/>`;
+  return `<svg width="${s}" height="${s}" viewBox="0 0 ${s} ${s}" aria-hidden="true"><g fill="${c}" stroke="#f4f8f9" stroke-width="1.3">${shape}</g></svg>`; };
+function resRow(r, pin) { return `<button class="res${pin ? " pin" : ""}" data-id="${esc(r.id)}">${typeSvg(r.net)}<span class="mid"><span class="nm">${esc(r.name)}</span><br><span class="sub2">${esc(r.type)}${pin ? " · " + esc(r.radio) : ""} · ${r.grade ? `<span class="gtag" style="background:${GCOL[r.grade]}">${esc(r.gradeText)}</span>` : "no links"} · seen ${esc(r.seen)}</span></span><span class="dist">${esc(r.dist)}</span></button>`; }
+function scheduleNear() { clearTimeout(nearTimer); nearTimer = setTimeout(renderNear, 160); }
+function renderNear() { if (!graph) return;
+  const center = {lat: view.lat, lon: view.lon}, from = ref || center;
+  $("nearref").textContent = me ? "Nearest to you" + (me.acc ? ` (±${me.acc < 1000 ? Math.round(me.acc) + " m" : (me.acc / 1000).toFixed(1) + " km"})` : "") : ref ? "Nearest to " + ref.label : "Resources in view, nearest the map centre";
+  $("forgetme").style.display = ref ? "" : "none"; $("forgetme").textContent = me ? "Stop using location" : "Clear place";
+  const pins = pinnedResources(graph, from, {idx: links});
+  $("pinned").innerHTML = `<div class="sect">Always on air · nearest</div>` + pins.map(r => resRow(r, true)).join("");
+  const rows = nearResources(graph, from, {nets: ui.nets, idx: links, limit: 25, bounds: ref ? null : bounds()}).filter(r => r.net !== "nwr");
+  lastNear = rows;
+  $("meshhead").textContent = ref ? "Mesh & APRS resources · nearest first" : `Mesh & APRS resources in view (${rows.length >= 25 ? "25+" : rows.length})`;
+  $("nearlist").innerHTML = rows.length ? rows.map(r => resRow(r, false)).join("") : `<div class="small">No resources in view. Zoom out or tap ◎ Locate me.</div>`;
+}
+$("sheet").addEventListener("click", e => { const b = e.target.closest(".res"); if (!b) return; const n = graph.nodes.get(b.dataset.id); if (n) selectNode(n, {flyKm: Math.min(view.km, 3)}); });
+$("forgetme").onclick = () => { me = null; ref = null; $("locate").classList.remove("on"); $("locate").textContent = "◎ Locate me"; renderNear(); draw(); };
+
+/* ---------- locate me (on tap only) and offline place search ---------- */
+function locMsg(t) { const m = $("locmsg"); m.textContent = t; m.style.display = t ? "block" : "none"; clearTimeout(locMsg.t); if (t) locMsg.t = setTimeout(() => { m.style.display = "none"; }, 6000); }
+function fallbackToSearch(why) { locMsg(why + " Type a place or ZIP instead."); tab("find"); ($("sheet").classList.remove("peek"), $("sheet").classList.add("full")); setTimeout(() => $("q").focus(), 50); }
+$("locate").onclick = () => {
+  if (me) { flyTo({lat: me.lat, lon: me.lon, km: Math.min(view.km, ZOOM.locateKm)}, {save: false}); return; }
+  if (!navigator.geolocation) { fallbackToSearch("This browser has no location."); return; }
+  const b = $("locate"); b.disabled = true; b.textContent = "◎ Locating…";
+  navigator.geolocation.getCurrentPosition(pos => {
+    b.disabled = false; b.classList.add("on"); b.textContent = "◎ You";
+    me = {lat: pos.coords.latitude, lon: pos.coords.longitude, acc: pos.coords.accuracy || 0};
+    ref = {lat: me.lat, lon: me.lon, label: "you", kind: "me"}; deselect();
+    const inside = me.lat > 32.3 && me.lat < 36 && me.lon > -121.5 && me.lon < -113.8;
+    locMsg(inside ? "" : "You’re outside the mapped SoCal area; distances are still measured from you.");
+    flyTo({lat: me.lat, lon: me.lon, km: me.acc > 2000 ? 10 : ZOOM.locateKm}, {save: false});   // the fix never reaches storage
+    renderNear();
+  }, err => { b.disabled = false; b.textContent = "◎ Locate me";
+    fallbackToSearch(err && err.code === 1 ? "Location permission is off for this page." : "Couldn’t get a location fix."); },
+  {enableHighAccuracy: true, timeout: 12000, maximumAge: 60000});
+};
+$("findfab").onclick = () => { tab("find"); ($("sheet").classList.remove("peek"), $("sheet").classList.add("full")); setTimeout(() => $("q").focus(), 50); };
+function renderFind() { const res = searchPlaces(places, $("q").value, 8);
+  $("findres").innerHTML = res.map((r, i) => `<button class="res" data-place="${i}"><span class="mid"><span class="nm">${esc(r.label)}</span><br><span class="sub2">${esc(r.kind === "zip" ? "ZIP code" : r.kind)}</span></span></button>`).join("") ||
+    ($("q").value.trim() ? `<div class="small">No match in the bundled SoCal list.</div>` : "");
+  $("findres").onclick = e => { const b = e.target.closest("[data-place]"); if (!b) return; const r = res[+b.dataset.place]; pickPlace(r); }; }
+function pickPlace(r) { me = null; $("locate").classList.remove("on"); $("locate").textContent = "◎ Locate me";
+  ref = {lat: r.lat, lon: r.lon, label: r.kind === "zip" ? r.label : r.name, kind: "place"}; deselect();
+  flyTo({lat: r.lat, lon: r.lon, km: 10}); tab("near"); renderNear(); }
+$("q").addEventListener("input", renderFind);
+$("q").addEventListener("keydown", e => { if (e.key === "Enter") { const r = searchPlaces(places, $("q").value, 1)[0]; if (r) pickPlace(r); } });
+$("forgetview").onclick = () => { try { localStorage.removeItem(VIEW_KEY); } catch {} $("forgetview").textContent = "Saved view forgotten"; };
+
+/* ---------- panels ---------- */
 function build(snap) {
-  graph = buildGraph(snap, Date.now()); base = fit(); route = null;
+  graph = buildGraph(snap, Date.now()); links = linkIndex(graph); route = null; fitKm = regionFit().km;
   const age = snapshotAge(graph.snapshot), el = $("age");
   el.className = age.level; el.textContent = "Snapshot " + age.text;
   el.title = "Built " + new Date(graph.snapshot.built).toLocaleString();
@@ -124,40 +364,54 @@ function build(snap) {
   $("meta").textContent = `${graph.nodes.size.toLocaleString()} nodes · ${graph.edges.length.toLocaleString()} edges (${GRADE_ORDER.filter(g => c[g]).map(g => c[g] + " " + g).join(", ")})`;
   $("snapline").textContent = "Snapshot built " + new Date(graph.snapshot.built).toLocaleString() + " (" + age.text + ")";
   $("srcrows").innerHTML = sourceRows(graph.snapshot).map(r => `<tr><td>${esc(r.name)}</td><td class="st-${esc(r.status)}">${esc(r.status)}</td><td>${esc(r.age)}</td><td>${r.nodes ?? ""}</td></tr>${r.detail && r.status !== "ok" ? `<tr><td colspan="4" class="small">${esc(r.detail)}</td></tr>` : ""}`).join("");
-  chips(); draw();
+  chips(); renderNear(); draw();
 }
 function chips() {
-  $("netchips").replaceChildren(...Object.entries(NETS).map(([k, label]) => { const n = [...graph.nodes.values()].filter(x => x.net === k).length; const b = document.createElement("button"); b.className = "chip" + (ui.nets.has(k) ? " active" : ""); b.dataset.net = k; b.textContent = `${label} ${n}`; b.style.borderColor = color(k); b.onclick = () => { ui.nets.has(k) ? ui.nets.delete(k) : ui.nets.add(k); b.classList.toggle("active"); draw(); }; return b; }));
+  $("netchips").replaceChildren(...Object.entries(NETS).map(([k, label]) => { const n = [...graph.nodes.values()].filter(x => x.net === k).length; const b = document.createElement("button"); b.className = "chip" + (ui.nets.has(k) ? " active" : ""); b.dataset.net = k; b.textContent = `${label} ${n}`; b.style.borderColor = color(k); b.onclick = () => { ui.nets.has(k) ? ui.nets.delete(k) : ui.nets.add(k); b.classList.toggle("active"); renderNear(); draw(); }; return b; }));
   $("gradechips").replaceChildren(...GRADE_ORDER.map(g => { const b = document.createElement("button"); b.className = "chip" + (ui.grades.has(g) ? " active" : ""); b.dataset.grade = g; b.textContent = `${g} ${graph.counts[g]}`; b.onclick = () => { ui.grades.has(g) ? ui.grades.delete(g) : ui.grades.add(g); b.classList.toggle("active"); draw(); }; return b; }));
 }
 function legend() {
   const line = g => `<svg width="54" height="14" aria-hidden="true"><rect width="54" height="14" rx="3" fill="#0c171c"/><line x1="4" y1="7" x2="50" y2="7" stroke="${LINE[g] || "#67e8a5"}" stroke-width="${GRADES[g].width}" stroke-dasharray="${GRADES[g].dash.join(",")}" opacity="${.18 + .82 * GRADES[g].confidence}"/></svg>`;
-  $("legend").innerHTML = GRADE_ORDER.map(g => `<div class="legend-row">${line(g)}<span><b>${g}</b> · ${esc(GRADES[g].label)} · half-life ${ago(GRADES[g].halfLifeMs).replace(" ago", "")}</span></div>`).join("") +
-    Object.entries(NETS).map(([k, l]) => `<div class="legend-row"><svg width="54" height="14"><rect width="54" height="14" rx="3" fill="#0c171c"/><circle cx="27" cy="7" r="4.5" fill="${color(k)}" stroke="#e6eef0"/></svg><span>${l} (ringed = infrastructure)</span></div>`).join("") +
+  $("legend").innerHTML = TYPE_ORDER.map(k => `<div class="legend-row"><svg width="54" height="22"><rect width="54" height="22" rx="3" fill="#0c171c"/><g transform="translate(16 0)">${typeSvg(k).replace(/^<svg[^>]*>|<\/svg>$/g, "")}</g></svg><span><b>${esc(TYPES[k].label)}</b> (${TYPES[k].short}) infrastructure · small dots are personal devices</span></div>`).join("") +
+    `<div class="legend-row"><svg width="54" height="22"><rect width="54" height="22" rx="3" fill="#0c171c"/><circle cx="27" cy="11" r="7" fill="#2f80ff" stroke="#fff" stroke-width="2.5"/></svg><span>You (only after you tap Locate me; never stored)</span></div>` +
+    GRADE_ORDER.map(g => `<div class="legend-row">${line(g)}<span><b>${g}</b> · ${esc(GRADES[g].label)} · half-life ${ago(GRADES[g].halfLifeMs).replace(" ago", "")}</span></div>`).join("") +
     `<div class="legend-row"><svg width="54" height="14"><rect width="54" height="14" rx="3" fill="#0c171c"/><line x1="4" y1="7" x2="50" y2="7" stroke="#ffc56b" stroke-width="4" stroke-dasharray="9,6"/></svg><span>Route estimate (any hop not observed)</span></div>`;
+  $("legendmini").innerHTML = TYPE_ORDER.map(k => `<div>${typeSvg(k, 14)}${esc(TYPES[k].label)}</div>`).join("") + `<div><svg width="14" height="14"><circle cx="7" cy="7" r="4.5" fill="#2f80ff" stroke="#fff" stroke-width="2"/></svg>You</div>`;
 }
-function tab(name) { for (const b of document.querySelectorAll("#tabs [data-tab]")) b.classList.toggle("active", b.dataset.tab === name); for (const p of document.querySelectorAll(".pane")) p.classList.toggle("on", p.id === "pane-" + name); $("sheet").classList.remove("collapsed"); }
-for (const b of document.querySelectorAll("#tabs [data-tab]")) b.onclick = () => tab(b.dataset.tab);
-$("collapse").onclick = () => { const c = $("sheet").classList.toggle("collapsed"); $("collapse").textContent = c ? "▴" : "▾"; requestAnimationFrame(size); };
-function zoom(f, x, y) { const old = scale; scale = Math.max(1, Math.min(40, scale * f)); const k = scale / old; panX = (panX + x * dpr - canvas.width / 2) * k - (x * dpr - canvas.width / 2); panY = (panY + y * dpr - canvas.height / 2) * k - (y * dpr - canvas.height / 2); draw(); }
-$("plus").onclick = () => zoom(1.5, canvas.clientWidth / 2, canvas.clientHeight / 2); $("minus").onclick = () => zoom(1 / 1.5, canvas.clientWidth / 2, canvas.clientHeight / 2); $("reset").onclick = () => { scale = 1; panX = panY = 0; draw(); };
-canvas.addEventListener("wheel", e => { e.preventDefault(); const r = canvas.getBoundingClientRect(); zoom(e.deltaY < 0 ? 1.2 : 1 / 1.2, e.clientX - r.left, e.clientY - r.top); }, {passive: false});
+function tab(name) { for (const b of document.querySelectorAll("#tabs [data-tab]")) b.classList.toggle("active", b.dataset.tab === name); for (const p of document.querySelectorAll(".pane")) p.classList.toggle("on", p.id === "pane-" + name); $("sheet").classList.remove("collapsed"); requestAnimationFrame(size); }
+for (const b of document.querySelectorAll("#tabs [data-tab]")) b.onclick = () => { const s = $("sheet"), again = b.classList.contains("active");
+  if (again) { s.classList.contains("full") ? s.classList.replace("full", "peek") : (s.classList.remove("peek"), s.classList.add("full")); } else if (b.dataset.tab !== "near") { s.classList.remove("peek"); s.classList.add("full"); }
+  tab(b.dataset.tab); };
+$("grab").onclick = () => { const s = $("sheet"); s.classList.contains("full") ? s.classList.replace("full", "peek") : (s.classList.remove("peek"), s.classList.add("full")); requestAnimationFrame(size); };
+$("collapse").onclick = () => { const s = $("sheet"), c = s.classList.toggle("collapsed"); if (!c) s.classList.replace("peek", "full"); $("collapse").textContent = c ? "▴" : "▾"; requestAnimationFrame(size); };
+new ResizeObserver(() => size()).observe($("mapwrap"));
+
+/* ---------- gestures ---------- */
+function zoomAt(f, x, y) { const g = unproj(x, y), km = clampKm(view.km / f), k = W / km;
+  view = {km, lon: g.lon - (x - W / 2) / (K0 * KM_LAT * k), lat: g.lat + (y - H / 2) / (KM_LAT * k)}; draw(); scheduleNear(); saveView(); }
+$("plus").onclick = () => zoomAt(1.6, W / 2, H / 2); $("minus").onclick = () => zoomAt(1 / 1.6, W / 2, H / 2);
+$("reset").onclick = () => { deselect(); flyTo(regionFit()); };
+canvas.addEventListener("wheel", e => { e.preventDefault(); const r = canvas.getBoundingClientRect(); zoomAt(e.deltaY < 0 ? 1.25 : 1 / 1.25, e.clientX - r.left, e.clientY - r.top); }, {passive: false});
 const pointers = new Map(); let drag = null, pinch = null;
-canvas.addEventListener("pointerdown", e => { canvas.setPointerCapture?.(e.pointerId); pointers.set(e.pointerId, [e.clientX, e.clientY]);
-  if (pointers.size === 1) drag = {x: e.clientX, y: e.clientY, px: panX, py: panY, moved: false};
-  if (pointers.size === 2) { if (drag) drag.moved = true; const p = [...pointers.values()]; pinch = {d: Math.hypot(p[0][0] - p[1][0], p[0][1] - p[1][1]), s: scale, x: (p[0][0] + p[1][0]) / 2, y: (p[0][1] + p[1][1]) / 2, px: panX, py: panY}; } });
-canvas.addEventListener("pointermove", e => { if (!pointers.has(e.pointerId)) return; pointers.set(e.pointerId, [e.clientX, e.clientY]);
-  const r = canvas.getBoundingClientRect();
-  if (pointers.size === 2 && pinch) { const p = [...pointers.values()], d = Math.hypot(p[0][0] - p[1][0], p[0][1] - p[1][1]), mx = (p[0][0] + p[1][0]) / 2 - r.left, my = (p[0][1] + p[1][1]) / 2 - r.top, ox = pinch.x - r.left, oy = pinch.y - r.top;
-    scale = Math.max(1, Math.min(40, pinch.s * d / Math.max(1, pinch.d))); panX = mx * dpr - canvas.width / 2 - ((ox * dpr - canvas.width / 2 - pinch.px) / pinch.s) * scale; panY = my * dpr - canvas.height / 2 - ((oy * dpr - canvas.height / 2 - pinch.py) / pinch.s) * scale; draw(); }
-  else if (drag) { const dx = e.clientX - drag.x, dy = e.clientY - drag.y; if (Math.hypot(dx, dy) > 6) drag.moved = true; if (drag.moved) { panX = drag.px + dx * dpr; panY = drag.py + dy * dpr; draw(); } } });
+canvas.addEventListener("pointerdown", e => { canvas.setPointerCapture?.(e.pointerId); const r = canvas.getBoundingClientRect(); pointers.set(e.pointerId, [e.clientX - r.left, e.clientY - r.top]); fly = null;
+  if (pointers.size === 1) drag = {x: e.clientX, y: e.clientY, v: {...view}, moved: false};
+  if (pointers.size === 2) { if (drag) drag.moved = true; const p = [...pointers.values()], mx = (p[0][0] + p[1][0]) / 2, my = (p[0][1] + p[1][1]) / 2; pinch = {d: Math.hypot(p[0][0] - p[1][0], p[0][1] - p[1][1]), km: view.km, g: unproj(mx, my)}; } });
+canvas.addEventListener("pointermove", e => { if (!pointers.has(e.pointerId)) return; const r = canvas.getBoundingClientRect(); pointers.set(e.pointerId, [e.clientX - r.left, e.clientY - r.top]);
+  if (pointers.size === 2 && pinch) { const p = [...pointers.values()], d = Math.hypot(p[0][0] - p[1][0], p[0][1] - p[1][1]), mx = (p[0][0] + p[1][0]) / 2, my = (p[0][1] + p[1][1]) / 2;
+    const km = clampKm(pinch.km * Math.max(1, pinch.d) / Math.max(1, d)), k = W / km; view = {km, lon: pinch.g.lon - (mx - W / 2) / (K0 * KM_LAT * k), lat: pinch.g.lat + (my - H / 2) / (KM_LAT * k)}; draw(); }
+  else if (drag) { const dx = e.clientX - drag.x, dy = e.clientY - drag.y; if (Math.hypot(dx, dy) > 6) drag.moved = true;
+    if (drag.moved) { const k = W / drag.v.km; view = {km: drag.v.km, lon: drag.v.lon - dx / (K0 * KM_LAT * k), lat: drag.v.lat + dy / (KM_LAT * k)}; draw(); } } });
 function up(e) { const moved = drag?.moved; pointers.delete(e.pointerId);
-  if (pointers.size === 1) { const [x, y] = [...pointers.values()][0]; pinch = null; drag = {x, y, px: panX, py: panY, moved: true}; return; }
-  if (pointers.size === 0) { pinch = null; if (!moved && graph) { const r = canvas.getBoundingClientRect(), n = hit(e.clientX - r.left, e.clientY - r.top); if (n) choose(n); } drag = null; } }
+  if (pointers.size === 1) { const [x, y] = [...pointers.values()][0], r = canvas.getBoundingClientRect(); pinch = null; drag = {x: x + r.left, y: y + r.top, v: {...view}, moved: true}; return; }
+  if (pointers.size === 0) { pinch = null;
+    if (!moved && graph) { const r = canvas.getBoundingClientRect(), c = hit(e.clientX - r.left, e.clientY - r.top);
+      if (!c) deselect(); else if (c.count === 1) selectNode(graph.nodes.get(c.ids[0])); else selectCluster(c); }
+    else if (moved) { scheduleNear(); saveView(); }
+    drag = null; } }
 canvas.addEventListener("pointerup", up); canvas.addEventListener("pointercancel", up);
 $("routeFrom").onclick = () => { routeStart = selected; route = null; $("route").textContent = "Start set. Tap a destination node, then “Route to here”."; $("routeTo").disabled = true; draw(); };
 $("routeTo").onclick = () => { if (routeStart && selected) showRoute(); };
-$("clear").onclick = () => { routeStart = null; route = null; selected = null; $("routeFrom").disabled = $("routeTo").disabled = true; $("route").textContent = "No route selected."; $("detail").textContent = "Tap a node for details."; draw(); };
+$("clear").onclick = () => { routeStart = null; route = null; selected = null; deselect(); $("routeFrom").disabled = $("routeTo").disabled = true; $("route").textContent = "No route selected."; $("detail").textContent = "Tap a node for details."; draw(); };
 $("links").onclick = () => { ui.lines = !ui.lines; $("links").textContent = ui.lines ? "Lines on" : "Lines off"; $("links").classList.toggle("active", ui.lines); draw(); };
 $("stale").onclick = () => { ui.hideStale = !ui.hideStale; $("stale").classList.toggle("active", ui.hideStale); draw(); };
 async function cachedRemote() { try { const c = await caches.open(DATA_CACHE), r = await c.match(REMOTE); return r ? await r.json() : null; } catch { return null; } }
@@ -170,7 +424,7 @@ $("refresh").onclick = async () => { const b = $("refresh"); b.disabled = true; 
   } catch (e) { $("refreshmsg").textContent = "Refresh unavailable (" + e.message + "). The stored snapshot stays."; }
   finally { b.disabled = false; } };
 let connector = null;
-function renderLive(view) { live = overlayRows(view);
+function renderLive(v) { live = overlayRows(v);
   if (!live.ok) { $("liverows").textContent = "Router answered without overlay data."; return; }
   $("livebadge").style.display = "block"; $("livebadge").textContent = `LIVE · ${live.rows.length} peer${live.rows.length === 1 ? "" : "s"} · mailbox ${live.mailbox}`;
   $("liverows").innerHTML = live.rows.length ? `<table><thead><tr><th>Peer</th><th>Path</th><th>Latency</th><th>Last seen</th></tr></thead><tbody>${live.rows.map(r => `<tr><td>${esc(r.id)}<div class="small">${esc(r.via)}</div></td><td><span class="tag ${r.path === "direct" ? "obs" : "est"}">${esc(r.path)}</span><div class="small">${esc(r.pathClass || r.state)}</div></td><td>${r.rttMs == null ? "—" : r.rttMs + " ms"}</td><td>${esc(r.lastSeen)}</td></tr>`).join("")}</tbody></table>` : "<div class='small'>No overlay peers configured on this node (mailbox and link bridge are off by default).</div>";
@@ -182,9 +436,16 @@ $("liveToggle").onchange = e => {
 addEventListener("resize", size);
 legend();
 try {
-  const [bundled, o, remote] = await Promise.all([fetch("./socal-topology.json").then(r => { if (!r.ok) throw Error("Snapshot HTTP " + r.status); return r.json(); }), fetch("./vendor/ca-outline.json").then(r => r.ok ? r.json() : null).catch(() => null), cachedRemote()]);
-  outline = o; build(newestSnapshot(bundled, remote)); size();
+  const [bundled, o, bm, pl, remote] = await Promise.all([fetch("./socal-topology.json").then(r => { if (!r.ok) throw Error("Snapshot HTTP " + r.status); return r.json(); }),
+    fetch("./vendor/ca-outline.json").then(r => r.ok ? r.json() : null).catch(() => null),
+    fetch("./vendor/socal-basemap.json").then(r => r.ok ? r.json() : null).catch(() => null),
+    fetch("./vendor/socal-places.json").then(r => r.ok ? r.json() : null).catch(() => null), cachedRemote()]);
+  outline = o; basemap = bm; places = pl; size();
+  let saved = null; try { saved = decodeView(localStorage.getItem(VIEW_KEY)); } catch {}
+  view = saved || {...DEFAULT_VIEW};
+  build(newestSnapshot(bundled, remote)); size();
   verifyEngine().then(g => { $("meta").textContent += g.pass ? " · RP13 checks passed" : " · RP13 check warning"; }).catch(() => {});
+  document.body.dataset.view = saved ? "saved" : "default";
   document.body.dataset.ready = "1";
 } catch (e) { $("age").textContent = "No map data"; $("detail").textContent = e.message; document.body.dataset.ready = "error"; }
 </script></body></html>

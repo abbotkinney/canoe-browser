@@ -45,3 +45,14 @@ When the map's assets change, update together: `stateless/sw.js` (asset list + c
 `stateless/patch-manifest.json` (SHA-256), `tests/mobile-map.test.mjs`, `tests/topology-v2.test.mjs`,
 and the headless check `socal/checks/test_topology_page.py`. `tools/socal_crawl.py` is a copy of
 hark-lweb `topology/socal_crawl.py` (canonical).
+
+## v2.1 phone UX (find yourself, resources first)
+
+- **◎ Locate me** asks the browser for a position only when tapped. The fix (blue dot + accuracy ring) lives in page memory only: never sent, logged, stored or put in a URL. The map centres on it at ~8 km across (10 km when accuracy is worse than 2 km).
+- Denied or unavailable location falls back to **Place / ZIP** search, run on the phone against `vendor/socal-places.json` (US Census 2023 Gazetteer places + ZCTA centroids, hand-entered LA neighbourhoods). No geocoder is called.
+- The map opens at the last view the user moved to (localStorage `canoe.topology.view.v1`: centre rounded to 0.01°, width; written only after a pan, zoom or place pick, never from the fix) or a readable LA metro view (~60 km across). "Forget saved map view" is in Info.
+- Zoomed out, nodes are grouped into bubbles (count in the middle, a ring showing the mix by type, and a per-type count line); bubbles split as you zoom and nodes are drawn individually below ~4 km across. Types have shapes as well as colours: MeshCore ◆, Meshtastic ●, APRS ▲, NOAA Weather Radio ■.
+- Lines: above 25 km across only observed / reported / overlay evidence, faded, drawn between bubbles; RF-plausible below 25 km; inferred below 8 km.
+- Tapping a node or bubble enlarges it (animated), zooms one capped step toward it (halves the width, never closer than 6 km on a tap), and shows a blip: type, best link grade, link count, hour-rounded last seen, distance from you. Tapping empty map shrinks it back.
+- **Near** (the default sheet): NOAA weather radio and APRS fixed stations pinned, then mesh resources nearest to you / the chosen place / the map centre (in view). Personal devices are never listed. Tap a row to fly there.
+- Orientation layer `vendor/socal-basemap.json`: Natural Earth 10m land (coastline) and roads (freeways), clipped and simplified (~35 KB). No tile server. Rebuild with `tools/socal_basemap.py`.
