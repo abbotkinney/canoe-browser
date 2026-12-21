@@ -155,6 +155,26 @@ def ux_tests(p, url, shots, check):
     check("UX: geolocation is not requested before the tap", pg.evaluate("__topo.me") is None)
     shot(pg, "ux-initial.png")
 
+    # L-Web spaces: a pinned bubble by Venice (no fix yet) and a Spaces tab of commit-pinned raw.githack links
+    import re
+    sp = pg.evaluate("__topo.spaces.map(s => s.url)")
+    hitb = pg.evaluate("__topo.spacesHit")
+    vx, vy = pg.evaluate("__topo.screenOfLatLon(33.985, -118.4695)")
+    mx, my, mw, mh = map_xy(pg)
+    check("UX: Spaces bubble is pinned above Venice, not scattered as map points", hitb and abs(mx + hitb["x"] - vx) < 1 and 30 < (vy - (my + hitb["y"])) < 60
+          and len(sp) >= 9 and all(re.match(r"^https://raw\.githack\.com/abbotkinney/(canoe-browser|hark-lweb)/[0-9a-f]{40}/", u) for u in sp), (hitb, len(sp)))
+    pg.touchscreen.tap(mx + hitb["x"], my + hitb["y"])
+    pg.wait_for_timeout(300)
+    links = pg.evaluate("[...document.querySelectorAll('#spaceslist a.space')].map(a => [a.textContent, a.href, a.target, a.getBoundingClientRect().height])")
+    names = " | ".join(l[0] for l in links)
+    check("UX: tapping the Spaces bubble opens the Spaces list with every named page", pg.is_visible("#pane-spaces") and len(links) == len(sp)
+          and all(k in names for k in ("Canoe VM", "Ghost", "Rectifier", "Harmony", "Harmony VM", "Daemon cartridge", "Sigils", "Track B node"))
+          and all(l[2] == "_blank" and l[3] >= 44 for l in links), names[:300])
+    shot(pg, "ux-spaces.png")
+    pg.click("#tabs [data-tab=near]")
+    pg.click("#tabs [data-tab=near]")
+    pg.wait_for_timeout(200)
+
     # tap a bubble: it grows, the map zooms in one capped step, a blip summarises it
     km0 = pg.evaluate("__topo.view.km")
     mx, my, mw, mh = map_xy(pg)

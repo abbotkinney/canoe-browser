@@ -1,0 +1,217 @@
+{
+ "schema": "canoe.lweb.spaces/1",
+ "built": "2026-12-21",
+ "note": "L-Web pages built in abbotkinney/canoe-browser and abbotkinney/hark-lweb, each pinned to a commit and served by raw.githack. Every path was checked to exist at that commit and to answer HTTP 200 on 2026-12-21. Spaces have no location.",
+ "spaces": [
+  {
+   "name": "Canoe VM",
+   "title": "Canoe · VM",
+   "repo": "abbotkinney/canoe-browser",
+   "branch": "feature/canoe-vm-serial",
+   "path": "stateless/vm/index.html",
+   "commit": "0ad13a7a758d0e8e9e6435cfd2a4fe62907b198f",
+   "kind": "vm",
+   "url": "https://raw.githack.com/abbotkinney/canoe-browser/0ad13a7a758d0e8e9e6435cfd2a4fe62907b198f/stateless/vm/index.html"
+  },
+  {
+   "name": "Ghost",
+   "title": "GhostSDR Stateless LoRa Browser",
+   "repo": "abbotkinney/canoe-browser",
+   "branch": "ghost-stateless",
+   "path": "ghost/index.html",
+   "commit": "cd44c600eb296fa608656fada761be2a3e168095",
+   "kind": "ghost",
+   "url": "https://raw.githack.com/abbotkinney/canoe-browser/cd44c600eb296fa608656fada761be2a3e168095/ghost/index.html"
+  },
+  {
+   "name": "Ghost · stateless LoRa browser (Canoe)",
+   "title": "GhostSDR Stateless LoRa Browser",
+   "repo": "abbotkinney/canoe-browser",
+   "branch": "ghost-stateless",
+   "path": "stateless/ghost.html",
+   "commit": "cd44c600eb296fa608656fada761be2a3e168095",
+   "kind": "ghost",
+   "url": "https://raw.githack.com/abbotkinney/canoe-browser/cd44c600eb296fa608656fada761be2a3e168095/stateless/ghost.html"
+  },
+  {
+   "name": "Ghost branch · Canoe shell",
+   "title": "Canoe — Stateless",
+   "repo": "abbotkinney/canoe-browser",
+   "branch": "ghost-stateless",
+   "path": "stateless/index.html",
+   "commit": "cd44c600eb296fa608656fada761be2a3e168095",
+   "kind": "ghost",
+   "url": "https://raw.githack.com/abbotkinney/canoe-browser/cd44c600eb296fa608656fada761be2a3e168095/stateless/index.html"
+  },
+  {
+   "name": "Rectifier",
+   "title": "Rectifier",
+   "repo": "abbotkinney/canoe-browser",
+   "branch": "rectifier",
+   "path": "stateless/rectifier/index.html",
+   "commit": "671726201e5b4384a4be890d714bf9d32225a263",
+   "kind": "tool",
+   "url": "https://raw.githack.com/abbotkinney/canoe-browser/671726201e5b4384a4be890d714bf9d32225a263/stateless/rectifier/index.html"
+  },
+  {
+   "name": "Harmony",
+   "title": "Harmony OS · stateless link",
+   "repo": "abbotkinney/hark-lweb",
+   "branch": "lweb-v3-hhvm",
+   "path": "web/harmony/index.html",
+   "commit": "4397a254c895d1d9468d1f99115438d7e34dabdb",
+   "kind": "harmony",
+   "url": "https://raw.githack.com/abbotkinney/hark-lweb/4397a254c895d1d9468d1f99115438d7e34dabdb/web/harmony/index.html"
+  },
+  {
+   "name": "Harmony VM",
+   "title": "Harmony / HHVM-64 · VM iterations",
+   "repo": "abbotkinney/hark-lweb",
+   "branch": "harmony-vm-pages",
+   "path": "web/vm/index.html",
+   "commit": "3f9619c5e476a40bb8beb265a836ecf00a954678",
+   "kind": "vm",
+   "url": "https://raw.githack.com/abbotkinney/hark-lweb/3f9619c5e476a40bb8beb265a836ecf00a954678/web/vm/index.html"
+  },
+  {
+   "name": "Harmony VM · Q6 sled",
+   "title": "Hyperbit Q6 sled VM · antipodal reverse execution",
+   "repo": "abbotkinney/hark-lweb",
+   "branch": "harmony-vm-pages",
+   "path": "web/vm/q6-sled.html",
+   "commit": "3f9619c5e476a40bb8beb265a836ecf00a954678",
+   "kind": "vm",
+   "url": "https://raw.githack.com/abbotkinney/hark-lweb/3f9619c5e476a40bb8beb265a836ecf00a954678/web/vm/q6-sled.html"
+  },
+  {
+   "name": "Harmony VM · Q32 computing",
+   "title": "HHVM-64 · Q32 computing (doc machine + WASM conformance)",
+   "repo": "abbotkinney/hark-lweb",
+   "branch": "harmony-vm-pages",
+   "path": "web/vm/q32-computing.html",
+   "commit": "3f9619c5e476a40bb8beb265a836ecf00a954678",
+   "kind": "vm",
+   "url": "https://raw.githack.com/abbotkinney/hark-lweb/3f9619c5e476a40bb8beb265a836ecf00a954678/web/vm/q32-computing.html"
+  },
+  {
+   "name": "Harmony VM · stateless server",
+   "title": "Harmony v2 · stateless server, sealed state in the link",
+   "repo": "abbotkinney/hark-lweb",
+   "branch": "harmony-vm-pages",
+   "path": "web/vm/stateless-server.html",
+   "commit": "3f9619c5e476a40bb8beb265a836ecf00a954678",
+   "kind": "vm",
+   "url": "https://raw.githack.com/abbotkinney/hark-lweb/3f9619c5e476a40bb8beb265a836ecf00a954678/web/vm/stateless-server.html"
+  },
+  {
+   "name": "Daemon cartridge (game)",
+   "title": "LWEB // Goetic Daemon Cartridge v2.0 (Complete)",
+   "repo": "abbotkinney/hark-lweb",
+   "branch": "game-daemon-cartridge",
+   "path": "game/daemon-cartridge.html",
+   "commit": "f064fe361e7827c8c4bb1ebdb2025a41c187dfe6",
+   "kind": "game",
+   "url": "https://raw.githack.com/abbotkinney/hark-lweb/f064fe361e7827c8c4bb1ebdb2025a41c187dfe6/game/daemon-cartridge.html"
+  },
+  {
+   "name": "Sigils",
+   "title": "Sigils — hosted copies",
+   "repo": "abbotkinney/hark-lweb",
+   "branch": "sigils-games",
+   "path": "web/sigils/index.html",
+   "commit": "c8841641c57d04b6b9cc96d272b91ec7ad03f00d",
+   "kind": "game",
+   "url": "https://raw.githack.com/abbotkinney/hark-lweb/c8841641c57d04b6b9cc96d272b91ec7ad03f00d/web/sigils/index.html"
+  },
+  {
+   "name": "Track B node (NixOS) · stateless",
+   "title": "L-Web node in a link",
+   "repo": "abbotkinney/hark-lweb",
+   "branch": "vm-track-b-nixos",
+   "path": "stateless/index.html",
+   "commit": "4e4ab8ebd4aca0b2552882fb55fdd34a0260f5ea",
+   "kind": "node",
+   "url": "https://raw.githack.com/abbotkinney/hark-lweb/4e4ab8ebd4aca0b2552882fb55fdd34a0260f5ea/stateless/index.html"
+  },
+  {
+   "name": "L-Web node in a link",
+   "title": "L-Web node in a link",
+   "repo": "abbotkinney/hark-lweb",
+   "branch": "topology-v2",
+   "path": "stateless/index.html",
+   "commit": "e1b57800a85e0ac63f22d22b367cb017ac6365b5",
+   "kind": "node",
+   "url": "https://raw.githack.com/abbotkinney/hark-lweb/e1b57800a85e0ac63f22d22b367cb017ac6365b5/stateless/index.html"
+  },
+  {
+   "name": "Canoe shell",
+   "title": "Canoe — Stateless",
+   "repo": "abbotkinney/canoe-browser",
+   "branch": "feature/topology-v2",
+   "path": "stateless/index.html",
+   "commit": "1c20b565e94c00df54efca03864632a559927455",
+   "kind": "canoe",
+   "url": "https://raw.githack.com/abbotkinney/canoe-browser/1c20b565e94c00df54efca03864632a559927455/stateless/index.html"
+  },
+  {
+   "name": "L-Web Spaces",
+   "title": "Canoe · L-Web Spaces",
+   "repo": "abbotkinney/canoe-browser",
+   "branch": "feature/topology-v2",
+   "path": "stateless/spaces/index.html",
+   "commit": "1c20b565e94c00df54efca03864632a559927455",
+   "kind": "canoe",
+   "url": "https://raw.githack.com/abbotkinney/canoe-browser/1c20b565e94c00df54efca03864632a559927455/stateless/spaces/index.html"
+  },
+  {
+   "name": "Chirp",
+   "title": "Canoe · Chirp",
+   "repo": "abbotkinney/canoe-browser",
+   "branch": "feature/topology-v2",
+   "path": "stateless/chirp/index.html",
+   "commit": "1c20b565e94c00df54efca03864632a559927455",
+   "kind": "canoe",
+   "url": "https://raw.githack.com/abbotkinney/canoe-browser/1c20b565e94c00df54efca03864632a559927455/stateless/chirp/index.html"
+  },
+  {
+   "name": "Bell",
+   "title": "Canoe · Bell",
+   "repo": "abbotkinney/canoe-browser",
+   "branch": "feature/topology-v2",
+   "path": "stateless/bell/index.html",
+   "commit": "1c20b565e94c00df54efca03864632a559927455",
+   "kind": "canoe",
+   "url": "https://raw.githack.com/abbotkinney/canoe-browser/1c20b565e94c00df54efca03864632a559927455/stateless/bell/index.html"
+  },
+  {
+   "name": "RP-13 TV",
+   "title": "Canoe · RP-13 TV",
+   "repo": "abbotkinney/canoe-browser",
+   "branch": "feature/topology-v2",
+   "path": "stateless/tv/index.html",
+   "commit": "1c20b565e94c00df54efca03864632a559927455",
+   "kind": "canoe",
+   "url": "https://raw.githack.com/abbotkinney/canoe-browser/1c20b565e94c00df54efca03864632a559927455/stateless/tv/index.html"
+  },
+  {
+   "name": "Canoe Field",
+   "title": "Canoe Field — LWeb",
+   "repo": "abbotkinney/canoe-browser",
+   "branch": "rectifier",
+   "path": "stateless/field.html",
+   "commit": "671726201e5b4384a4be890d714bf9d32225a263",
+   "kind": "canoe",
+   "url": "https://raw.githack.com/abbotkinney/canoe-browser/671726201e5b4384a4be890d714bf9d32225a263/stateless/field.html"
+  },
+  {
+   "name": "Scene96 demo",
+   "title": "LWeb Scene96 — Local 96-frame display",
+   "repo": "abbotkinney/canoe-browser",
+   "branch": "rectifier",
+   "path": "stateless/scene96-demo.html",
+   "commit": "671726201e5b4384a4be890d714bf9d32225a263",
+   "kind": "canoe",
+   "url": "https://raw.githack.com/abbotkinney/canoe-browser/671726201e5b4384a4be890d714bf9d32225a263/stateless/scene96-demo.html"
+  }
+ ]
+}

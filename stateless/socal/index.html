@@ -35,13 +35,15 @@ table{border-collapse:collapse;width:100%;font-size:.76rem}td,th{padding:4px 4px
 #findfab{left:10px;background:#20343bf2;color:#edf4f3;border-color:#3f5862}
 #blip{position:absolute;z-index:3;display:none;max-width:236px;padding:8px 10px 6px;border-radius:12px;background:#0f1d22f5;color:#edf4f3;border:1px solid #6d8a94;box-shadow:0 4px 18px #000a;font:12px/1.35 system-ui;pointer-events:auto}
 #blip b{font-size:.84rem}#blip .k{color:#a9b9b9}#blip button{min-height:40px;margin-top:4px;padding:4px 10px;font-size:.76rem;border-radius:9px;background:#20343b;color:#edf4f3;border-color:#3f5862}
-#blip .gtag{display:inline-block;border-radius:5px;padding:0 5px;font:700 .66rem system-ui;color:#0c171c}
+#blip .space{display:flex;align-items:center;gap:9px;min-height:52px;margin:3px 0;padding:6px 10px;border-radius:12px;border:1px solid var(--line);color:var(--ink);font:500 .8rem system-ui}.space .ic{flex:0 0 26px;height:26px;display:grid;place-items:center;border-radius:7px;background:#7d5cff;color:#fff;font:800 .8rem system-ui}
+.gtag{display:inline-block;border-radius:5px;padding:0 5px;font:700 .66rem system-ui;color:#0c171c}
 #locmsg{position:absolute;left:10px;right:10px;bottom:66px;display:none;padding:8px 10px;border-radius:10px;background:#2b1d00f0;color:#ffe2b0;border:1px solid #ffc56b;font:600 .78rem system-ui;z-index:2}
 .nearhead{display:flex;align-items:center;justify-content:space-between;gap:6px;margin:2px 0 4px}.nearhead .small{flex:1}
 .res{display:flex;align-items:center;gap:9px;width:100%;min-height:52px;margin:3px 0;padding:6px 8px;text-align:left;border-radius:12px;font:500 .8rem system-ui}
 .res svg{flex:0 0 22px}.res .nm{font-weight:700;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.res .mid{flex:1;min-width:0}.res .sub2{font-size:.7rem;opacity:.8}.res .dist{font:700 .8rem system-ui;white-space:nowrap}
 .res.pin{border-color:#5d7f8a;background:color-mix(in srgb,var(--panel) 80%,#5ab8ff 20%)}
 .sect{font:700 .68rem system-ui;letter-spacing:.05em;text-transform:uppercase;color:var(--muted);margin:8px 0 2px}
+.space{display:flex;align-items:center;gap:9px;min-height:52px;margin:3px 0;padding:6px 10px;border-radius:12px;border:1px solid var(--line);color:var(--ink);font:500 .8rem system-ui}.space .ic{flex:0 0 26px;height:26px;display:grid;place-items:center;border-radius:7px;background:#7d5cff;color:#fff;font:800 .8rem system-ui}
 .gtag{display:inline-block;border-radius:5px;padding:0 5px;font:700 .64rem system-ui;color:#0c171c;background:#9fd3ff}
 #q{width:100%;min-height:46px;padding:8px 12px;border-radius:12px;border:1px solid var(--line);background:var(--bg);color:var(--ink);font:16px system-ui}
 </style></head><body>
@@ -55,10 +57,12 @@ table{border-collapse:collapse;width:100%;font-size:.76rem}td,th{padding:4px 4px
 <button id="findfab" class="fab" aria-label="Find a place or ZIP">⌕ Place / ZIP</button>
 <button id="locate" class="fab" aria-label="Show my location">◎ Locate me</button></div>
 <section id="sheet" class="peek" aria-label="Map panel"><div id="grab"></div>
-<div id="tabs" role="tablist"><button data-tab="near" class="active">Near</button><button data-tab="find">Find</button><button data-tab="info">Info</button><button data-tab="filters">Filters</button><button data-tab="sources">Sources</button><button data-tab="live">Your nodes</button><button data-tab="legend">Legend</button><button id="collapse" aria-label="Collapse panel">▾</button></div>
+<div id="tabs" role="tablist"><button data-tab="near" class="active">Near</button><button data-tab="find">Find</button><button data-tab="spaces">Spaces</button><button data-tab="info">Info</button><button data-tab="filters">Filters</button><button data-tab="sources">Sources</button><button data-tab="live">Your nodes</button><button data-tab="legend">Legend</button><button id="collapse" aria-label="Collapse panel">▾</button></div>
 <div class="pane on" id="pane-near"><div class="nearhead"><div id="nearref" class="small">Resources in view, nearest the map centre</div><button id="forgetme" style="display:none">Stop using location</button></div>
-<div id="pinned"></div><div class="sect" id="meshhead">Mesh resources</div><div id="nearlist"></div>
+<div id="pinned"></div><button class="res pin" id="spacesrow" style="display:none"></button><div class="sect" id="meshhead">Mesh resources</div><div id="nearlist"></div>
 <div class="note">Distances are straight-line. Personal devices are not listed (they are drawn unnamed, rounded to about 1 km). Receive-only: listing a station is not permission to transmit through it.</div></div>
+<div class="pane" id="pane-spaces"><div class="small" id="spacesmeta">L-Web spaces: our pages, each pinned to a commit. They have no location, so they live here (and in the ◇ Spaces bubble by you), not as map points.</div><div id="spaceslist"></div>
+<div class="note">Opening a space loads it from raw.githack.com (needs a connection; the list itself is stored on this phone). Nothing about you or your location is sent.</div></div>
 <div class="pane" id="pane-find"><input id="q" type="search" inputmode="search" autocomplete="off" enterkeyhint="search" placeholder="Place, neighbourhood or ZIP (e.g. Venice, 90291)" aria-label="Place or ZIP">
 <div id="findres"></div><div class="note">Search runs on this phone against a small bundled list of SoCal places and ZIP codes. Nothing you type is sent anywhere.</div></div>
 <div class="pane" id="pane-info"><div id="meta" class="small"></div><div id="detail">Drag to pan. Pinch or +/− to zoom. Tap a bubble or node for details.</div>
@@ -68,7 +72,7 @@ table{border-collapse:collapse;width:100%;font-size:.76rem}td,th{padding:4px 4px
 <div class="note">Third-party nodes are receive-only: we never transmit to them. A drawn line or route is evidence of varying strength, not proof of a working radio path and not permission to relay. The map is not an authority.</div>
 <div class="note">Location: “Locate me” asks this browser for your position only when you tap it. The position stays in this page’s memory: it is never sent, logged, stored or put in a URL. Only the map view (centre rounded to ~1 km, and zoom) is remembered on this phone, and only after you move the map yourself.</div></div>
 <div class="pane" id="pane-filters"><div class="small">Networks</div><div class="chips" id="netchips"></div><div class="small">Evidence grades</div><div class="chips" id="gradechips"></div>
-<div class="row"><button id="links" class="active">Lines on</button><button id="stale">Hide faded</button></div>
+<div class="row"><button id="spacesToggle" class="active">◇ Spaces bubble on</button></div><div class="row"><button id="links" class="active">Lines on</button><button id="stale">Hide faded</button></div>
 <div class="note">Zoomed out, only strong lines (observed / reported / our overlay) are drawn, between bubbles. RF-plausible lines appear below ~25 km across, inferred ones below ~8 km.</div></div>
 <div class="pane" id="pane-sources"><div id="snapline" class="small"></div><table><thead><tr><th>Source</th><th>Status</th><th>Age</th><th>Nodes</th></tr></thead><tbody id="srcrows"></tbody></table>
 <div class="row"><button class="primary" id="refresh">Refresh snapshot</button></div><div id="refreshmsg" class="small"></div>
@@ -95,6 +99,7 @@ const ui = {nets: new Set(Object.keys(NETS)), grades: new Set(GRADE_ORDER), line
 const K0 = Math.cos(34 * Math.PI / 180), KM_LAT = 111.32;          // fixed-latitude equirectangular projection for SoCal
 let graph = null, links = null, outline = null, basemap = null, places = null, dpr = 1, W = 1, H = 1;
 let view = {...DEFAULT_VIEW}, fitKm = 640, selected = null, routeStart = null, route = null, live = null, raf = 0;
+let spaces = [], showSpaces = true, spacesHit = null;
 let me = null;        // {lat, lon, acc}: geolocation fix, in memory only (never sent, logged, stored or put in a URL)
 let ref = null;       // {lat, lon, label, kind: "me" | "place"} the near list measures from
 let sel = null;       // tap selection: {kind: "node", id} | {kind: "cluster", ids, lat, lon, byNet}
@@ -102,6 +107,7 @@ let grow = 0, growTo = 0, fly = null, lastClusters = [], lastNear = [], lastLabe
 window.__topo = {get graph(){return graph}, get ui(){return ui}, get route(){return route}, get live(){return live}, get selected(){return selected},
   get view(){return {lat: view.lat, lon: view.lon, km: view.km, scale: fitKm / view.km}}, get me(){return me}, get ref(){return ref}, get sel(){return sel},
   get grow(){return grow}, get flying(){return !!fly || !!growAnim}, get clusters(){return lastClusters}, get near(){return lastNear},
+  get spaces(){return spaces}, get spacesHit(){return spacesHit},
   get clustered(){return view.km > ZOOM.clusterOffKm}, get labels(){return lastLabels}, get edgeGrades(){return [...lastEdgeGrades]},
   bounds(pad=0){return bounds(pad)}, VIEW_KEY,
   /* test/automation hooks: screen position of a node (CSS px, page coords) and centring the view on it */
@@ -233,6 +239,7 @@ function paint() {
     ctx.beginPath(); ctx.arc(...p, ar, 0, Math.PI * 2); ctx.fillStyle = "rgba(47,128,255,.16)"; ctx.fill(); ctx.lineWidth = 1.2; ctx.strokeStyle = "rgba(120,170,255,.7)"; ctx.stroke();
     ctx.beginPath(); ctx.arc(...p, 8, 0, Math.PI * 2); ctx.fillStyle = "#2f80ff"; ctx.fill(); ctx.lineWidth = 3; ctx.strokeStyle = "#fff"; ctx.stroke(); }
   else if (ref?.kind === "place") { const p = proj(ref.lat, ref.lon); ctx.beginPath(); ctx.moveTo(p[0], p[1]); ctx.arc(p[0], p[1] - 14, 7, Math.PI * .75, Math.PI * 2.25); ctx.closePath(); ctx.fillStyle = "#ff5d8f"; ctx.fill(); ctx.lineWidth = 2; ctx.strokeStyle = "#fff"; ctx.stroke(); }
+  paintSpaces();
   // the tapped node or bubble: drawn last, enlarged (animated) so it stands out
   let anchor = null;
   if (sel) { const g = 1 + 1.4 * grow;
@@ -353,6 +360,25 @@ $("q").addEventListener("input", renderFind);
 $("q").addEventListener("keydown", e => { if (e.key === "Enter") { const r = searchPlaces(places, $("q").value, 1)[0]; if (r) pickPlace(r); } });
 $("forgetview").onclick = () => { try { localStorage.removeItem(VIEW_KEY); } catch {} $("forgetview").textContent = "Saved view forgotten"; };
 
+
+/* ---------- L-Web spaces: no location, so one pinned bubble anchored by you (or Venice), never fake points ---------- */
+const SPACES_HOME = {lat: 33.985, lon: -118.4695, label: "Venice"};
+const SPACE_ICON = {vm: "VM", ghost: "G", tool: "R", harmony: "H", game: "◆", node: "N", canoe: "C"};
+function spacesAnchor() { return me ? {lat: me.lat, lon: me.lon} : ref ? {lat: ref.lat, lon: ref.lon} : SPACES_HOME; }
+function paintSpaces() { spacesHit = null; if (!showSpaces || !spaces.length) return;
+  const a = spacesAnchor(), p = proj(a.lat, a.lon), x = p[0], y = p[1] - 46; if (x < -60 || x > W + 60 || y < -40 || y > H + 40) return;
+  const t = "◇ " + spaces.length + " Spaces"; ctx.font = "800 12px system-ui"; const w = ctx.measureText(t).width + 20, h = 28;
+  ctx.beginPath(); ctx.moveTo(x, p[1] - 12); ctx.lineTo(x, y + h / 2); ctx.strokeStyle = "#b9a6ff"; ctx.lineWidth = 1.5; ctx.setLineDash([3, 3]); ctx.stroke(); ctx.setLineDash([]);
+  ctx.beginPath(); ctx.roundRect ? ctx.roundRect(x - w / 2, y - h / 2, w, h, 9) : ctx.rect(x - w / 2, y - h / 2, w, h); ctx.fillStyle = "#4b33c9f0"; ctx.fill(); ctx.lineWidth = 2; ctx.strokeStyle = "#d9ceff"; ctx.stroke();
+  ctx.fillStyle = "#fff"; ctx.textAlign = "center"; ctx.textBaseline = "middle"; ctx.fillText(t, x, y + .5);
+  spacesHit = {x, y, w: Math.max(w, 48), h: Math.max(h, 44)}; }
+function renderSpaces() {
+  $("spaceslist").innerHTML = spaces.map(s => `<a class="space" href="${esc(s.url)}" target="_blank" rel="noopener noreferrer" data-space="${esc(s.path)}"><span class="ic">${esc(SPACE_ICON[s.kind] || "◇")}</span><span class="mid"><span class="nm">${esc(s.name)}</span><br><span class="sub2">${esc(s.title)} · ${esc(s.repo.split("/")[1])} ${esc(s.branch)} @${esc(s.commit.slice(0, 7))}</span></span><span aria-hidden="true">↗</span></a>`).join("");
+  $("spacesrow").style.display = spaces.length ? "" : "none";
+  $("spacesrow").innerHTML = `<span class="ic" style="flex:0 0 22px;color:#7d5cff;font:800 1rem system-ui">◇</span><span class="mid"><span class="nm">${spaces.length} L-Web spaces</span><br><span class="sub2">Our pages (VM, Ghost, Rectifier, Harmony, games, nodes) · no location</span></span><span class="dist">Open ›</span>`; }
+function openSpaces() { tab("spaces"); $("sheet").classList.remove("peek"); $("sheet").classList.add("full"); }
+$("spacesrow").onclick = e => { e.stopPropagation(); openSpaces(); };
+$("spacesToggle").onclick = () => { showSpaces = !showSpaces; $("spacesToggle").classList.toggle("active", showSpaces); $("spacesToggle").textContent = showSpaces ? "◇ Spaces bubble on" : "◇ Spaces bubble off"; draw(); };
 /* ---------- panels ---------- */
 function build(snap) {
   graph = buildGraph(snap, Date.now()); links = linkIndex(graph); route = null; fitKm = regionFit().km;
@@ -404,7 +430,9 @@ canvas.addEventListener("pointermove", e => { if (!pointers.has(e.pointerId)) re
 function up(e) { const moved = drag?.moved; pointers.delete(e.pointerId);
   if (pointers.size === 1) { const [x, y] = [...pointers.values()][0], r = canvas.getBoundingClientRect(); pinch = null; drag = {x: x + r.left, y: y + r.top, v: {...view}, moved: true}; return; }
   if (pointers.size === 0) { pinch = null;
-    if (!moved && graph) { const r = canvas.getBoundingClientRect(), c = hit(e.clientX - r.left, e.clientY - r.top);
+    if (!moved && graph) { const r = canvas.getBoundingClientRect(), tx = e.clientX - r.left, ty = e.clientY - r.top;
+      if (spacesHit && Math.abs(tx - spacesHit.x) <= spacesHit.w / 2 && Math.abs(ty - spacesHit.y) <= spacesHit.h / 2) { openSpaces(); drag = null; return; }
+      const c = hit(tx, ty);
       if (!c) deselect(); else if (c.count === 1) selectNode(graph.nodes.get(c.ids[0])); else selectCluster(c); }
     else if (moved) { scheduleNear(); saveView(); }
     drag = null; } }
@@ -441,6 +469,8 @@ try {
     fetch("./vendor/socal-basemap.json").then(r => r.ok ? r.json() : null).catch(() => null),
     fetch("./vendor/socal-places.json").then(r => r.ok ? r.json() : null).catch(() => null), cachedRemote()]);
   outline = o; basemap = bm; places = pl; size();
+  try { const sp = await fetch("./vendor/lweb-spaces.json").then(r => r.ok ? r.json() : null); spaces = (sp?.spaces || []).filter(x => /^https:\/\/raw\.githack\.com\/abbotkinney\/[\w.-]+\/[0-9a-f]{40}\//.test(x.url)); } catch {}
+  renderSpaces();
   let saved = null; try { saved = decodeView(localStorage.getItem(VIEW_KEY)); } catch {}
   view = saved || {...DEFAULT_VIEW};
   build(newestSnapshot(bundled, remote)); size();

@@ -80,3 +80,21 @@ test("page wiring: locate only on tap, fix kept in memory, no geocoder or tile h
   const sw = read("../sw.js");
   for (const a of ["./socal/topology-ux.js", "./socal/vendor/socal-basemap.json", "./socal/vendor/socal-places.json"]) assert.ok(sw.includes(a), a);
 });
+
+test("L-Web spaces: the named pages are listed, commit-pinned raw.githack URLs, no coordinates", () => {
+  const sp = JSON.parse(read("../socal/vendor/lweb-spaces.json"));
+  assert.equal(sp.schema, "canoe.lweb.spaces/1");
+  const want = [["canoe-browser", "feature/canoe-vm-serial", "stateless/vm/index.html"], ["canoe-browser", "ghost-stateless", "ghost/index.html"],
+    ["canoe-browser", "ghost-stateless", "stateless/ghost.html"], ["canoe-browser", "rectifier", "stateless/rectifier/index.html"],
+    ["hark-lweb", "lweb-v3-hhvm", "web/harmony/index.html"], ["hark-lweb", "harmony-vm-pages", "web/vm/index.html"],
+    ["hark-lweb", "game-daemon-cartridge", "game/daemon-cartridge.html"], ["hark-lweb", "sigils-games", "web/sigils/index.html"],
+    ["hark-lweb", "vm-track-b-nixos", "stateless/index.html"]];
+  for (const [r, b, p] of want) assert.ok(sp.spaces.some(s => s.repo === "abbotkinney/" + r && s.branch === b && s.path === p), r + " " + b + " " + p);
+  for (const s of sp.spaces) {
+    assert.match(s.commit, /^[0-9a-f]{40}$/);
+    assert.equal(s.url, `https://raw.githack.com/${s.repo}/${s.commit}/${s.path}`);
+    assert.ok(!("lat" in s) && !("lon" in s));
+  }
+  assert.equal(new Set(sp.spaces.map(s => s.url)).size, sp.spaces.length);
+  assert.ok(read("../sw.js").includes("./socal/vendor/lweb-spaces.json"));
+});
